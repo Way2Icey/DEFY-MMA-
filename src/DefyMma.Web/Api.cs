@@ -1,0 +1,509 @@
+using System.Reflection;
+using System.Runtime.InteropServices.JavaScript;
+using System.Runtime.Versioning;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using DefyMma.Core.Fight;
+using DefyMma.Core.Fighters;
+using DefyMma.Core.Game;
+
+namespace DefyMma.Web
+{
+    /// <summary>
+    /// The browser's window into the game. Every call takes plain values and returns JSON, so the
+    /// web UI never touches engine types. The world is deterministic: the same seed and the same
+    /// calls in the same order always give the same game, which is how the UI saves and loads.
+    /// </summary>
+    [SupportedOSPlatform("browser")]
+    public static partial class Api
+    {
+        private static GameWorld? _w;
+        private static List<Region>? _regions;
+        private static BoutProposal? _pending;
+        private static (string id, int show, int win, int fights)? _counter;
+
+        private static readonly JsonSerializerOptions Json = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+            Converters = { new JsonStringEnumConverter() },
+        };
+
+        private static GameWorld W => _w ?? throw new InvalidOperationException("Start a new game first.");
+
+        private static string Ok(object o) => JsonSerializer.Serialize(o, Json);
+        private static string Err(string msg) => JsonSerializer.Serialize(new { error = msg }, Json);
+
+        private static string Guard(Func<object> f)
+        {
+            try { return Ok(f()); }
+            catch (Exception e) { return Err(e.Message); }
+        }
+
+        private static List<Region> Regions()
+        {
+            if (_regions != null) return _regions;
+            using var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("regions.json")!;
+            var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+            options.Converters.Add(new JsonStringEnumConverter());
+            _regions = JsonSerializer.Deserialize<List<Region>>(s, options)!;
+            return _regions;
+        }
+
+        // ------------------------------------------------------------------ game
+
+        [JSExport]
+        public static string NewGame(int seed, string name, string region) => Guard(() =>
+        {
+            var regions = Regions();
+            if (!regions.Any(r => r.Id == region)) region = regions[0].Id;
+            _w = GameWorld.Create(regions, (ulong)seed, string.IsNullOrWhiteSpace(name) ? "DEFY" : name.Trim(), region);
+            _pending = null;
+            _counter = null;
+            return State();
+        });
+
+        [JSExport]
+        public static string RegionList() => Guard(() => Regions().Select(r => new { r.Id, r.Country }).ToList());
+
+        [JSExport]
+        public static string GetState() => Guard(State);
+
+        private static object State()
+        {
+            var w = W; var p = w.Player;
+            var next = w.Upcoming.OrderBy(e => e.Week).FirstOrDefault();
+            return new
+            {
+                name = p.Name,
+                week = w.Week,
+                year = w.Year,
+                weekOfYear = w.WeekOfYear,
+                money = p.Money,
+                weeklyCosts = w.WeeklyCosts,
+                reputation = p.Reputation,
+                eventsHeld = p.EventsHeld,
+                champions = p.Champions.Count,
+                prospects = p.Deals.Count,
+                roster = p.Contracts.Count,
+                scouts = w.Scouts.Count,
+                ppvUnlocked = p.Reputation >= 45,
+                nextEvent = next == null ? null : new { next.Name, weeksOut = next.Week - w.Week, bouts = next.Bouts.Count },
+                hasResults = w.LastPlayerEvent != null,
+                news = w.News.Skip(Math.Max(0, w.News.Count - 60)).Reverse().Select(n => new { n.Week, n.Text, n.Important, label = $"Y{n.Week / 52 + 1} W{n.Week % 52 + 1}" }).ToList(),
+                promotions = w.Promotions.Select(x => new { x.Id, x.Name, x.Reputation, x.IsPlayer, roster = x.Contracts.Count, prospects = x.Deals.Count, champions = x.Champions.Count, x.EventsHeld }).ToList(),
+            };
+        }
+
+        [JSExport]
+        public static string Advance(int weeks) => Guard(() =>
+        {
+            int before = W.News.Count;
+            for (int i = 0; i < Math.Max(1, Math.Min(52, weeks)); i++) W.AdvanceWeek();
+            return new { state = State(), fresh = W.News.Skip(before).Select(n => new { n.Week, n.Text, n.Important }).ToList() };
+        });
+
+        // ------------------------------------------------------------------ camps and scouts
+
+        private static string CampName(string? id) => id == null ? "Home office" : W.Camps.First(c => c.Id == id).Name;
+
+        [JSExport]
+        public static string Camps() => Guard(() => W.Camps.Select(c => new
+        {
+            c.Id, c.Name, c.City, c.Country, style = FighterGenerator.StyleName(c.Style), coaching = c.QualityLabel,
+            kids = c.Kids.Count,
+            scout = W.Scouts.FirstOrDefault(s => s.CampId == c.Id)?.Name,
+            seen = c.Kids.Count(k => W.Intel.TryGetValue(k.Id, out var i) && i.Looks > 0),
+        }).ToList());
+
+        private static object KidRow(Fighter k, bool debug)
+        {
+            W.Intel.TryGetValue(k.Id, out var i);
+            var deal = W.DealFor(k.Id);
+            var camp = W.CampOf(k);
+            return new
+            {
+                k.Id, name = k.FullName, k.Age, style = k.Style, weightClass = k.WeightClass.ToString(), amateur = k.AmateurRecord.ToString(),
+                country = k.Country, camp = camp?.Name, campId = camp?.Id,
+                potential = i == null || i.Looks == 0 ? null : Scouting.PotentialText(i),
+                potMean = i == null || i.Looks == 0 ? (double?)null : Math.Round(i.Potential.Mean, 1),
+                potLo = i == null || i.Looks == 0 ? (int?)null : i.Potential.Range().lo,
+                potHi = i == null || i.Looks == 0 ? (int?)null : i.Potential.Range().hi,
+                confidence = i?.ConfidenceLabel ?? "None",
+                looks = i?.Looks ?? 0,
+                starred = i?.Starred ?? false,
+                signedWith = deal == null ? null : W.PromotionOf(deal).Name,
+                mine = deal != null && deal.PromotionId == W.Player.Id,
+                offerPending = W.Offers.Any(o => o.FighterId == k.Id && o.PromotionId == W.Player.Id),
+                rivalOffers = W.Offers.Count(o => o.FighterId == k.Id && o.PromotionId != W.Player.Id),
+                truePotential = debug ? k.Potential : (int?)null,
+                trueTraits = debug ? k.Traits.Select(ReportWriter.TraitName).ToList() : null,
+                ovr = debug ? k.Attributes.Overall : (int?)null,
+            };
+        }
+
+        [JSExport]
+        public static string Camp(string id, bool debug) => Guard(() =>
+        {
+            var c = W.Camps.First(x => x.Id == id);
+            return new
+            {
+                c.Id, c.Name, c.City, c.Country, style = FighterGenerator.StyleName(c.Style), coaching = c.QualityLabel,
+                scout = W.Scouts.FirstOrDefault(s => s.CampId == c.Id)?.Name,
+                kids = c.Kids.OrderByDescending(k => W.Intel.TryGetValue(k.Id, out var i) ? i.Potential.Mean : -1).ThenByDescending(k => k.Age).Select(k => KidRow(k, debug)).ToList(),
+            };
+        });
+
+        private static object ScoutRow(Scout s, int index) => new
+        {
+            index, s.Id, s.Name, skill = s.SkillLabel, specialty = s.SpecialtyLabel, salary = s.WeeklySalary,
+            home = W.Regions.First(r => r.Id == s.HomeRegionId).Country, kidsPerWeek = s.KidsPerWeek,
+            campId = s.CampId, camp = s.CampId == null ? null : CampName(s.CampId), s.WeeksAtCamp,
+        };
+
+        [JSExport]
+        public static string Scouts() => Guard(() => new
+        {
+            mine = W.Scouts.Select((s, i) => ScoutRow(s, i)).ToList(),
+            market = W.ScoutMarket.Select((s, i) => ScoutRow(s, i)).ToList(),
+        });
+
+        [JSExport]
+        public static string Hire(int index) => Guard(() => new { message = W.Hire(W.ScoutMarket[index]) });
+
+        [JSExport]
+        public static string Fire(int index) => Guard(() => new { message = W.Fire(W.Scouts[index]) });
+
+        [JSExport]
+        public static string Send(int scoutIndex, string campId) => Guard(() => new { message = W.AssignScout(W.Scouts[scoutIndex], W.Camps.First(c => c.Id == campId)) });
+
+        [JSExport]
+        public static string Prospects(bool debug) => Guard(() => new
+        {
+            top = W.Intel.Values.Where(i => i.Looks > 0).OrderByDescending(i => i.Potential.Mean).Take(40)
+                .Select(i => W.FighterById(i.FighterId)).Where(k => k != null && W.CampOf(k!) != null).Select(k => KidRow(k!, debug)).ToList(),
+            signed = W.Player.Deals.Select(d => new { deal = new { d.WeeklyStipend, promise = d.Promise.ToString() }, kid = W.FighterById(d.FighterId) })
+                .Where(x => x.kid != null).Select(x => new { x.deal, row = KidRow(x.kid!, debug) }).ToList(),
+            graduates = W.Player.Graduates.Select(f => new { f.Id, name = f.FullName, f.Age }).ToList(),
+        });
+
+        [JSExport]
+        public static string Report(string id, bool debug) => Guard(() =>
+        {
+            var k = W.FighterById(id)!;
+            var camp = W.CampOf(k);
+            var i = W.IntelFor(k.Id);
+            var deal = W.DealFor(k.Id);
+            return new
+            {
+                row = KidRow(k, debug),
+                k.Stance, heightCm = k.HeightCm, campCity = camp?.City,
+                groups = Enum.GetValues(typeof(AttrGroup)).Cast<AttrGroup>().Select(g => new
+                {
+                    name = g.ToString(), lo = i.Looks == 0 ? (int?)null : i.Group(g).Range().lo, hi = i.Looks == 0 ? (int?)null : i.Group(g).Range().hi,
+                    truth = debug ? Scouting.GroupValue(k.Attributes, g) : (int?)null,
+                }).ToList(),
+                traits = i.KnownTraits.Select(t => new { name = ReportWriter.TraitName(t), line = ReportWriter.TraitLine(t) }).ToList(),
+                report = i.LastReport, lastScout = i.LastScout, lastSeen = i.LastSeenWeek < 0 ? null : $"Y{i.LastSeenWeek / 52 + 1} W{i.LastSeenWeek % 52 + 1}",
+                asking = Recruiting.AskingStipend(k),
+                deal = deal == null ? null : new { promotion = W.PromotionOf(deal).Name, deal.WeeklyStipend },
+                offers = W.Offers.Where(o => o.FighterId == k.Id).Select(o => new { promotion = W.PromotionById(o.PromotionId).Name, mine = o.PromotionId == W.Player.Id, stipend = o.PromotionId == W.Player.Id ? o.WeeklyStipend : (int?)null }).ToList(),
+            };
+        });
+
+        [JSExport]
+        public static string Star(string id) => Guard(() => { var i = W.IntelFor(id); i.Starred = !i.Starred; return new { starred = i.Starred }; });
+
+        private static Promise ParsePromise(string p) => p == "title" ? Promise.TitleShotBy25 : p == "main" ? Promise.MainEventBy23 : Promise.None;
+
+        private static object OfferOut(OfferResult r) => new
+        {
+            ok = r.Ok, message = r.Message, interest = r.Interest, score = Math.Round(r.Score, 1),
+            reasons = r.Reasons.OrderByDescending(x => Math.Abs(x.value)).Select(x => new { reason = x.reason, value = Math.Round(x.value, 1) }).ToList(),
+        };
+
+        [JSExport]
+        public static string PreviewOffer(string id, int stipend, string moveCampId, string promise) => Guard(() =>
+            OfferOut(W.Preview(W.FighterById(id)!, stipend, string.IsNullOrEmpty(moveCampId) ? null : W.Camps.First(c => c.Id == moveCampId), ParsePromise(promise))));
+
+        [JSExport]
+        public static string MakeOffer(string id, int stipend, string moveCampId, string promise) => Guard(() =>
+            OfferOut(W.MakeOffer(W.FighterById(id)!, stipend, string.IsNullOrEmpty(moveCampId) ? null : W.Camps.First(c => c.Id == moveCampId), ParsePromise(promise))));
+
+        // ------------------------------------------------------------------ pros
+
+        private static object ProRow(Fighter f)
+        {
+            var c = W.ContractOf(f.Id);
+            var emp = W.EmployerOf(f);
+            return new
+            {
+                f.Id, name = f.FullName, f.LastName, f.Nickname, f.Age, record = f.Record.ToString(), f.Style, weightClass = f.WeightClass.ToString(),
+                ovr = f.Attributes.Overall, f.Hype, elo = Math.Round(f.Elo), champion = W.IsChampion(f),
+                promotion = emp?.Name, mine = emp == W.Player,
+                contract = c == null ? null : new { show = c.ShowPurse, win = c.WinBonus, c.FightsLeft },
+                available = W.Available(f, W.Week),
+                outWeeks = Math.Max(0, Math.Max(f.UnavailableUntilWeek, f.LastFightWeek < 0 ? 0 : f.LastFightWeek + GameWorld.MinWeeksBetweenFights) - W.Week),
+                asking = Agents.AskingShow(f, W.IsChampion(f)),
+            };
+        }
+
+        private static WeightClass? Wc(string s) => Enum.TryParse<WeightClass>(s, true, out var wc) ? wc : (WeightClass?)null;
+
+        [JSExport]
+        public static string Roster() => Guard(() => W.Roster(W.Player).OrderBy(f => f.WeightClass).ThenByDescending(f => f.Elo).Select(ProRow).ToList());
+
+        [JSExport]
+        public static string Rankings(string weightClass) => Guard(() =>
+        {
+            var wc = Wc(weightClass) ?? WeightClass.Lightweight;
+            return W.Promotions.Select(p => new
+            {
+                p.Id, p.Name, p.IsPlayer,
+                champion = p.Champions.TryGetValue(wc, out var cid) ? cid : null,
+                fighters = W.Rankings(p, wc).Select(ProRow).ToList(),
+            }).ToList();
+        });
+
+        [JSExport]
+        public static string FreeAgents(string weightClass) => Guard(() =>
+        {
+            var wc = Wc(weightClass);
+            return W.FreeAgents.Where(f => wc == null || f.WeightClass == wc).OrderByDescending(f => f.Attributes.Overall).Take(40).Select(ProRow).ToList();
+        });
+
+        [JSExport]
+        public static string Fighter(string id) => Guard(() =>
+        {
+            var f = W.FighterById(id)!;
+            var a = f.Attributes;
+            var attrs = Attributes.All.Select(x => new { id = x.ToString(), group = Attributes.GroupOf(x).ToString(), value = a[x] }).ToList();
+            return new
+            {
+                row = ProRow(f), display = f.DisplayName, f.Hometown, f.Country, stance = f.Stance.ToString(), heightCm = f.HeightCm, reachCm = f.ReachCm,
+                groups = new { striking = a.StrikingOverall, grappling = a.GrapplingOverall, physical = a.PhysicalOverall, mental = a.MentalOverall },
+                attrs,
+                rivals = W.Pros.Where(o => o != f && W.HeatBetween(f, o) >= 10).OrderByDescending(o => W.HeatBetween(f, o)).Take(4)
+                    .Select(o => new { o.Id, name = o.FullName, heat = Math.Round(W.HeatBetween(f, o)) }).ToList(),
+                wants = W.Wants(f),
+                preferredLength = GameWorld.PreferredLength(f),
+                fights = f.Fights.AsEnumerable().Reverse().Take(20).Select(x => new { x.Result, opponent = x.OpponentName, x.OpponentId, x.Method, x.Round, x.Event, x.Title, x.Upset, label = $"Y{x.Week / 52 + 1} W{x.Week % 52 + 1}" }).ToList(),
+                arcs = W.ArcsOf(f, activeOnly: false).OrderByDescending(a => a.Active).ThenByDescending(a => a.StartWeek).Take(6).Select(ArcOut).ToList(),
+                calledOut = W.Callouts.TryGetValue(f.Id, out var co) ? W.FighterById(co)?.FullName : null,
+                attitude = f.Has(Trait.Mercenary) ? "Follows the money." : f.Has(Trait.FrontRunner) ? "Protective of their record." : f.Has(Trait.Clutch) ? "Wants the big fights." : "",
+            };
+        });
+
+        [JSExport]
+        public static string Sign(string id, int show, int win, int fights) => Guard(() =>
+        {
+            var f = W.FighterById(id)!;
+            var n = W.NegotiateContract(f, show, win, fights);
+            _counter = n.Answer == AgentAnswer.Counter ? (id, n.CounterShow, n.CounterWin, fights) : null;
+            return new { answer = n.Answer.ToString(), n.Message, counterShow = n.CounterShow, counterWin = n.CounterWin };
+        });
+
+        [JSExport]
+        public static string AcceptCounter() => Guard(() =>
+        {
+            if (_counter == null) throw new InvalidOperationException("No counter-offer on the table.");
+            var (id, show, win, fights) = _counter.Value;
+            _counter = null;
+            var n = W.NegotiateContract(W.FighterById(id)!, show, win, fights);
+            return new { answer = n.Answer.ToString(), n.Message };
+        });
+
+        [JSExport]
+        public static string Release(string id) => Guard(() => new { message = W.Release(W.FighterById(id)!) });
+
+        // ------------------------------------------------------------------ stories and press
+
+        private static object ArcOut(Arc a) => new
+        {
+            a.Id, kind = a.Kind.ToString(), a.Title, a.Active, a.Ending, chapters = a.Chapters, a.FighterId, a.OtherId,
+            since = $"Y{a.StartWeek / 52 + 1} W{a.StartWeek % 52 + 1}",
+            fighter = W.FighterById(a.FighterId)?.FullName, other = string.IsNullOrEmpty(a.OtherId) ? null : W.FighterById(a.OtherId)?.FullName,
+        };
+
+        [JSExport]
+        public static string Stories(bool all) => Guard(() =>
+        {
+            var mine = W.Roster(W.Player).Select(f => f.Id).ToHashSet();
+            return W.Arcs.Where(a => a.Active && (all || mine.Contains(a.FighterId) || mine.Contains(a.OtherId)))
+                .OrderByDescending(a => a.Chapters.Count).ThenByDescending(a => a.StartWeek).Take(30).Select(ArcOut).ToList();
+        });
+
+        [JSExport]
+        public static string PressList(bool all) => Guard(() => W.Press.AsEnumerable().Reverse()
+            .Where(p => all || p.Mine || p.Kind == PressKind.Recap || p.Kind == PressKind.Callout).Take(40)
+            .Select(p => new { p.Id, kind = p.Kind.ToString(), p.Headline, p.Body, p.Mine, p.FighterIds, label = $"Y{p.Week / 52 + 1} W{p.Week % 52 + 1}" }).ToList());
+
+        // ------------------------------------------------------------------ booking
+
+        [JSExport]
+        public static string Venues() => Guard(() => Venue.All.Select((v, i) => new
+        {
+            index = i, v.Name, v.Capacity, v.Rent, v.Production, v.MinReputation, unlocked = v.MinReputation <= W.Player.Reputation,
+        }).ToList());
+
+        private static FightNight? Next => W.Upcoming.OrderBy(e => e.Week).FirstOrDefault();
+
+        [JSExport]
+        public static string Book(int weeksOut, int venue, int ticket, bool ppv, int ppvPrice) => Guard(() =>
+        {
+            var e = W.NewEvent(weeksOut, Venue.All[venue], ticket, ppv, ppvPrice);
+            return new { message = $"{e.Name} is set for week {e.Week % 52 + 1} at the {e.Venue.Name.ToLowerInvariant()}." };
+        });
+
+        [JSExport]
+        public static string Price(int ticket, bool ppv, int ppvPrice) => Guard(() =>
+        {
+            var e = Next ?? throw new InvalidOperationException("Book an event first.");
+            e.TicketPrice = ticket;
+            e.Ppv = ppv && W.Player.Reputation >= 45;
+            e.PpvPrice = ppvPrice;
+            return Card();
+        });
+
+        private static object Fans(FanInterest fi) => new { score = fi.Score, label = fi.Label, reasons = fi.Reasons };
+
+        [JSExport]
+        public static string Wants(string weightClass) => Guard(() => new
+        {
+            fights = W.FanWishlist(W.Player, Wc(weightClass), 12).Select(x => new { a = ProRow(x.a), b = ProRow(x.b), fans = Fans(x.fans) }).ToList(),
+            asks = W.Roster(W.Player).Select(f => new { f, w = W.Wants(f) }).Where(x => x.w.Count > 0).OrderByDescending(x => x.f.Hype).Take(10)
+                .Select(x => new { x.f.Id, name = x.f.FullName, wants = x.w }).ToList(),
+        });
+
+        private static object AnswerOut(BoutAnswer a) => new { a.Fighter.Id, name = a.Fighter.FullName, stance = a.Stance.ToString(), extra = a.ExtraPurse, line = a.Line, wanted = a.Wanted, mercenary = a.Fighter.Has(Trait.Mercenary) };
+
+        [JSExport]
+        public static string ProposeBout(string aId, string bId, bool title) => Guard(() =>
+        {
+            var e = Next ?? throw new InvalidOperationException("Book an event first.");
+            var pr = W.ProposeBout(e, W.FighterById(aId)!, W.FighterById(bId)!, title, out var err);
+            if (err != null) throw new InvalidOperationException(err);
+            _pending = null;
+            object? booked = null;
+            if (!pr.Declined)
+            {
+                if (pr.ExtraTotal > 0) _pending = pr;
+                else { var e2 = W.ConfirmBout(pr, 0, 0); booked = e2 == null ? (object)true : e2; }
+            }
+            return new { fans = Fans(pr.Fans), a = AnswerOut(pr.AnswerA), b = AnswerOut(pr.AnswerB), declined = pr.Declined, pending = _pending != null, booked };
+        });
+
+        [JSExport]
+        public static string PayDemands(int payA, int payB) => Guard(() =>
+        {
+            var pr = _pending ?? throw new InvalidOperationException("No bout waiting on money.");
+            _pending = null;
+            var err = W.ConfirmBout(pr, payA, payB);
+            return new { booked = err == null, message = err ?? $"Booked {pr.A.FullName} vs {pr.B.FullName}." };
+        });
+
+        [JSExport]
+        public static string DropBout() => Guard(() => { _pending = null; return new { ok = true }; });
+
+        private static object Money(Finances f) => new
+        {
+            f.Attendance, f.Gate, f.PpvBuys, f.PpvRevenue, f.TvRights, f.Sponsors, f.Merch,
+            f.Purses, f.WinBonuses, f.PerformanceBonuses, f.VenueRent, f.Production, f.Travel, f.Refunds,
+            f.Income, f.Costs, f.Profit,
+        };
+
+        [JSExport]
+        public static string GetCard() => Guard(Card);
+
+        private static object Card()
+        {
+            var e = Next;
+            if (e == null) return new { none = true };
+            return new
+            {
+                none = false, e.Name, week = e.Week % 52 + 1, weeksOut = e.Week - W.Week, venue = e.Venue.Name, capacity = e.Venue.Capacity,
+                ticket = e.TicketPrice, ppv = e.Ppv, ppvPrice = e.PpvPrice, draw = Math.Round(W.CardDraw(e)),
+                bouts = e.Bouts.Select((b, i) =>
+                {
+                    var a = W.FighterById(b.AId)!; var c = W.FighterById(b.BId)!;
+                    var odds = W.Odds(a, c);
+                    return new { a = ProRow(a), b = ProRow(c), oddsA = odds.a, oddsB = odds.b, weightClass = b.WeightClass.ToString(), title = b.TitleFight, rounds = b.Rounds, extra = b.ExtraA + b.ExtraB, fans = Fans(W.Fans(a, c, b.TitleFight)) };
+                }).ToList(),
+                money = Money(W.Project(e)),
+            };
+        }
+
+        [JSExport]
+        public static string Results() => Guard(() =>
+        {
+            var e = W.LastPlayerEvent;
+            if (e == null) return new { none = true };
+            var (fotn, potn) = W.Awards(e);
+            return new
+            {
+                none = false, e.Name, week = e.Week % 52 + 1, venue = e.Venue.Name,
+                bouts = e.Bouts.Select((b, i) =>
+                {
+                    var a = W.FighterById(b.AId)!; var c = W.FighterById(b.BId)!;
+                    var r = b.Result;
+                    return new
+                    {
+                        index = i, a = new { a.Id, name = a.FullName, a.LastName }, b = new { c.Id, name = c.FullName, c.LastName }, title = b.TitleFight,
+                        cancelled = b.Cancelled, reason = b.CancelReason,
+                        winner = r?.Winner, method = r?.MethodText, round = r?.Round, time = r?.Time,
+                        award = b == fotn ? "Fight of the Night" : b == potn ? "Performance of the Night" : null,
+                    };
+                }).ToList(),
+                money = e.Finances == null ? null : Money(e.Finances),
+            };
+        });
+
+        private static object Ev(FightEvent x) => new { r = x.Round, t = x.SecondsLeft, k = x.Kind.ToString(), a = x.Actor, i = x.Importance, d = x.Detail, x = x.Text };
+
+        private static object Tape(Fighter f) => new
+        {
+            f.Id, first = f.FirstName, last = f.LastName, nick = f.Nickname, rec = f.Record.ToString(), f.Age, h = f.HeightCm, reach = f.ReachCm,
+            stance = f.Stance.ToString(), style = f.Style, home = f.Hometown, f.Hype,
+            ovr = new[] { f.Attributes.StrikingOverall, f.Attributes.GrapplingOverall, f.Attributes.PhysicalOverall, f.Attributes.MentalOverall },
+        };
+
+        private static object ResultOut(FightResult r) => new
+        {
+            w = r.Winner, m = r.MethodText, rd = r.Round, tm = r.Time,
+            cards = r.Scorecards.Select(c => c).ToList(),
+            tot = r.Totals.Select(t => new[] { t.SigLanded, t.SigAttempted, t.HeadLanded, t.BodyLanded, t.LegsLanded, t.Knockdowns, t.Takedowns, t.TakedownAttempts, t.SubAttempts, t.ControlSeconds }).ToList(),
+        };
+
+        /// <summary>The full play-by-play of a bout from the last fight night.</summary>
+        [JSExport]
+        public static string Watch(int boutIndex) => Guard(() =>
+        {
+            var e = W.LastPlayerEvent ?? throw new InvalidOperationException("No fight night yet.");
+            var b = e.Bouts[boutIndex];
+            if (b.Cancelled || b.Result == null) throw new InvalidOperationException("That bout never happened.");
+            var a = W.FighterById(b.AId)!; var c = W.FighterById(b.BId)!;
+            return new { a = Tape(a), b = Tape(c), rounds = b.Rounds, ev = b.Log.Select(Ev).ToList(), res = ResultOut(b.Result), live = false };
+        });
+
+        /// <summary>
+        /// An exhibition between any two pros, stepped tick by tick so the UI gets live gas and damage.
+        /// Runs on its own seed and changes nothing in the world.
+        /// </summary>
+        [JSExport]
+        public static string Exhibition(string aId, string bId, int rounds, int seed) => Guard(() =>
+        {
+            var a = W.FighterById(aId)!; var c = W.FighterById(bId)!;
+            var engine = new FightEngine(a, c, new FightOptions { Seed = (ulong)seed, Rounds = rounds == 5 ? 5 : 3 });
+            var evs = new List<object>();
+            while (!engine.IsOver && evs.Count < 6000)
+            {
+                var step = engine.Step();
+                var s = new[] { (int)Math.Round(engine.Stamina(0)), (int)Math.Round(engine.Stamina(1)), (int)Math.Round(engine.HeadDamage(0) + engine.BodyDamage(0) * 0.5), (int)Math.Round(engine.HeadDamage(1) + engine.BodyDamage(1) * 0.5) };
+                string p = engine.Position == Position.Distance ? "D" : engine.Position == Position.Clinch ? "C" : $"G{engine.TopIndex}{engine.GroundPosition}";
+                foreach (var x in step) evs.Add(new { r = x.Round, t = x.SecondsLeft, k = x.Kind.ToString(), a = x.Actor, i = x.Importance, d = x.Detail, x = x.Text, s, p });
+            }
+            var rs = Enumerable.Range(0, engine.RoundStats(0).Count).Select(r => new[] { 0, 1 }.Select(cn => { var st = engine.RoundStats(cn)[r]; return new[] { st.SigLanded, st.SigAttempted, st.Takedowns, st.TakedownAttempts, st.ControlSeconds }; }).ToList()).ToList();
+            return new { a = Tape(a), b = Tape(c), rounds, ev = evs, rs, res = ResultOut(engine.Result!), live = true };
+        });
+    }
+}
