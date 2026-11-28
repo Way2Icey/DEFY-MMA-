@@ -60,11 +60,13 @@ namespace DefyMma.Tests
         }
 
         [Fact]
-        public void TheWeeksAreFullOfDecisions()
+        public void DecisionsAreFewAndBig()
         {
             var w = Legacy();
             for (int i = 0; i < 20; i++) w.AdvanceWeek();
-            Assert.True(w.Inbox.Count >= 5, $"20 weeks should bring a handful of decisions, got {w.Inbox.Count}");
+            Assert.True(w.Inbox.Count >= 2, $"20 weeks should bring a few decisions, got {w.Inbox.Count}");
+            Assert.True(w.Inbox.Count <= 12, $"20 weeks shouldn't bury you in chores, got {w.Inbox.Count}");
+            Assert.True(w.Inbox.Count(x => x.Big) * 2 >= w.Inbox.Count, "most decisions should be big ones");
             var d = w.OpenDecisions.FirstOrDefault() ?? w.Inbox.Last();
             if (!d.Resolved)
             {

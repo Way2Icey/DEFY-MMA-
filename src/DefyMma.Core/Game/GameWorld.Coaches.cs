@@ -150,6 +150,7 @@ namespace DefyMma.Core.Game
                 if (Relationship(camp, Player) < 25) return $"{camp.Name} doesn't know you well enough to take your fighters. Sponsor them first.";
             }
             if (FightersOf(c).Count(x => x != f) >= c.Capacity) return $"{c.Name} already has {c.Capacity} fighters.";
+            if (f.CoachId != c.Id) { f.CoachStartOverall = f.Attributes.Overall; f.CoachStartWeek = Week; }
             f.CoachId = c.Id;
             return $"{f.FullName} now trains with {c.Name}" + (c.CampId != null ? $" at {Camps.First(x => x.Id == c.CampId).Name} (${GymCoachFee(c):N0} a week)." : ".");
         }

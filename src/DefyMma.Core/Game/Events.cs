@@ -15,7 +15,7 @@ namespace DefyMma.Core.Game
 
         public static readonly Venue[] All =
         {
-            new Venue { Name = "Community hall", Capacity = 1_200, Rent = 6_000, Production = 12_000, MinReputation = 0, TravelPerFighter = 800 },
+            new Venue { Name = "Community hall", Capacity = 1_500, Rent = 4_000, Production = 8_000, MinReputation = 0, TravelPerFighter = 800 },
             new Venue { Name = "Theater", Capacity = 4_000, Rent = 35_000, Production = 40_000, MinReputation = 30, TravelPerFighter = 1_500 },
             new Venue { Name = "Arena", Capacity = 14_000, Rent = 160_000, Production = 150_000, MinReputation = 55, TravelPerFighter = 3_000 },
             new Venue { Name = "Stadium", Capacity = 45_000, Rent = 650_000, Production = 450_000, MinReputation = 80, TravelPerFighter = 5_000 },
@@ -53,6 +53,9 @@ namespace DefyMma.Core.Game
         public bool Cancelled { get; set; }
         public string CancelReason { get; set; } = "";
         public List<FightEvent> Log { get; set; } = new List<FightEvent>();
+        /// <summary>Per-round stats for each corner, for the breakdown of why the fight went the way it did.</summary>
+        public List<FightStats> RoundsA { get; set; } = new List<FightStats>();
+        public List<FightStats> RoundsB { get; set; } = new List<FightStats>();
     }
 
     public sealed class FightNight

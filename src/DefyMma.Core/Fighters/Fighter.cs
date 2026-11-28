@@ -226,6 +226,9 @@ namespace DefyMma.Core.Fighters
         public string HomegrownBy { get; set; } = "";
         /// <summary>Id of the coach they train with, or "".</summary>
         public string CoachId { get; set; } = "";
+        /// <summary>Overall rating when they started with their current coach, to show what the coach has done.</summary>
+        public int CoachStartOverall { get; set; } = -1;
+        public int CoachStartWeek { get; set; } = -1;
         /// <summary>Serious injuries over a career. They add up.</summary>
         public int SeriousInjuries { get; set; }
         public bool Retired { get; set; }
