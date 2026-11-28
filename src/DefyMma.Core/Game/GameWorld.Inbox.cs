@@ -1,0 +1,219 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using DefyMma.Core.Fighters;
+
+namespace DefyMma.Core.Game
+{
+    /// <summary>
+    /// Something that needs your call: a fighter asking for a raise, an injury before a card, a sponsor's
+    /// offer, a rival sniffing around one of your stars. Each has a few options and a default that
+    /// happens if you let it sit past the deadline.
+    /// </summary>
+    public sealed class Decision
+    {
+        public int Id { get; set; }
+        public int Week { get; set; }
+        public int ExpiresWeek { get; set; }
+        public string Kind { get; set; } = "";
+        public string Title { get; set; } = "";
+        public string Text { get; set; } = "";
+        public List<string> Options { get; set; } = new List<string>();
+        /// <summary>What happens if you don't answer in time.</summary>
+        public int Default { get; set; }
+        public List<string> FighterIds { get; set; } = new List<string>();
+        public bool Resolved { get; set; }
+        public int Chosen { get; set; } = -1;
+        public string Outcome { get; set; } = "";
+        internal Func<int, string> Apply { get; set; } = _ => "";
+    }
+
+    public sealed partial class GameWorld
+    {
+        public List<Decision> Inbox { get; } = new List<Decision>();
+        public IEnumerable<Decision> OpenDecisions => Inbox.Where(d => !d.Resolved);
+        private int _decisionIds;
+
+        private void Decide(Decision d)
+        {
+            d.Id = ++_decisionIds;
+            d.Week = Week;
+            if (d.ExpiresWeek <= Week) d.ExpiresWeek = Week + 2;
+            Inbox.Add(d);
+        }
+
+        /// <summary>Answers a decision. Returns what happened.</summary>
+        public string Answer(int id, int option)
+        {
+            var d = Inbox.FirstOrDefault(x => x.Id == id);
+            if (d == null) return "No such decision.";
+            if (d.Resolved) return "You've already decided that one.";
+            if (option < 0 || option >= d.Options.Count) return "Pick one of the options.";
+            d.Resolved = true;
+            d.Chosen = option;
+            d.Outcome = d.Apply(option);
+            return d.Outcome;
+        }
+
+        /// <summary>Weekly: lapsed decisions take their default; quiet weeks get something to deal with.</summary>
+        private void InboxWeek()
+        {
+            foreach (var d in OpenDecisions.Where(d => Week >= d.ExpiresWeek).ToList())
+            {
+                d.Resolved = true;
+                d.Chosen = d.Default;
+                d.Outcome = d.Apply(d.Default);
+                Say($"You didn't answer \"{d.Title}\" in time: {d.Outcome}", true);
+            }
+            if (Roster(Player).Any() && !OpenDecisions.Any() && _rng.Chance(0.55)) QuietWeekDecision();
+            if (Inbox.Count > 300) Inbox.RemoveRange(0, Inbox.Count - 300);
+        }
+
+        /// <summary>Something small but real to decide when nothing else is going on.</summary>
+        private void QuietWeekDecision()
+        {
+            var roster = Roster(Player).ToList();
+            int pick = _rng.Range(0, 4);
+            if (pick == 0)
+            {
+                // A fighter feels underpaid.
+                var f = roster.Where(x => ContractOf(x.Id)!.FightsLeft > 0 && ContractOf(x.Id)!.ShowPurse < Agents.AskingShow(x, IsChampion(x)) * 0.8)
+                    .OrderByDescending(x => x.Hype).FirstOrDefault();
+                if (f != null) { Decide(RaiseDecision(f)); return; }
+            }
+            if (pick <= 1)
+            {
+                var f = roster.OrderByDescending(x => x.Hype + _rng.Range(0, 20)).First();
+                Decide(MediaDecision(f));
+                return;
+            }
+            if (pick == 2)
+            {
+                var f = roster.Where(x => x.Fights.Count > 0 && x.Fights[^1].Result == "L").OrderBy(_ => _rng.NextDouble()).FirstOrDefault()
+                        ?? roster.OrderBy(_ => _rng.NextDouble()).First();
+                Decide(CampDecision(f));
+                return;
+            }
+            // A local promoter wants to co-promote: quick money, a little less prestige.
+            int cash = Agents.RoundMoney(8_000 + Player.Reputation * 300);
+            Decide(new Decision
+            {
+                Kind = "CoPromotion", Title = "A local promoter wants your fighters",
+                Text = $"A regional show will pay ${cash:N0} to put two of your prospects on their card. Easy money, but it says you're small-time.",
+                Options = { $"Take the ${cash:N0}", "No thanks" }, Default = 1,
+                Apply = o =>
+                {
+                    if (o == 1) return "You passed.";
+                    Player.Money += cash;
+                    Player.Reputation = Math.Max(0, Player.Reputation - 1);
+                    return $"You take ${cash:N0}. Reputation slips a point.";
+                },
+            });
+        }
+
+        private Decision RaiseDecision(Fighter f)
+        {
+            var c = ContractOf(f.Id)!;
+            int ask = Agents.RoundMoney(Math.Max(c.ShowPurse * 1.2, Agents.AskingShow(f, IsChampion(f)) * 0.9));
+            return new Decision
+            {
+                Kind = "Raise", Title = $"{f.FullName} wants a raise", FighterIds = { f.Id },
+                Text = $"{f.LastName} makes ${c.ShowPurse:N0} to show and thinks they're worth ${ask:N0}. Their agent is making noise.",
+                Options = { $"Give them ${ask:N0}", "Meet halfway", "Tell them to earn it" }, Default = 2,
+                Apply = o =>
+                {
+                    var con = ContractOf(f.Id);
+                    if (con == null) return $"{f.LastName} is gone anyway.";
+                    if (o == 0) { con.ShowPurse = ask; f.Hype = Math.Min(100, f.Hype + 2); return $"{f.LastName} is happy. New purse ${ask:N0}."; }
+                    if (o == 1)
+                    {
+                        con.ShowPurse = Agents.RoundMoney((con.ShowPurse + ask) / 2.0);
+                        return $"{f.LastName} takes ${con.ShowPurse:N0}, grudgingly.";
+                    }
+                    // Unhappy fighters are easy pickings for rivals when the deal ends.
+                    _unhappy.Add(f.Id);
+                    return $"{f.LastName} isn't happy. Expect them to listen to other offers when the deal ends.";
+                },
+            };
+        }
+
+        private Decision MediaDecision(Fighter f)
+        {
+            var rival = Pros.Where(o => o != f && o.WeightClass == f.WeightClass && o.Hype >= f.Hype - 10).OrderByDescending(o => o.Hype).FirstOrDefault();
+            return new Decision
+            {
+                Kind = "Media", Title = $"A podcast wants {f.FullName}", FighterIds = { f.Id },
+                Text = $"A popular MMA podcast wants {f.LastName} on the show this week." + (rival != null ? $" They'll ask about {rival.FullName}." : ""),
+                Options = { "Tell them to talk trash", "Keep it humble", "Turn it down" }, Default = 2,
+                Apply = o =>
+                {
+                    if (o == 2) return "No interview.";
+                    if (o == 1) { f.Hype = Math.Min(100, f.Hype + 1); return $"{f.LastName} comes across well. Hype +1."; }
+                    var rng = StoryRng("media" + f.Id);
+                    f.Hype = Math.Min(100, f.Hype + 4);
+                    if (rival != null) AddHeat(f, rival, 12);
+                    if (rng.Chance(0.25))
+                    {
+                        Player.Reputation = Math.Max(0, Player.Reputation - 1);
+                        return $"{f.LastName} goes too far and it blows up online. Hype +4, but your reputation takes a hit.";
+                    }
+                    return $"{f.LastName} lights it up. Hype +4{(rival != null ? $", and {rival.LastName} noticed" : "")}.";
+                },
+            };
+        }
+
+        private Decision CampDecision(Fighter f)
+        {
+            int cost = Agents.RoundMoney(3_000 + f.Attributes.Overall * 60);
+            return new Decision
+            {
+                Kind = "Camp", Title = $"{f.FullName} wants a proper training camp", FighterIds = { f.Id },
+                Text = $"{f.LastName} wants to spend a month at an elite camp abroad: ${cost:N0}, paid by you. Good for their skills and their mood.",
+                Options = { $"Pay the ${cost:N0}", "Not this time" }, Default = 1,
+                Apply = o =>
+                {
+                    if (o == 1) return "They stay home.";
+                    Player.Money -= cost;
+                    foreach (var id in Attributes.All.Where(id => f.Ceiling[id] > f.Attributes[id]).OrderBy(_ => _rng.NextDouble()).Take(3))
+                        f.Attributes[id] = f.Attributes[id] + 1;
+                    _unhappy.Remove(f.Id);
+                    return $"{f.LastName} comes back sharper. Three ratings went up.";
+                },
+            };
+        }
+
+        private Decision InjuryDecision(FightNight e, Bout b, Fighter f, bool serious, int weeks)
+        {
+            int weeksToEvent = e.Week - Week;
+            bool canRisk = !serious && weeks - weeksToEvent <= 2;
+            var d = new Decision
+            {
+                Kind = "Injury", Title = $"{f.FullName} is hurt before {e.Name}", FighterIds = { f.Id }, ExpiresWeek = Math.Min(e.Week, Week + 2),
+                Text = serious ? $"{f.LastName} has a serious injury and can't fight on {e.Name}. Pull the bout, or find a replacement from your roster."
+                    : $"{f.LastName} tweaked something in training. The doctors say {weeks} weeks; the event is in {weeksToEvent}.",
+                Options = canRisk ? new List<string> { "Pull them from the card", "Let them fight hurt" } : new List<string> { "Pull them from the card" },
+                Default = 0,
+            };
+            d.Apply = o =>
+            {
+                if (!e.Bouts.Contains(b)) return "That bout is already off.";
+                if (o == 1)
+                {
+                    // Fighting hurt: they're cleared, but it might go wrong in fight week.
+                    f.UnavailableUntilWeek = Week;
+                    if (StoryRng("hurt" + f.Id).Chance(0.35)) _hurtFighters.Add(f.Id);
+                    return $"{f.LastName} will fight hurt. Fingers crossed.";
+                }
+                e.Bouts.Remove(b);
+                Reorder(e);
+                return $"{f.LastName} is off the card. The bout is cancelled.";
+            };
+            return d;
+        }
+
+        /// <summary>Fighters you refused, who'll listen to rival offers when their deal ends.</summary>
+        private readonly HashSet<string> _unhappy = new HashSet<string>();
+        /// <summary>Fighters fighting through an injury that may not hold up.</summary>
+        private readonly HashSet<string> _hurtFighters = new HashSet<string>();
+    }
+}

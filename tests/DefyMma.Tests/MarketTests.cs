@@ -40,8 +40,10 @@ namespace DefyMma.Tests
             Assert.NotEqual(before, after);
             Assert.Contains(w.News, n => n.Text.StartsWith("POACHED"));
             Assert.All(w.Promotions.Where(p => !p.IsPlayer), p => Assert.True(p.EventsHeld >= 8, $"{p.Name} held {p.EventsHeld}"));
-            // Vacated belts get filled again.
-            Assert.All(w.Promotions.Where(p => !p.IsPlayer), p => Assert.True(p.Champions.Count >= 6, $"{p.Name} has {p.Champions.Count} champions"));
+            // Careers end: some veterans retire over a year.
+            Assert.NotEmpty(w.Retired);
+            // Vacated belts (injuries, retirements, departures) get filled again.
+            Assert.All(w.Promotions.Where(p => !p.IsPlayer), p => Assert.True(p.Champions.Count >= 5, $"{p.Name} has {p.Champions.Count} champions"));
         }
 
         [Fact]

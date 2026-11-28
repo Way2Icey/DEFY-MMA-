@@ -329,6 +329,7 @@ namespace DefyMma.Core.Game
                 if (poached) Say($"POACHED: you sign {f.FullName} away from {from!.Name}.", true);
                 Say($"SIGNED: {f.FullName} ({f.Record}, {f.WeightClass}) for {fights} fights at ${show:N0} + ${win:N0}.", true);
             }
+            else if (answer.Answer == AgentAnswer.Counter) WordGetsOut(f);
             return answer;
         }
 

@@ -197,6 +197,14 @@ namespace DefyMma.Core.Game
                              : ((c?.ShowPurse ?? 0) + b.ExtraB, (c?.WinBonus ?? 0) + b.ExtraWinB);
         }
 
+        /// <summary>Sets the camp game plan and the corner's between-rounds strategy for one of your fighters in a bout.</summary>
+        public string? SetGamePlan(FightNight e, int index, int side, PlanStyle plan, CornerStrategy corner)
+        {
+            if (BoutAt(e, index, out var b) is string err) return err;
+            if (side == 0) { b.PlanA = plan; b.CornerA = corner; } else { b.PlanB = plan; b.CornerB = corner; }
+            return null;
+        }
+
         public string? RemoveBout(FightNight e, int index)
         {
             if (BoutAt(e, index, out var b) is string err) return err;
@@ -219,7 +227,7 @@ namespace DefyMma.Core.Game
         /// </summary>
         private GamePlan BonusPlan(FightNight e, Bout b, Fighter f, int side)
         {
-            var plan = GamePlan.For(f);
+            var plan = GamePlan.ForStyle(f, side == 0 ? b.PlanA : b.PlanB);
             int purse = Math.Max(1, PurseFor(b, side).show);
             double pot = e.FotnBonus + e.PotnBonus * Math.Min(1, e.PotnCount);
             double chase = Math.Min(0.12, pot / purse * 0.03);

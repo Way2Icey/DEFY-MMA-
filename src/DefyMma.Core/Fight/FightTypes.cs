@@ -49,6 +49,22 @@ namespace DefyMma.Core.Fight
     }
 
     /// <summary>How a fighter wants to fight. The corner can change it between rounds.</summary>
+    /// <summary>A game plan picked in camp.</summary>
+    public enum PlanStyle { Natural, Pressure, Counter, Wrestle, KeepItStanding, Submissions }
+
+    /// <summary>What the corner does between rounds.</summary>
+    public enum CornerStrategy
+    {
+        /// <summary>Read the fight and adjust. How well depends on the coach.</summary>
+        Adapt,
+        /// <summary>Stick to the plan no matter what.</summary>
+        StayTheCourse,
+        /// <summary>Ahead on the cards? Slow down, stay safe.</summary>
+        ProtectTheLead,
+        /// <summary>Behind on the cards? Throw caution away and hunt the finish.</summary>
+        ChaseTheFinish,
+    }
+
     public sealed class GamePlan
     {
         /// <summary>Relative wish to strike at distance.</summary>
@@ -78,6 +94,21 @@ namespace DefyMma.Core.Fight
         }
 
         public GamePlan Clone() => (GamePlan)MemberwiseClone();
+
+        /// <summary>The natural plan, bent toward a camp game plan.</summary>
+        public static GamePlan ForStyle(Fighter f, PlanStyle style)
+        {
+            var p = For(f);
+            switch (style)
+            {
+                case PlanStyle.Pressure: p.Pace = System.Math.Min(1.4, p.Pace + 0.2); p.Summary = "Walk them down and break them"; break;
+                case PlanStyle.Counter: p.Pace = System.Math.Max(0.6, p.Pace - 0.15); p.Striking += 0.1; p.Summary = "Make them miss, make them pay"; break;
+                case PlanStyle.Wrestle: p.Grappling += 0.45; p.Striking = System.Math.Max(0.3, p.Striking - 0.15); p.Summary = "Take them down and keep them there"; break;
+                case PlanStyle.KeepItStanding: p.Grappling = System.Math.Max(0.05, p.Grappling - 0.3); p.Striking += 0.15; p.Summary = "Stuff the shots and strike"; break;
+                case PlanStyle.Submissions: p.Grappling += 0.35; p.Summary = "Get it down and hunt the neck"; break;
+            }
+            return p;
+        }
     }
 
     public sealed class FightStats
@@ -106,6 +137,11 @@ namespace DefyMma.Core.Fight
         public bool TitleFight { get; set; }
         public GamePlan? PlanA { get; set; }
         public GamePlan? PlanB { get; set; }
+        public CornerStrategy CornerA { get; set; } = CornerStrategy.Adapt;
+        public CornerStrategy CornerB { get; set; } = CornerStrategy.Adapt;
+        /// <summary>How well each corner reads the fight, 0 to 1. Bad corners give generic advice.</summary>
+        public double CornerSkillA { get; set; } = 0.6;
+        public double CornerSkillB { get; set; } = 0.6;
     }
 
     public sealed class FightResult

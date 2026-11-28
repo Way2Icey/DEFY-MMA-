@@ -208,7 +208,7 @@ namespace DefyMma.Core.Game
             double hype = (a.Hype + b.Hype) / 2.0 + Math.Min(a.Hype, b.Hype) * 0.3;
             var p = EmployerOf(a);
             bool contenders = p != null && Rankings(p, a.WeightClass).Take(5).Contains(a) && Rankings(p, a.WeightClass).Take(5).Contains(b);
-            double stakes = title ? 1.6 : contenders ? 1.2 : 1.0;
+            double stakes = title ? TitleStakes(p, a.WeightClass) : contenders ? 1.2 : 1.0;
             return (hype + 3) * stakes * (1 + HeatBetween(a, b) / 100);
         }
 
@@ -239,7 +239,8 @@ namespace DefyMma.Core.Game
             double draw = CardDraw(e) * luck;
             var live = e.Bouts.Where(b => !b.Cancelled).ToList();
 
-            double demand = (500 + draw * 80) * RepFactor(p) * Math.Exp(-e.TicketPrice / (25 + draw * 0.6));
+            double market = Competition(e) * RegionDraw(e);
+            double demand = (1_000 + draw * 80) * RepFactor(p) * market * Math.Exp(-e.TicketPrice / (25 + draw * 0.6));
             f.Attendance = (int)Math.Min(e.Venue.Capacity, demand);
             f.Gate = (long)f.Attendance * e.TicketPrice;
 
@@ -247,13 +248,15 @@ namespace DefyMma.Core.Game
             {
                 var main = live[0];
                 double mainDraw = BoutDraw(FighterById(main.AId)!, FighterById(main.BId)!, main.TitleFight) * luck;
-                f.PpvBuys = (long)((mainDraw * mainDraw * 6 + draw * 150) * (0.4 + p.Reputation / 100.0) * Math.Exp(-(e.PpvPrice - 50) / 40.0));
+                f.PpvBuys = (long)((mainDraw * mainDraw * 6 + draw * 150) * (0.4 + p.Reputation / 100.0) * (market < 1 ? 0.8 : 1) * Math.Exp(-(e.PpvPrice - 50) / 40.0));
                 f.PpvRevenue = (long)(f.PpvBuys * e.PpvPrice * 0.5);
             }
             // Prelims fill broadcast hours: a little more TV and sponsor money for each.
             int prelims = Math.Min(6, live.Count(b => b.Segment != CardSegment.MainCard));
-            f.TvRights = TvRightsPerEvent(p) + prelims * TvRightsPerEvent(p) / 25;
-            f.Sponsors = 5_000 + (long)(draw * 400) + prelims * 1_000;
+            long tv = TvMoney(p, draw);
+            f.TvRights = tv + prelims * tv / 25;
+            // Local ads and banners, plus whatever brand deals the promotion has signed.
+            f.Sponsors = p.IsPlayer ? 1_000 + (long)(draw * 120) + prelims * 300 + SponsorMoney(e, f, false) : 5_000 + (long)(draw * 400) + prelims * 1_000;
             f.Merch = f.Attendance * 6L + f.PpvBuys / 2;
 
             foreach (var b in live)
@@ -275,7 +278,14 @@ namespace DefyMma.Core.Game
             }
             f.VenueRent = e.Venue.Rent;
             f.Production = e.Venue.Production;
-            f.Travel = (long)live.Count * 2 * e.Venue.TravelPerFighter;
+            // Fighters from the event's region drive in; everyone else flies. Road shows cost more.
+            string where = e.RegionId == "" ? p.HomeRegionId : e.RegionId;
+            double flights = live.SelectMany(b => new[] { b.AId, b.BId }).Sum(id => FighterById(id)!.RegionId == where ? 0.25 : 1.0);
+            f.Travel = (long)(flights * e.Venue.TravelPerFighter * (e.RegionId == "" ? 1 : 1.5));
+            // Commission medicals for every fighter, and the sanctioning fee: a flat rate plus 3% of title purses.
+            f.Medicals = (long)live.Count * 2 * MedicalsPerFighter;
+            long titlePurses = live.Where(b => b.TitleFight).Sum(b => (long)(ContractOf(b.AId)?.ShowPurse ?? 0) + (ContractOf(b.BId)?.ShowPurse ?? 0));
+            f.Sanctioning = live.Count == 0 ? 0 : 2_500 + titlePurses * 3 / 100;
             return f;
         }
 
@@ -288,10 +298,19 @@ namespace DefyMma.Core.Game
             foreach (var f in Pros)
             {
                 var emp = EmployerOf(f);
-                Development.AdvanceWeek(f, TrainingFocus.Balanced, emp == null ? 0.45 : emp.IsPlayer ? 0.55 : 0.6, _rng);
+                Development.AdvanceWeek(f, FocusOf(f), TrainingQuality(f), _rng);
             }
             foreach (var h in Heat.Keys.ToList()) Heat[h] *= 0.99;
 
+            TrainingInjuries();
+            if (Week % 13 == 0) RetirementChecks();
+            PrestigeWeek();
+            if (Week > 0 && Week % 52 == 0) BeltFees();
+            InvestorWeek();
+            TvWeek();
+            SponsorWeek();
+            RivalReactions();
+            InboxWeek();
             FightWeekPress();
             foreach (var e in Events.Where(x => !x.Done && x.Week <= Week).ToList()) RunEvent(e);
 
@@ -304,6 +323,7 @@ namespace DefyMma.Core.Game
                 }
 
             Contracts();
+            GoalsWeek();
         }
 
         private void Contracts()
@@ -399,6 +419,7 @@ namespace DefyMma.Core.Game
                 {
                     var f = FighterById(id)!;
                     double risk = f.Has(Trait.InjuryProne) ? 0.1 : f.Has(Trait.Durable) ? 0.02 : 0.04;
+                    if (_hurtFighters.Remove(f.Id)) risk = 1; // the injury didn't hold up
                     if (!b.Cancelled && _rng.Chance(risk))
                     {
                         b.Cancelled = true;
@@ -417,6 +438,7 @@ namespace DefyMma.Core.Game
                 {
                     Seed = _rng.NextUInt(), Rounds = b.Rounds, TitleFight = b.TitleFight,
                     PlanA = BonusPlan(e, b, a, 0), PlanB = BonusPlan(e, b, c, 1),
+                    CornerA = b.CornerA, CornerB = b.CornerB, CornerSkillA = CornerSkill(a), CornerSkillB = CornerSkill(c),
                 });
                 b.Result = engine.RunToEnd();
                 b.Log = engine.Log.ToList();
@@ -426,11 +448,18 @@ namespace DefyMma.Core.Game
             Recap(p, e);
             e.Finances = Money(e, _rng.Range(0.9, 1.1), b => b.Result?.Winner ?? -1);
             if (e.Bouts.Count > 0 && e.Bouts[0].Cancelled) e.Finances.Refunds = e.Finances.Gate / 6;
+            if (p.IsPlayer)
+            {
+                long projected = SponsorMoney(e, e.Finances, false);
+                e.Finances.Sponsors += SponsorMoney(e, e.Finances, true) - projected;
+                _regionsVisited.Add(e.RegionId == "" ? p.HomeRegionId : e.RegionId);
+            }
 
 
             if (p.IsPlayer)
             {
                 p.Money += e.Finances.Profit;
+                RepayDebt(e.Finances);
                 UpdateReputation(p, e, live);
                 Say($"{e.Name} is in the books: {e.Finances.Attendance:N0} fans, {(e.Ppv ? $"{e.Finances.PpvBuys:N0} PPV buys, " : "")}{(e.Finances.Profit >= 0 ? "profit" : "loss")} ${Math.Abs(e.Finances.Profit):N0}. Reputation now {p.Reputation}.", true);
                 foreach (var b in e.Bouts.Where(b => b.Cancelled)) Say($"{e.Name}: {b.CancelReason}. Bout cancelled.", true);
@@ -478,6 +507,7 @@ namespace DefyMma.Core.Game
                     var w = r.Winner == 0 ? a : c;
                     bool newChamp = !p.Champions.TryGetValue(b.WeightClass, out var old) || old != w.Id;
                     p.Champions[b.WeightClass] = w.Id;
+                    TitleFightPrestige(p, b, a, c);
                     w.Hype = Math.Min(100, w.Hype + 10);
                     if (p.IsPlayer && newChamp) Say($"AND NEW: {w.FullName} is the {p.Name} {b.WeightClass} champion!", true);
                 }
@@ -496,6 +526,8 @@ namespace DefyMma.Core.Game
             }
 
             TellStories(p, e, b, a, c, expA, wasChampA, wasChampC);
+            CoachCredit(a, r.Winner == 0, b.TitleFight);
+            CoachCredit(c, r.Winner == 1, b.TitleFight);
         }
 
         private void UpdateReputation(Promotion p, FightNight e, List<Bout> live)

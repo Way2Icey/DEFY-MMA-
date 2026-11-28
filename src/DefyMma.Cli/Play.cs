@@ -99,6 +99,17 @@ namespace DefyMma.Cli
                 case "price": PriceCmd(parts.Skip(1).ToArray()); break;
                 case "results": ResultsCmd(); break;
                 case "watch": WatchCmd(rest); break;
+                case "inbox": InboxCmd(); break;
+                case "decide": DecideCmd(parts.Skip(1).ToArray()); break;
+                case "coaches": CoachesCmd(rest); break;
+                case "hirecoach": HireCoachCmd(rest, true); break;
+                case "firecoach": HireCoachCmd(rest, false); break;
+                case "assign": AssignCmd(rest); break;
+                case "plan": PlanCmd(parts.Skip(1).ToArray()); break;
+                case "sponsors": case "tv": SponsorsCmd(); break;
+                case "goals": GoalsCmd(); break;
+                case "retired": RetiredCmd(); break;
+                case "region": RegionCmd(rest); break;
                 default: Console.WriteLine("Unknown command. Type help."); break;
             }
         }
@@ -162,6 +173,17 @@ namespace DefyMma.Cli
   price <ticket $> [ppv <price>]   change prices for the upcoming card
   results                    last fight night: results, awards, money
   watch <bout #>             replay a bout from the last fight night
+
+  inbox / decide <#> <opt>   decisions waiting on you: fighter asks, injuries, media, sponsor and TV offers
+  coaches [country|gym]      your team coaches, coaches for hire, and gym coaches
+  hirecoach / firecoach <name>   put a coach on (or off) your staff
+  assign <fighter> to <coach|none>   who trains a fighter and works their corner
+  plan <bout #> a|b <style> [corner]   game plan (natural, pressure, counter, wrestle, keepitstanding, submissions)
+                             and corner (adapt, staythecourse, protectthelead, chasethefinish)
+  sponsors / tv              brand deals, your TV deal, and what you owe Rubio
+  goals                      long-term goals and their rewards
+  retired                    fighters who have hung up the gloves
+  region [country]           take the upcoming event on the road
   quit");
         }
 
@@ -175,6 +197,8 @@ namespace DefyMma.Cli
             Console.WriteLine($"  Belts owned: {(p.Belts.Count == 0 ? "none yet (see `belts`)" : string.Join(", ", p.Belts))}   gyms sponsored: {_w.Sponsorships.Count}");
             Console.WriteLine($"  Scouts: {string.Join("; ", _w.Scouts.Select((s, i) => $"{i + 1}. {s.Name} at {CampName(s.CampId)}"))}");
             Console.WriteLine($"  Prospects signed: {p.Deals.Count}   pro roster: {p.Contracts.Count}   champions: {p.Champions.Count} of 8   events held: {p.EventsHeld}");
+            Console.WriteLine($"  Overhead ${_w.Overhead:N0}/week   sponsors {_w.SponsorDeals.Count}   TV: {(_w.Tv?.Network ?? "none (streaming only)")}{(_w.Debt > 0 ? $"   owe {GameWorld.InvestorName} ${_w.Debt:N0}" : "")}   inbox {_w.OpenDecisions.Count()}");
+            if (_w.Bankrupt) Console.WriteLine(_ui.Bold("  BANKRUPT. Game over."));
             var next = _w.Upcoming.OrderBy(e => e.Week).FirstOrDefault();
             if (next != null) Console.WriteLine($"  Next event: {next.Name} in {next.Week - _w.Week} weeks, {next.Bouts.Count} bouts booked");
         }

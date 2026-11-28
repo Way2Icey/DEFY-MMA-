@@ -149,7 +149,7 @@ namespace DefyMma.Cli
                 string ok = v.MinReputation <= _w.Player.Reputation ? "" : _ui.Dim($"  needs reputation {v.MinReputation}");
                 Console.WriteLine($"  {i + 1}. {v.Name,-15} {v.Capacity,7:N0} seats   rent ${v.Rent:N0}, production ${v.Production:N0}{ok}");
             }
-            Console.WriteLine(_ui.Dim($"  TV rights pay ${_w.TvRightsPerEvent(_w.Player):N0} per event at your reputation. PPV needs reputation 45."));
+            Console.WriteLine(_ui.Dim(_w.Tv == null ? $"  No TV deal yet: events stream for a few thousand dollars. Networks start calling at reputation 25 after 3 events. PPV needs reputation 45." : $"  {_w.Tv.Network} pays ${_w.Tv.PerEvent:N0} per event. PPV needs reputation 45."));
         }
 
         private int _selected;
@@ -368,6 +368,8 @@ namespace DefyMma.Cli
             Console.WriteLine($"    Night bonuses  -${f.PerformanceBonuses,11:N0}");
             Console.WriteLine($"    Venue          -${f.VenueRent + f.Production,11:N0}   rent and production");
             Console.WriteLine($"    Travel         -${f.Travel,11:N0}");
+            Console.WriteLine($"    Medicals       -${f.Medicals,11:N0}   commission medicals");
+            Console.WriteLine($"    Sanctioning    -${f.Sanctioning,11:N0}");
             if (f.Refunds > 0) Console.WriteLine($"    Refunds        -${f.Refunds,11:N0}   main event fell through");
             string profit = $"    {(f.Profit >= 0 ? "Profit" : "Loss"),-15} ${Math.Abs(f.Profit),11:N0}";
             Console.WriteLine(f.Profit >= 0 ? _ui.Bold(profit) : _ui.Red(_ui.Bold(profit)));
@@ -421,7 +423,7 @@ namespace DefyMma.Cli
             Cmd("fa lightweight");
             foreach (WeightClass wc in Enum.GetValues(typeof(WeightClass)))
             {
-                var picks = w.FreeAgents.Where(f => f.WeightClass == wc && f.Attributes.Overall >= 45 && Agents.AskingShow(f, false) <= 9_000)
+                var picks = w.FreeAgents.Where(f => f.WeightClass == wc && f.Attributes.Overall >= 42 && Agents.AskingShow(f, false) <= 3_500)
                     .OrderByDescending(f => f.Attributes.Overall).Take(wc == WeightClass.Lightweight ? 3 : 2).ToList();
                 foreach (var f in picks)
                 {
@@ -439,11 +441,11 @@ namespace DefyMma.Cli
             for (int ev = 0; ev < 4; ev++)
             {
                 int price = 35 + ev * 5;
-                int venue = w.Player.Reputation >= 30 ? 2 : 1;
+                int venue = 1;
                 // Book on a date, give it a name; the first card gets generous bonuses to see what they do.
                 Cmd(ev == 0 ? $"book Y{w.Year}W{(w.Week + 4) % 52 + 1} {venue} {price}" : $"book 4 {venue} {price}");
                 Cmd($"name {new[] { "DEFY 1: Genesis", "DEFY 2: Bad Blood", "DEFY 3: Rising", "DEFY 4: Reckoning" }[ev]}");
-                if (ev == 0) Cmd($"bonuses {w.PerformanceBonus(w.Player) * 3} {w.PerformanceBonus(w.Player) * 2} 2");
+                if (ev == 0) Cmd($"bonuses {w.PerformanceBonus(w.Player) / 2} {w.PerformanceBonus(w.Player) / 2} 1");
                 // Auto matchmaking: best available pair per division, main event the biggest draw.
                 var e = play.Next!;
                 var pairs = new List<(Fighter, Fighter, bool)>();
@@ -454,7 +456,7 @@ namespace DefyMma.Cli
                 }
                 if (ev == 0) Cmd("wants");
                 int n = 0;
-                foreach (var (a, b, title) in pairs.OrderByDescending(p => w.BoutDraw(p.Item1, p.Item2, p.Item3)).Take(7))
+                foreach (var (a, b, title) in pairs.OrderByDescending(p => w.BoutDraw(p.Item1, p.Item2, p.Item3)).Take(5))
                 {
                     // Biggest draws on the main card, the rest on the prelims.
                     Cmd($"bout {a.FullName} vs {b.FullName}{(title ? " title" : "")}{(n++ >= 4 && !title ? " prelims" : "")}");
@@ -472,6 +474,21 @@ namespace DefyMma.Cli
                     var (show, win) = w.PurseFor(e.Bouts[0], 0);
                     Cmd($"purse 1 a {show + 2000} {win + 2000}");
                     Cmd("rounds 3 5");
+                }
+                // Corner and game plan for the main event: the bigger puncher stands and bangs, the corner chases the finish.
+                if (e.Bouts.Count > 0)
+                {
+                    var mainA = w.FighterById(e.Bouts[0].AId)!;
+                    Cmd($"plan 1 a {(mainA.Attributes.GrapplingOverall > mainA.Attributes.StrikingOverall ? "wrestle" : "keepitstanding")} {(ev % 2 == 0 ? "chasethefinish" : "protectthelead")}");
+                }
+                // A bigger room only if it would make more money than the hall.
+                if (w.Player.Reputation >= 30)
+                {
+                    long hall = w.Project(e).Profit;
+                    w.SetVenue(e, Venue.All[1]);
+                    long theater = w.Project(e).Profit;
+                    w.SetVenue(e, Venue.All[0]);
+                    if (theater > hall) Cmd("venue 2");
                 }
                 Cmd("card");
                 if (ev >= 1) Cmd("stories");
@@ -496,7 +513,7 @@ namespace DefyMma.Cli
                 }
                 // Sign a free agent each event to deepen the roster.
                 var thin = Enum.GetValues(typeof(WeightClass)).Cast<WeightClass>().OrderBy(c => w.Rankings(w.Player, c).Count).First();
-                var fa = w.FreeAgents.Where(f => f.WeightClass == thin).OrderByDescending(f => f.Attributes.Overall).FirstOrDefault(f => Agents.AskingShow(f, false) < 15_000);
+                var fa = w.FreeAgents.Where(f => f.WeightClass == thin).OrderByDescending(f => f.Attributes.Overall).FirstOrDefault(f => Agents.AskingShow(f, false) < 4_000);
                 if (fa != null)
                 {
                     // Open low, then take the agent's counter if they make one.
@@ -504,7 +521,17 @@ namespace DefyMma.Cli
                     if (play._counter != null) Cmd("accept");
                 }
                 Cmd("week 2");
+                // Answer the inbox like a careful owner: take money offers, protect stars, skip the extras.
+                if (w.OpenDecisions.Any())
+                {
+                    Cmd("inbox");
+                    foreach (var d in w.OpenDecisions.ToList())
+                        Cmd($"decide {d.Id} {(d.Kind == "Sponsor" || d.Kind == "TvDeal" || d.Kind == "Tampering" || d.Kind == "Bailout" ? 1 : d.Default + 1)}");
+                }
             }
+            Cmd("sponsors");
+            Cmd("goals");
+            Cmd("coaches");
             Cmd("market");
             // Try to steal someone from a rival: bid for the best fighter whose deal is ending, then price a buyout.
             var target = w.Market.Where(m => m.FromId != "" && m.FromId != w.Player.Id).Select(m => w.FighterById(m.FighterId)!)

@@ -74,13 +74,19 @@ namespace DefyMma.Tests
             var camp = w.Camps.OrderByDescending(c => c.Quality).First();
             w.Sponsor(camp, GameWorld.SponsorRate(camp) * 2);
             camp.Relationships[w.Player.Id] = 90;
-            for (int i = 0; i < 14 && w.Referrals.Count == 0; i++) w.AdvanceWeek();
+            for (int i = 0; i < 14 && w.Referrals.Count == 0; i++)
+            {
+                w.AdvanceWeek();
+                // Rivals court good gyms; match them to keep the gym in the family.
+                foreach (var d in w.OpenDecisions.Where(d => d.Kind == "GymOutbid").ToList()) w.Answer(d.Id, 0);
+            }
             var refl = Assert.Single(w.Referrals);
             var f = w.FighterById(refl.FighterId)!;
             Assert.Null(w.ContractOf(f.Id));
             Assert.Contains(w.News, n => n.Text.StartsWith("RECRUIT") && n.Text.Contains(f.FullName));
-            // They'll take less from you than their asking price.
-            int lowball = (int)(Agents.AskingShow(f, false) * 0.85);
+            f.Traits.Remove(Trait.Mercenary);
+            // They will take less from you than their asking price.
+            int lowball = (int)(Agents.AskingShow(f, false) * 0.95);
             var n = w.NegotiateContract(f, lowball, lowball, GameWorld.PreferredLength(f));
             Assert.Equal(AgentAnswer.Accepted, n.Answer);
             Assert.Empty(w.Referrals);

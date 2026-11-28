@@ -50,6 +50,8 @@ namespace DefyMma.Core.Game
         public List<Offer> Offers { get; } = new List<Offer>();
         /// <summary>Every professional fighter in the world, signed or not.</summary>
         public List<Fighter> Pros { get; } = new List<Fighter>();
+        /// <summary>Fighters who have hung up the gloves.</summary>
+        public List<Fighter> Retired { get; } = new List<Fighter>();
         public IEnumerable<Fighter> FreeAgents => Pros.Where(f => ContractOf(f.Id) == null);
         public List<NewsItem> News { get; } = new List<NewsItem>();
         /// <summary>Kids the player offered and lost to a rival. Seeds for future grudges.</summary>
@@ -108,6 +110,9 @@ namespace DefyMma.Core.Game
             foreach (var p in w.Promotions.Where(p => !p.IsPlayer || starterRoster))
                 foreach (WeightClass wc in Enum.GetValues(typeof(WeightClass))) p.Belts.Add(wc);
             w.SeedRivalGyms();
+            w.BuildCoaches();
+            w.SeedPrestige();
+            w.BuildGoals();
             w.Say($"Welcome to {playerName}. {InvestorName}, your investor, has put in ${StartingInvestment:N0}. You have two scouts, no fighters and no belts. Sign some free agents, buy a belt from the {SanctioningShort}, and find the next champion.", true);
             return w;
         }
@@ -201,7 +206,7 @@ namespace DefyMma.Core.Game
 
         public Camp? CampOf(Fighter f) => Camps.FirstOrDefault(c => c.Kids.Contains(f));
 
-        public Fighter? FighterById(string id) => AllKids.FirstOrDefault(f => f.Id == id) ?? Pros.FirstOrDefault(f => f.Id == id);
+        public Fighter? FighterById(string id) => AllKids.FirstOrDefault(f => f.Id == id) ?? Pros.FirstOrDefault(f => f.Id == id) ?? Retired.FirstOrDefault(f => f.Id == id);
 
         /// <summary>Finds kids by id or part of their name.</summary>
         public List<Fighter> Find(string query)
@@ -229,7 +234,8 @@ namespace DefyMma.Core.Game
             return intel;
         }
 
-        public int WeeklyCosts => Scouts.Sum(s => s.WeeklySalary) + Player.Deals.Sum(d => d.WeeklyStipend) + SponsorshipCosts;
+        public int WeeklyCosts => Scouts.Sum(s => s.WeeklySalary) + Player.Deals.Sum(d => d.WeeklyStipend) + SponsorshipCosts
+                                + TeamCoachCosts + GymCoachCosts + Overhead;
 
         // ------------------------------------------------------------------ player actions
 
@@ -295,6 +301,7 @@ namespace DefyMma.Core.Game
 
         public void AdvanceWeek()
         {
+            if (Bankrupt) return;
             Week++;
             _boutsThisWeek.Clear();
 

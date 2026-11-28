@@ -156,6 +156,38 @@ namespace DefyMma.Core.Fight
             bool lostRound = mine < theirs;
             string advice;
 
+            // Totals across the rounds so far: are we ahead or behind on the cards?
+            int up = 0;
+            foreach (var sc in _roundScores) for (int j = 0; j < _judges.Length; j++) up += sc[j * 2 + i] - sc[j * 2 + 1 - i];
+            var strategy = i == 0 ? _opt.CornerA : _opt.CornerB;
+            double skill = i == 0 ? _opt.CornerSkillA : _opt.CornerSkillB;
+
+            if (strategy == CornerStrategy.StayTheCourse)
+            {
+                Emit(EventKind.CornerAdvice, i, 1, "Same plan. Trust it. Keep doing the work.");
+                return;
+            }
+            if (strategy == CornerStrategy.ProtectTheLead && up > 0)
+            {
+                me.Plan.Pace = Math.Max(0.6, me.Plan.Pace - 0.15);
+                me.Plan.Grappling += opp.A.StrikingOverall > me.A.StrikingOverall ? 0.2 : 0;
+                Emit(EventKind.CornerAdvice, i, 1, "You're up on the cards. Stay safe, stay smart, don't give them anything.");
+                return;
+            }
+            if (strategy == CornerStrategy.ChaseTheFinish && up < 0)
+            {
+                me.Plan.Pace = Math.Min(1.5, me.Plan.Pace + 0.25);
+                me.Plan.Striking += 0.1;
+                Emit(EventKind.CornerAdvice, i, 1, "You're down on the cards. You need a finish. Go get it, now!");
+                return;
+            }
+            // A weak corner doesn't always see what's happening.
+            if (_rng.Chance((1 - skill) * 0.5))
+            {
+                Emit(EventKind.CornerAdvice, i, 1, "Hands up, keep moving, you got this!");
+                return;
+            }
+
             if (me.Stamina < 45)
             {
                 me.Plan.Pace = Math.Max(0.6, me.Plan.Pace - 0.15);

@@ -224,6 +224,12 @@ namespace DefyMma.Core.Fighters
         public List<ProFight> Fights { get; set; } = new List<ProFight>();
         /// <summary>Id of the promotion that developed this fighter from a youth camp, if any.</summary>
         public string HomegrownBy { get; set; } = "";
+        /// <summary>Id of the coach they train with, or "".</summary>
+        public string CoachId { get; set; } = "";
+        /// <summary>Serious injuries over a career. They add up.</summary>
+        public int SeriousInjuries { get; set; }
+        public bool Retired { get; set; }
+        public int RetiredWeek { get; set; } = -1;
 
         public bool Has(Trait t) => Traits.Contains(t);
 

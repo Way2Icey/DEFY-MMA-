@@ -102,6 +102,7 @@ namespace DefyMma.Core.Game
                 if (worthKeeping && _rng.Chance(from.KeepRate) && f.Age < 37) m.Bids.Add(AiOffer(from, f));
             }
             RivalBids(m, f);
+            ExtraBids(m, f);
             int rank = WorldRank(f);
             bool watch = from.IsPlayer || (rank > 0 && rank <= 10) || IsChampion(f);
             if (watch && !from.IsPlayer)

@@ -247,6 +247,69 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
   won't sell its top 5.
 - `world-demo --years 3` fast-forwards the sport so you can watch it move.
 
+## Money is tight, the sport fights back
+
+- **Running costs.** Every week you pay office overhead ($1,500 plus $150 per fighter on the
+  roster) on top of scouts, coaches and gym sponsorships. Every event pays commission medicals
+  ($800 per fighter) and the sanctioning fee ($2,500 plus 3% of title-fight purses). Each year the
+  WCSC bills 10% of each belt's price to keep it sanctioned.
+- **No TV money until you earn it.** Without a TV deal your events only stream, for a few thousand
+  dollars. Networks call once you've held a few events: a regional deal at reputation 25 after
+  3 events, a national one at 55 after 8, a global streamer at 75 after 15. Each runs a year
+  and needs a minimum number of events, or they walk and it hurts your name. You can sign or
+  hold out for more (they might walk).
+- **Promotion sponsors.** Once you've held an event, brands (energy drinks, apparel, sportsbooks,
+  beer, trucks, phones, supplements) offer deals: money per event for a few events, plus a signing
+  bonus. Some want a condition every time: a venue at least 70% full, a title fight, or PPV.
+  Miss it and that event pays nothing; miss twice and they pull out. `sponsors`.
+- **Rubio and going broke.** Go into the red and Rubio offers one bailout: $150,000 now for
+  $225,000 back, taken from half of every event's profit. Stay in the red for 10 weeks, or go
+  $300,000 under, and it's over: bankrupt, game over. Rubio checks in every quarter.
+- **Belt prestige.** A belt's prestige grows with good title fights and fades when it sits idle.
+  A new belt adds 25% to a title fight's draw; a legendary one adds up to 75%.
+- **Rivals react.** They circle your rising stars late in their deals (extend now or face a 20%
+  higher rival bid when it ends), move their cards onto your dates (smaller crowd, fewer PPV
+  buys), bid on free agents you've been haggling with, and try to buy your best gym sponsorships
+  out from under you.
+- **Road shows.** At reputation 35, take an event to another region (`region <country>`). Locals
+  turn out when their own fighters are on the main card; travel costs more.
+
+## Coaches, game plans and corners
+
+- **Coaches.** Every gym has 2 or 3 coaches, each with a training skill, a corner (tactics) rating,
+  a specialty and room for a few fighters. A fighter's coach decides how fast they improve and what
+  they work on. Hire up to 4 coaches onto your own staff (`coaches`, `hirecoach`), or send fighters
+  to a gym's coach for half that coach's salary once the gym is at least friendly with you
+  (`assign <fighter> to <coach>`). Coaches whose fighters win titles get famous, and a gym with a
+  famous coach is an easier sell to recruits.
+- **Game plans.** For each bout, pick a plan for either fighter: natural, pressure, counter,
+  wrestle, keep it standing, or submissions (`plan <bout #> a|b <style>`).
+- **Corner strategy.** Tell the corner what to do between rounds: adapt (read the fight), stay
+  the course, protect the lead (slow down when ahead), or chase the finish (push when behind).
+  A weak corner gives generic advice no matter what you ask.
+
+## Careers end
+
+- **Injuries in training.** Any week a fighter can get hurt in camp. Most are minor (2 to 8
+  weeks); some are serious (3 to 7 months), cost speed and cardio, and add to career wear. If
+  a booked fighter gets hurt, you choose: pull them, or let them fight hurt if it's minor (they
+  may pull out in fight week anyway).
+- **Retirement.** Every quarter, fighters may retire. The risk climbs with age (sharply after 35,
+  certain at 42), accumulated damage, serious injuries, losing streaks and fading skills.
+  Champions and big earners hang on longer. Belts are vacated and storylines close. `retired`.
+- **Retired fighters coach.** Smart, experienced fighters often start coaching after they retire,
+  and former champions start out with some fame.
+
+## The inbox and long-term goals
+
+- **No dead weeks.** Most weeks something lands in your `inbox`: a fighter wants a raise, a
+  podcast wants a guest (trash talk sells but can backfire), a fighter wants an elite camp, a local
+  promoter wants to borrow fighters, an injury, a sponsor or TV offer, a rival tampering, a gym
+  being courted. Answer with `decide <#> <option>`; unanswered ones take a default when they run out.
+- **Goals.** `goals` lists the long game: opening night, crowning a champion, a sell-out, a TV
+  deal, four belts, an arena show, 100,000 PPV buys, a world top-5 fighter, events in three
+  regions, $1,000,000 in the bank, and finally passing Monarch's reputation. Each pays a reward.
+
 ## Roadmap
 
 1. ~~Fight engine, live feed, tale of the tape~~
@@ -257,3 +320,4 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 6. ~~A living world: rival promotions, world rankings, bidding wars, buyouts~~
 7. ~~Card building: dates, main card and prelims, bout order, purses, night bonuses~~
 8. ~~Start from nothing, buy belts, sponsor gyms~~
+9. ~~Tight money, sponsors and TV deals, coaches, game plans, retirement, the inbox, goals~~

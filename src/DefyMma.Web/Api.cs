@@ -94,6 +94,9 @@ namespace DefyMma.Web
                 investor = GameWorld.InvestorName, investment = GameWorld.StartingInvestment,
                 belts = p.Belts.Select(b => b.ToString()).ToList(),
                 sponsorships = w.Sponsorships.Count, sponsorshipCosts = w.SponsorshipCosts, referrals = w.Referrals.Count,
+                overhead = w.Overhead, debt = w.Debt, bankrupt = w.Bankrupt, inbox = w.OpenDecisions.Count(),
+                tv = w.Tv == null ? null : new { w.Tv.Network, w.Tv.PerEvent, w.Tv.EndWeek, w.Tv.MinEventsPerYear },
+                brandSponsors = w.SponsorDeals.Count, goalsDone = w.Goals.Count(g => g.Done), goalsTotal = w.Goals.Count,
                 promotions = w.Promotions.Select(x => new { x.Id, x.Name, x.Short, x.Tagline, x.Reputation, x.IsPlayer, roster = x.Contracts.Count, prospects = x.Deals.Count, champions = x.Champions.Count, x.EventsHeld }).ToList(),
             };
         }
@@ -494,7 +497,7 @@ namespace DefyMma.Web
         private static object Money(Finances f) => new
         {
             f.Attendance, f.Gate, f.PpvBuys, f.PpvRevenue, f.TvRights, f.Sponsors, f.Merch,
-            f.Purses, f.WinBonuses, f.PerformanceBonuses, f.VenueRent, f.Production, f.Travel, f.Refunds,
+            f.Purses, f.WinBonuses, f.PerformanceBonuses, f.VenueRent, f.Production, f.Travel, f.Refunds, f.Medicals, f.Sanctioning,
             f.Income, f.Costs, f.Profit,
         };
 
@@ -509,6 +512,7 @@ namespace DefyMma.Web
             {
                 none = false, e.Id, e.Name, week = e.Week % 52 + 1, absoluteWeek = e.Week, label = Label(e.Week), weeksOut = e.Week - W.Week, venue = e.Venue.Name, capacity = e.Venue.Capacity,
                 venueIndex = Array.IndexOf(Venue.All, e.Venue),
+                region = e.RegionId == "" ? W.Player.HomeRegionId : e.RegionId, competition = Math.Round(W.Competition(e), 2),
                 ticket = e.TicketPrice, ppv = e.Ppv, ppvPrice = e.PpvPrice, draw = Math.Round(W.CardDraw(e)),
                 fotnBonus = e.FotnBonus, potnBonus = e.PotnBonus, potnCount = e.PotnCount, generousBonuses = W.GenerousBonuses(e),
                 normalBonus = W.PerformanceBonus(W.Player), maxBouts = GameWorld.MaxBouts, maxMainCard = GameWorld.MaxMainCard,
@@ -526,6 +530,8 @@ namespace DefyMma.Web
                         purseA = new { show = sa, win = wa, minShow = ca?.ShowPurse ?? 0, minWin = ca?.WinBonus ?? 0 },
                         purseB = new { show = sc, win = wc, minShow = cc?.ShowPurse ?? 0, minWin = cc?.WinBonus ?? 0 },
                         fans = Fans(W.Fans(a, c, b.TitleFight)),
+                        planA = b.PlanA.ToString(), planB = b.PlanB.ToString(), cornerA = b.CornerA.ToString(), cornerB = b.CornerB.ToString(),
+                        coachA = W.CoachOf(a)?.Name, coachB = W.CoachOf(c)?.Name,
                     };
                 }).ToList(),
                 money = Money(W.Project(e)),
@@ -715,6 +721,83 @@ namespace DefyMma.Web
         public static string Referrals() => Guard(() => W.Referrals.Select(x => new
         {
             fighter = ProRow(W.FighterById(x.FighterId)!), gym = W.Camps.First(c => c.Id == x.CampId).Name, weeksLeft = x.ExpiresWeek - W.Week,
+        }).ToList());
+    
+        // ------------------------------------------------------------------ inbox, coaches, plans, business, goals
+
+        /// <summary>Decisions waiting on you. Answer with Answer(id, option); unanswered ones take their default when they expire.</summary>
+        [JSExport]
+        public static string Inbox() => Guard(() => new
+        {
+            open = W.OpenDecisions.Select(d => new { d.Id, d.Kind, d.Title, d.Text, d.Options, d.Default, d.ExpiresWeek, expiresIn = d.ExpiresWeek - W.Week, d.FighterIds }).ToList(),
+            recent = W.Inbox.Where(d => d.Resolved).Reverse().Take(15).Select(d => new { d.Id, d.Kind, d.Title, d.Chosen, choice = d.Chosen >= 0 && d.Chosen < d.Options.Count ? d.Options[d.Chosen] : null, d.Outcome, d.Week }).ToList(),
+        });
+
+        [JSExport]
+        public static string Answer(int id, int option) => Guard(() => new { message = W.Answer(id, option), money = W.Player.Money });
+
+        private static object CoachRow(Coach c) => new
+        {
+            c.Id, c.Name, c.Age, skill = Math.Round(c.Skill * 100), corner = Math.Round(c.Tactics * 100), specialty = c.Specialty.ToString(),
+            c.Fame, c.Capacity, c.WeeklySalary, gymFee = GameWorld.GymCoachFee(c), c.FormerRecord, c.ChampionsCoached,
+            gym = c.CampId == null ? null : W.Camps.First(x => x.Id == c.CampId).Name, c.CampId, staff = c.PromotionId == W.Player.Id,
+            fighters = W.FightersOf(c).Select(f => new { f.Id, name = f.FullName, mine = W.EmployerOf(f)?.IsPlayer == true }).ToList(),
+        };
+
+        /// <summary>Your staff, coaches for hire, and gym coaches (at gyms you're friendly with, or every gym with filter "all").</summary>
+        [JSExport]
+        public static string Coaches(string filter) => Guard(() => new
+        {
+            staff = W.TeamCoaches(W.Player).Select(CoachRow).ToList(),
+            market = W.CoachMarket.OrderByDescending(c => c.Skill + c.Tactics).Select(CoachRow).ToList(),
+            gyms = W.Camps.Where(c => filter == "all" || W.Relationship(c, W.Player) >= 25 || c.CoachFame >= 40).SelectMany(W.CoachesAt).Select(CoachRow).ToList(),
+        });
+
+        [JSExport]
+        public static string HireCoach(string id) => Guard(() => new { message = W.HireCoach(W.Coaches.First(c => c.Id == id)), weeklyCosts = W.WeeklyCosts });
+
+        [JSExport]
+        public static string FireCoach(string id) => Guard(() => new { message = W.FireCoach(W.Coaches.First(c => c.Id == id)), weeklyCosts = W.WeeklyCosts });
+
+        /// <summary>Who trains a fighter and works their corner. coachId "" removes the coach.</summary>
+        [JSExport]
+        public static string AssignCoach(string fighterId, string coachId) => Guard(() => new
+        {
+            message = W.AssignCoach(W.FighterById(fighterId)!, coachId == "" ? null : W.Coaches.First(c => c.Id == coachId)), weeklyCosts = W.WeeklyCosts,
+        });
+
+        /// <summary>Game plan and corner strategy for one side of a bout on the selected card.
+        /// plan: Natural, Pressure, Counter, Wrestle, KeepItStanding, Submissions. corner: Adapt, StayTheCourse, ProtectTheLead, ChaseTheFinish.</summary>
+        [JSExport]
+        public static string SetGamePlan(int index, int side, string plan, string corner) => Guard(() =>
+        {
+            if (!Enum.TryParse<PlanStyle>(plan, true, out var p)) throw new InvalidOperationException("Unknown game plan.");
+            if (!Enum.TryParse<CornerStrategy>(corner, true, out var c)) throw new InvalidOperationException("Unknown corner strategy.");
+            return Edit(W.SetGamePlan(Sel, index, side, p, c));
+        });
+
+        /// <summary>Take the selected event on the road (a region id). Needs reputation 35 away from home.</summary>
+        [JSExport]
+        public static string SetEventRegion(string regionId) => Guard(() => Edit(W.SetRegion(Sel, regionId)));
+
+        /// <summary>Brand sponsors, the TV deal and what you owe the investor.</summary>
+        [JSExport]
+        public static string Business() => Guard(() => new
+        {
+            sponsors = W.SponsorDeals.Select(d => new { d.Brand, d.Category, d.PerEvent, d.EventsLeft, condition = d.Condition.ToString(), d.ConditionText, d.Strikes }).ToList(),
+            tv = W.Tv == null ? null : new { W.Tv.Network, W.Tv.PerEvent, W.Tv.StartWeek, W.Tv.EndWeek, W.Tv.MinEventsPerYear, W.Tv.Tier },
+            debt = W.Debt, bankrupt = W.Bankrupt, overhead = W.Overhead, weeklyCosts = W.WeeklyCosts, money = W.Player.Money,
+            beltPrestige = W.Player.Belts.Select(wc => new { weightClass = wc.ToString(), prestige = Math.Round(W.Prestige(W.Player, wc)), stakes = Math.Round(W.TitleStakes(W.Player, wc), 2) }).ToList(),
+        });
+
+        [JSExport]
+        public static string Goals() => Guard(() => W.Goals.Select(g => new { g.Id, g.Title, g.Description, g.Reward, g.Done, g.DoneWeek }).ToList());
+
+        [JSExport]
+        public static string Retired() => Guard(() => W.Retired.OrderByDescending(f => f.RetiredWeek).Select(f => new
+        {
+            f.Id, name = f.FullName, record = f.Record.ToString(), weightClass = f.WeightClass.ToString(), f.Age, f.RetiredWeek,
+            coaching = W.Coaches.Any(c => c.FormerFighterId == f.Id),
         }).ToList());
     }
 }

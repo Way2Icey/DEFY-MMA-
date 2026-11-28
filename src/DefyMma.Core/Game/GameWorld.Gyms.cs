@@ -108,8 +108,10 @@ namespace DefyMma.Core.Game
         /// <summary>Weekly: relationships grow with sponsorship money and fade without it; coaches send tips and fighters.</summary>
         private void GymWeek()
         {
+            if (Week % 4 == 0) AiCoaching();
             foreach (var c in Camps)
             {
+                c.CoachFame = GymFame(c);
                 var s = SponsorshipOf(c);
                 double r = Relationship(c, Player);
                 if (s != null)

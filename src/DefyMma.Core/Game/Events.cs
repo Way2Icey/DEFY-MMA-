@@ -40,6 +40,11 @@ namespace DefyMma.Core.Game
         /// <summary>Extra show money on top of each fighter's contract, from bout talks or set by you.</summary>
         public int ExtraA { get; set; }
         public int ExtraB { get; set; }
+        /// <summary>Camp game plans and corner strategies, set for your fighters.</summary>
+        public PlanStyle PlanA { get; set; }
+        public PlanStyle PlanB { get; set; }
+        public CornerStrategy CornerA { get; set; }
+        public CornerStrategy CornerB { get; set; }
         /// <summary>Extra win bonus on top of each fighter's contract.</summary>
         public int ExtraWinA { get; set; }
         public int ExtraWinB { get; set; }
@@ -67,6 +72,8 @@ namespace DefyMma.Core.Game
         public int PotnBonus { get; set; }
         /// <summary>How many Performance of the Night awards to hand out, 0 to 4.</summary>
         public int PotnCount { get; set; } = 1;
+        /// <summary>Where the event is held. Empty means the promotion's home region.</summary>
+        public string RegionId { get; set; } = "";
         /// <summary>Top of the card first: main card, then prelims, then early prelims.</summary>
         public List<Bout> Bouts { get; set; } = new List<Bout>();
         public bool Done { get; set; }
@@ -90,9 +97,11 @@ namespace DefyMma.Core.Game
         public long Production { get; set; }
         public long Travel { get; set; }
         public long Refunds { get; set; }
+        public long Medicals { get; set; }
+        public long Sanctioning { get; set; }
 
         public long Income => Gate + PpvRevenue + TvRights + Sponsors + Merch;
-        public long Costs => Purses + WinBonuses + PerformanceBonuses + VenueRent + Production + Travel + Refunds;
+        public long Costs => Purses + WinBonuses + PerformanceBonuses + VenueRent + Production + Travel + Refunds + Medicals + Sanctioning;
         public long Profit => Income - Costs;
     }
 }
