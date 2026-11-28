@@ -12,8 +12,21 @@ using DefyMma.Core.Fighters;
 //   dotnet run --project src/DefyMma.Cli -- list
 //   dotnet run --project src/DefyMma.Cli -- pool --count 500 --seed 3
 //   dotnet run --project src/DefyMma.Cli -- career --seed 3
+//   dotnet run --project src/DefyMma.Cli -- play            (camps, scouts, recruiting)
+//   dotnet run --project src/DefyMma.Cli -- scout-demo --seed 4
 
 var opts = Args.Parse(args);
+
+if (opts.Command == "play" || opts.Command == "scout-demo")
+{
+    var regions = World.LoadRegions(FindData("regions.json"));
+    ulong seed = opts.SeedGiven ? opts.Seed : (ulong)Environment.TickCount64;
+    var world = DefyMma.Core.Game.GameWorld.Create(regions, seed);
+    var ui = new Ui(opts.Color);
+    if (opts.Command == "play") new Play(world, ui, opts.Debug).Loop();
+    else Play.Demo(world, ui);
+    return 0;
+}
 
 if (opts.Command == "pool" || opts.Command == "career")
 {
@@ -55,6 +68,8 @@ switch (opts.Command)
         Console.WriteLine("          list");
         Console.WriteLine("          pool [--count N] [--seed N]     generate a world of fighters");
         Console.WriteLine("          career [--seed N] [--years N]   fast-forward a gem and an ordinary kid");
+        Console.WriteLine("          play [--seed N] [--debug]       scout camps and recruit kids");
+        Console.WriteLine("          scout-demo [--seed N]           the opening months on autopilot");
         return 1;
 }
 
@@ -112,6 +127,7 @@ namespace DefyMma.Cli
         public int Count = 1000;
         public bool CountGiven;
         public int Years = 22;
+        public bool Debug;
         public string? DataPath;
         public bool Color = !Console.IsOutputRedirected;
 
@@ -132,6 +148,7 @@ namespace DefyMma.Cli
                     case "--years": a.Years = int.Parse(Next()); break;
                     case "--data": a.DataPath = Next(); break;
                     case "--no-color": a.Color = false; break;
+                    case "--debug": a.Debug = true; break;
                     default: a.Positional.Add(argv[i]); break;
                 }
             }

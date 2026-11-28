@@ -107,7 +107,9 @@ namespace DefyMma.Core.Fighters
         }
 
         /// <summary>One new fighter of the given age, optionally from a given region.</summary>
-        public Fighter Generate(int age, string? regionId = null)
+        /// <param name="style">Force an archetype, such as the style a camp teaches.</param>
+        /// <param name="talentDensity">0 to 1. Chance to roll potential again and keep the better roll; strong camps attract talent.</param>
+        public Fighter Generate(int age, string? regionId = null, Archetype? style = null, double talentDensity = 0)
         {
             var region = regionId != null ? _regions.First(r => r.Id == regionId) : PickRegion();
             var f = new Fighter
@@ -117,7 +119,7 @@ namespace DefyMma.Core.Fighters
                 RegionId = region.Id,
                 Country = region.Country,
                 Hometown = $"{_rng.Pick(region.Cities.ToArray())}, {region.Country}",
-                Archetype = PickArchetype(region),
+                Archetype = style ?? PickArchetype(region),
             };
             f.Style = StyleNames[f.Archetype];
             Name(f, region);
@@ -125,6 +127,7 @@ namespace DefyMma.Core.Fighters
 
             f.Traits = RollTraits();
             f.Potential = RollPotential();
+            if (talentDensity > 0 && _rng.Chance(talentDensity)) f.Potential = Math.Max(f.Potential, RollPotential());
             f.PeakAge = f.Has(Trait.EarlyBloomer) ? _rng.Range(25, 27) : f.Has(Trait.LateBloomer) ? _rng.Range(31, 33) : (int)Math.Round(28.5 + _rng.Gaussian() * 1.2);
 
             Body(f);
@@ -136,6 +139,20 @@ namespace DefyMma.Core.Fighters
         }
 
         // ------------------------------------------------------------------ pieces
+
+        public IReadOnlyList<Region> Regions => _regions;
+        public Rng Rng => _rng;
+
+        /// <summary>A unique person's name from a region, for scouts, coaches and other staff.</summary>
+        public (string first, string last) StaffName(string regionId)
+        {
+            var r = _regions.First(x => x.Id == regionId);
+            var f = new Fighter();
+            Name(f, r);
+            return (f.FirstName, f.LastName);
+        }
+
+        public static string StyleName(Archetype a) => StyleNames[a];
 
         private Region PickRegion() => _regions[_rng.Weighted(_regions.Select(r => r.Weight).ToArray())];
 

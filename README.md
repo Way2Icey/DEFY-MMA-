@@ -4,7 +4,7 @@ A text-based MMA management sim. Scout kids at training camps, recruit them into
 build their story arcs and rivalries, and book the fights everyone wants to see. Fights play out
 as a live play-by-play feed.
 
-This repo is the engine-free prototype. Done so far: **the fight engine and live feed** (milestone 1) and **fighter generation and career growth** (milestone 2).
+This repo is the engine-free prototype. Done so far: **the fight engine and live feed** (milestone 1), **fighter generation and career growth** (milestone 2), and **camps, scouts and recruiting** (milestone 3).
 
 ## Run it
 
@@ -32,6 +32,13 @@ dotnet run --project src/DefyMma.Cli -- pool --count 2000 --seed 3
 
 # Fast-forward a gem and an ordinary kid from age 15 to retirement
 dotnet run --project src/DefyMma.Cli -- career --seed 3
+
+# Play: scout youth camps and recruit kids (type help inside)
+dotnet run --project src/DefyMma.Cli -- play
+dotnet run --project src/DefyMma.Cli -- play --debug    # also shows hidden truth, for testing
+
+# Watch the opening months played on autopilot
+dotnet run --project src/DefyMma.Cli -- scout-demo --seed 4
 
 # Tests
 dotnet test
@@ -93,10 +100,28 @@ Growth runs week by week: skills climb toward the hidden ceiling fastest when yo
 near the peak age; body ratings come from growing up; fights teach more than the gym, especially
 tough ones; every fight wears down the chin; after the peak, speed and cardio go first.
 
+## Camps, scouts and recruiting
+
+- **Camps.** About 35 youth camps across 12 regions, each teaching a style, with its own coaching
+  quality and a hidden knack for turning up talent. Kids aged 13 to 18 train there every week and
+  fight amateur bouts. Each new year the 19-year-olds leave and a new class walks in.
+- **Scouts.** Hire them, send them to camps, and they file reports on a few kids a week. Better
+  scouts see more kids and read them more accurately. Each has a specialty they read well, and a
+  hidden lean: some oversell everyone, and a grappling scout overrates grapplers. Watching a real
+  amateur bout is worth more than watching drills.
+- **Fog of war.** You never see a kid's true ratings. You see ranges ("Potential: B to A+") that
+  narrow with every look, plus hidden traits as your scouts spot them, and a written report.
+- **Recruiting.** Kids under 19 sign development deals: a weekly stipend for first rights when they
+  turn pro. Families weigh the money against what they think the kid is worth, your reputation,
+  the camp they'd train at, staying near home, and promises like a title shot by 25. Mercenaries
+  chase money; loyal kids hate leaving their coach. They answer within two weeks.
+- **Rivals.** Three AI promotions scout and sign the best kids they can find. When you lose a
+  bidding war, the game remembers who took them.
+
 ## Roadmap
 
 1. ~~Fight engine, live feed, tale of the tape~~
 2. ~~Fighter generation, attributes and growth over a career~~
-3. Training camps, scouts with fuzzy reports, recruiting kids
+3. ~~Training camps, scouts with fuzzy reports, recruiting kids~~
 4. Promotion: booking cards, rankings, money, contracts
 5. Story arcs, rivalries and generated press
