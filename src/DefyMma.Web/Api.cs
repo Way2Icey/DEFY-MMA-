@@ -91,7 +91,7 @@ namespace DefyMma.Web
                 nextEvent = next == null ? null : new { next.Name, weeksOut = next.Week - w.Week, bouts = next.Bouts.Count },
                 hasResults = w.LastPlayerEvent != null,
                 news = w.News.Skip(Math.Max(0, w.News.Count - 60)).Reverse().Select(n => new { n.Week, n.Text, n.Important, label = $"Y{n.Week / 52 + 1} W{n.Week % 52 + 1}" }).ToList(),
-                promotions = w.Promotions.Select(x => new { x.Id, x.Name, x.Reputation, x.IsPlayer, roster = x.Contracts.Count, prospects = x.Deals.Count, champions = x.Champions.Count, x.EventsHeld }).ToList(),
+                promotions = w.Promotions.Select(x => new { x.Id, x.Name, x.Short, x.Tagline, x.Reputation, x.IsPlayer, roster = x.Contracts.Count, prospects = x.Deals.Count, champions = x.Champions.Count, x.EventsHeld }).ToList(),
             };
         }
 
@@ -240,7 +240,8 @@ namespace DefyMma.Web
             {
                 f.Id, name = f.FullName, f.LastName, f.Nickname, f.Age, record = f.Record.ToString(), f.Style, weightClass = f.WeightClass.ToString(),
                 ovr = f.Attributes.Overall, f.Hype, elo = Math.Round(f.Elo), champion = W.IsChampion(f),
-                promotion = emp?.Name, mine = emp == W.Player,
+                promotion = emp?.Name, promotionShort = emp?.Short, mine = emp == W.Player,
+                worldRank = W.WorldRank(f), onMarket = W.MarketFor(f) != null,
                 contract = c == null ? null : new { show = c.ShowPurse, win = c.WinBonus, c.FightsLeft },
                 available = W.Available(f, W.Week),
                 outWeeks = Math.Max(0, Math.Max(f.UnavailableUntilWeek, f.LastFightWeek < 0 ? 0 : f.LastFightWeek + GameWorld.MinWeeksBetweenFights) - W.Week),
@@ -504,6 +505,68 @@ namespace DefyMma.Web
             }
             var rs = Enumerable.Range(0, engine.RoundStats(0).Count).Select(r => new[] { 0, 1 }.Select(cn => { var st = engine.RoundStats(cn)[r]; return new[] { st.SigLanded, st.SigAttempted, st.Takedowns, st.TakedownAttempts, st.ControlSeconds }; }).ToList()).ToList();
             return new { a = Tape(a), b = Tape(c), rounds, ev = evs, rs, res = ResultOut(engine.Result!), live = true };
+        });
+
+        // ------------------------------------------------------------------ the living world
+
+        /// <summary>Every promotion with its role, size, belts and share of the world's top 10.</summary>
+        [JSExport]
+        public static string PromotionsInfo() => Guard(() => W.Promotions.OrderByDescending(p => p.Reputation).Select(p => new
+        {
+            p.Id, p.Name, p.Short, p.Tagline, p.Reputation, p.IsPlayer, p.EventsHeld,
+            roster = p.Contracts.Count,
+            champions = p.Champions.Select(c => new { weightClass = c.Key.ToString(), id = c.Value, name = W.FighterById(c.Value)?.FullName }).ToList(),
+            worldTop10 = Enum.GetValues(typeof(WeightClass)).Cast<WeightClass>().Sum(wc => W.WorldRankings(wc).Take(10).Count(f => W.EmployerOf(f) == p)),
+            nextEventWeek = p.IsPlayer ? (int?)null : p.NextEventWeek,
+        }).ToList());
+
+        /// <summary>World rankings for a division, across every promotion.</summary>
+        [JSExport]
+        public static string WorldRankings(string weightClass) => Guard(() =>
+            W.WorldRankings(Wc(weightClass) ?? WeightClass.Lightweight).Take(15).Select(ProRow).ToList());
+
+        [JSExport]
+        public static string PoundForPound() => Guard(() => W.PoundForPound(15).Select(ProRow).ToList());
+
+        /// <summary>Contract watch: deals ending, free agents in demand, the best rival bid, and the deadline.</summary>
+        [JSExport]
+        public static string MarketList() => Guard(() => W.Market
+            .Select(m => (m, f: W.FighterById(m.FighterId)!))
+            .OrderByDescending(x => x.m.FromId == W.Player.Id).ThenByDescending(x => x.f.Elo)
+            .Select(x =>
+            {
+                var best = W.BestRivalBid(x.m, x.f);
+                var from = x.m.FromId == "" ? null : W.PromotionById(x.m.FromId);
+                return new
+                {
+                    fighter = ProRow(x.f),
+                    from = from?.Name, fromShort = from?.Short, yours = from?.IsPlayer == true, freeAgent = from == null,
+                    closesWeek = x.m.DecideWeek, closesIn = x.m.DecideWeek - W.Week, closesLabel = $"Y{x.m.DecideWeek / 52 + 1} W{x.m.DecideWeek % 52 + 1}",
+                    bids = x.m.Bids.Count,
+                    bestBid = best == null ? null : new { promotion = W.PromotionById(best.PromotionId).Name, promotionShort = W.PromotionById(best.PromotionId).Short, best.Show, best.Win, best.Fights },
+                };
+            }).ToList());
+
+        /// <summary>The price to buy a fighter out of a rival contract, or why they're not for sale. Bid on market fighters with Sign.</summary>
+        [JSExport]
+        public static string BuyoutQuote(string id) => Guard(() =>
+        {
+            var f = W.FighterById(id)!;
+            var fee = W.BuyoutFee(f, out var why);
+            return new
+            {
+                forSale = fee != null, fee, reason = why,
+                from = W.EmployerOf(f)?.Name, fightsLeft = W.ContractOf(f.Id)?.FightsLeft,
+                askingShow = Agents.AskingShow(f, false), askingWin = Agents.AskingWin(f, false),
+                money = W.Player.Money, preferredLength = GameWorld.PreferredLength(f),
+            };
+        });
+
+        [JSExport]
+        public static string Buyout(string id, int show, int win, int fights) => Guard(() =>
+        {
+            var n = W.Buyout(W.FighterById(id)!, show, win, fights);
+            return new { answer = n.Answer.ToString(), n.Message, counterShow = n.CounterShow, counterWin = n.CounterWin, money = W.Player.Money };
         });
     }
 }
