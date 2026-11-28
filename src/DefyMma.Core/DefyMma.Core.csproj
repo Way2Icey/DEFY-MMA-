@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The sim core targets netstandard2.1 and C# 9 so it can drop into Unity or Godot later
+    without changes. Keep it free of engine types, file IO, and wall-clock time.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>DefyMma.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>

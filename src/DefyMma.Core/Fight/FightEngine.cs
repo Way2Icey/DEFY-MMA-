@@ -1,0 +1,802 @@
+using System;
+using System.Collections.Generic;
+using DefyMma.Core.Fighters;
+using DefyMma.Core.Util;
+
+namespace DefyMma.Core.Fight
+{
+    /// <summary>
+    /// Simulates one fight in 5-second ticks (60 per 5-minute round).
+    ///
+    /// Call <see cref="Step"/> to advance one tick and get the new events (for a live feed),
+    /// or <see cref="RunToEnd"/> to simulate instantly. The same fighters, plans and seed always
+    /// produce the same fight.
+    /// </summary>
+    public sealed class FightEngine
+    {
+        public const int SecondsPerTick = 5;
+        public const int TicksPerRound = 60;
+        public const int RoundSeconds = SecondsPerTick * TicksPerRound;
+
+        private readonly Corner[] _c;
+        private readonly FightOptions _opt;
+        private readonly Rng _rng;          // drives outcomes
+        private readonly Narrator _narrator; // has its own stream, so wording changes never change results
+        private readonly Judge[] _judges;
+        private readonly List<FightEvent> _log = new List<FightEvent>();
+        private readonly List<FightEvent> _new = new List<FightEvent>();
+        private readonly List<int[]> _roundScores = new List<int[]>(); // per round: judge0 a,b, judge1 a,b, judge2 a,b
+
+        private int _tick;
+        private int _idleTicks;
+        private int _groundStall;
+        private int _clock; // seconds left shown on the next event this tick
+
+        public FightEngine(Fighter a, Fighter b, FightOptions? options = null)
+        {
+            _opt = options ?? new FightOptions();
+            _rng = new Rng(_opt.Seed);
+            _narrator = new Narrator(new Rng(_opt.Seed ^ 0x5EED_CAFEUL));
+            _c = new[]
+            {
+                new Corner(a, (_opt.PlanA ?? GamePlan.For(a)).Clone()),
+                new Corner(b, (_opt.PlanB ?? GamePlan.For(b)).Clone()),
+            };
+            _judges = Judge.Panel(_rng);
+        }
+
+        public Fighter FighterA => _c[0].Fighter;
+        public Fighter FighterB => _c[1].Fighter;
+        public int Rounds => _opt.Rounds;
+        public int Round { get; private set; }
+        public int SecondsLeft => RoundSeconds - _tick * SecondsPerTick;
+        public Position Position { get; private set; } = Position.Distance;
+        public GroundPosition GroundPosition { get; private set; }
+        /// <summary>Corner on top when the fight is on the ground, otherwise -1.</summary>
+        public int TopIndex { get; private set; } = -1;
+        public bool IsOver { get; private set; }
+        public FightResult? Result { get; private set; }
+        public IReadOnlyList<FightEvent> Log => _log;
+        public IReadOnlyList<Judge> Judges => _judges;
+
+        public double Stamina(int corner) => _c[corner].Stamina;
+        public double HeadDamage(int corner) => _c[corner].HeadDamage;
+        public double BodyDamage(int corner) => _c[corner].BodyDamage;
+        public double LegDamage(int corner) => _c[corner].LegDamage;
+        public bool IsHurt(int corner) => _c[corner].IsHurt;
+        public GamePlan Plan(int corner) => _c[corner].Plan;
+        public IReadOnlyList<FightStats> RoundStats(int corner) => _c[corner].Rounds;
+
+        /// <summary>Runs the whole fight and returns the result.</summary>
+        public FightResult RunToEnd()
+        {
+            while (!IsOver) Step();
+            return Result!;
+        }
+
+        /// <summary>Advances one tick, or one round transition, and returns the events it produced.</summary>
+        public IReadOnlyList<FightEvent> Step()
+        {
+            _new.Clear();
+            if (IsOver) return _new;
+
+            if (Round == 0)
+            {
+                Emit(EventKind.FightStart, -1, 2);
+                StartRound();
+            }
+            else if (_tick >= TicksPerRound)
+            {
+                EndRound();
+                if (!IsOver) StartRound();
+            }
+            else
+            {
+                SimulateTick();
+                _tick++;
+            }
+            return _new.ToArray();
+        }
+
+        // ------------------------------------------------------------------ rounds
+
+        private void StartRound()
+        {
+            Round++;
+            _tick = 0;
+            _idleTicks = 0;
+            _groundStall = 0;
+            SetDistance();
+            foreach (var c in _c) c.Round = new FightStats();
+            Emit(EventKind.RoundStart, -1, 1, Round == _opt.Rounds ? "final" : "");
+        }
+
+        private void EndRound()
+        {
+            Emit(EventKind.RoundEnd, -1, 1);
+            foreach (var c in _c)
+            {
+                c.Rounds.Add(c.Round);
+                c.Total.Add(c.Round);
+            }
+
+            var scores = new int[_judges.Length * 2];
+            for (int j = 0; j < _judges.Length; j++)
+            {
+                var s = _judges[j].ScoreRound(_c[0].Round, _c[1].Round, _rng);
+                scores[j * 2] = s[0];
+                scores[j * 2 + 1] = s[1];
+            }
+            _roundScores.Add(scores);
+
+            if (Round >= _opt.Rounds)
+            {
+                Decide();
+                return;
+            }
+
+            // One minute in the corner.
+            foreach (var c in _c)
+            {
+                c.MaxStamina = Math.Max(40, 100 - c.BodyDamage * 0.25);
+                c.Stamina = Math.Min(c.MaxStamina, c.Stamina + 12 + c.A.Recovery * 0.18);
+                c.HeadDamage *= 0.92 - c.A.Recovery / 1000.0;
+                c.LegDamage *= 0.95;
+                c.HurtTicks = 0;
+            }
+            for (int i = 0; i < 2; i++) GiveCornerAdvice(i, scores);
+        }
+
+        private void GiveCornerAdvice(int i, int[] scores)
+        {
+            var me = _c[i];
+            var opp = _c[1 - i];
+            int mine = 0, theirs = 0;
+            for (int j = 0; j < _judges.Length; j++) { mine += scores[j * 2 + i]; theirs += scores[j * 2 + 1 - i]; }
+            bool lostRound = mine < theirs;
+            string advice;
+
+            if (me.Stamina < 45)
+            {
+                me.Plan.Pace = Math.Max(0.6, me.Plan.Pace - 0.15);
+                advice = "Breathe. Pick your shots, don't chase.";
+            }
+            else if (lostRound && opp.Round.Takedowns >= 2)
+            {
+                me.Plan.Grappling = Math.Max(0.05, me.Plan.Grappling - 0.2);
+                me.Plan.Striking += 0.1;
+                advice = "Stay off the fence! Keep it standing and make them pay for shooting.";
+            }
+            else if (lostRound && opp.A.StrikingOverall > me.A.StrikingOverall + 4 && me.A.Takedowns > opp.A.TakedownDefense - 10)
+            {
+                me.Plan.Grappling += 0.4;
+                me.Plan.Striking = Math.Max(0.3, me.Plan.Striking - 0.15);
+                advice = "Stop standing with them. Shoot the takedown!";
+            }
+            else if (lostRound)
+            {
+                me.Plan.Pace = Math.Min(1.5, me.Plan.Pace + 0.15);
+                advice = "You're losing this fight. You need to go get it!";
+            }
+            else if (opp.IsHurt || opp.HeadDamage > 35)
+            {
+                me.Plan.Pace = Math.Min(1.5, me.Plan.Pace + 0.1);
+                advice = "They're fading. Push the pace and finish this!";
+            }
+            else
+            {
+                advice = "Good round. Keep doing exactly what you're doing.";
+            }
+            Emit(EventKind.CornerAdvice, i, 1, advice);
+        }
+
+        private void Decide()
+        {
+            int n = _judges.Length;
+            var cards = new int[n][];
+            for (int j = 0; j < n; j++) cards[j] = new int[2];
+            foreach (var r in _roundScores)
+                for (int j = 0; j < n; j++) { cards[j][0] += r[j * 2]; cards[j][1] += r[j * 2 + 1]; }
+
+            int forA = 0, forB = 0, even = 0;
+            foreach (var card in cards)
+            {
+                if (card[0] > card[1]) forA++;
+                else if (card[1] > card[0]) forB++;
+                else even++;
+            }
+
+            var result = NewResult();
+            result.Scorecards = cards;
+            result.Round = Round;
+            result.TimeInRound = RoundSeconds;
+
+            int winner = forA > forB ? 0 : forB > forA ? 1 : -1;
+            int winnerCards = Math.Max(forA, forB);
+            if (winner >= 0 && winnerCards >= 2)
+            {
+                result.Winner = winner;
+                result.Method = FinishMethod.Decision;
+                result.Decision = winnerCards == n ? DecisionType.Unanimous : (even > 0 ? DecisionType.Majority : DecisionType.Split);
+            }
+            else
+            {
+                result.Winner = -1;
+                result.Method = FinishMethod.Draw;
+                result.Decision = even == n ? DecisionType.Unanimous : (even >= 2 ? DecisionType.Majority : DecisionType.Split);
+            }
+            Finish(result);
+        }
+
+        private FightResult NewResult()
+        {
+            var r = new FightResult();
+            r.Totals = new[] { _c[0].Total, _c[1].Total };
+            return r;
+        }
+
+        private void Stop(int winner, FinishMethod method, string detail)
+        {
+            foreach (var c in _c)
+            {
+                c.Rounds.Add(c.Round);
+                c.Total.Add(c.Round);
+            }
+            var result = NewResult();
+            result.Winner = winner;
+            result.Method = method;
+            result.Detail = detail;
+            result.Round = Round;
+            result.TimeInRound = Math.Max(1, RoundSeconds - _clock);
+            Finish(result);
+        }
+
+        private void Finish(FightResult result)
+        {
+            Result = result;
+            IsOver = true;
+            Emit(EventKind.FightEnd, result.Winner, 2, result.MethodText);
+            if (result.Method == FinishMethod.Decision || result.Method == FinishMethod.Draw)
+                Emit(EventKind.Scorecards, result.Winner, 2);
+        }
+
+        // ------------------------------------------------------------------ the tick
+
+        private void SimulateTick()
+        {
+            _clock = SecondsLeft - 1 - _narrator.Jitter() / 2;
+            foreach (var c in _c)
+            {
+                double drain = 0.2 * c.Plan.Pace * (1.6 - c.A.Cardio / 100.0) + c.BodyDamage * 0.004;
+                if (Position == Position.Ground && TopIndex >= 0 && c != _c[TopIndex]) drain += 0.1;
+                Drain(c, drain);
+                if (c.HurtTicks > 0)
+                {
+                    c.HurtTicks--;
+                    if (c.HurtTicks == 0) Emit(EventKind.Recovered, Array.IndexOf(_c, c), 1);
+                }
+            }
+            if (Position == Position.Ground && TopIndex >= 0) _c[TopIndex].Round.ControlSeconds += SecondsPerTick;
+
+            double pace = (_c[0].Plan.Pace * _c[0].Gas + _c[1].Plan.Pace * _c[1].Gas) / 2.0;
+            double pActive = Position == Position.Ground ? 0.75 : 0.68 * pace;
+            if (_c[0].IsHurt || _c[1].IsHurt) pActive = 0.9;
+
+            if (!_rng.Chance(pActive))
+            {
+                _idleTicks++;
+                if (Position == Position.Ground && ++_groundStall >= 5)
+                {
+                    Emit(EventKind.RefereeStandUp, -1, 1);
+                    SetDistance();
+                }
+                else if (Position == Position.Distance && _idleTicks >= 4)
+                {
+                    _idleTicks = 0;
+                    Emit(EventKind.Lull, PickActor(), 0);
+                }
+                return;
+            }
+            _idleTicks = 0;
+
+            int actor = PickActor();
+            switch (Position)
+            {
+                case Position.Distance: DistanceAction(actor); break;
+                case Position.Clinch: ClinchAction(actor); break;
+                case Position.Ground:
+                    if (actor == TopIndex) TopAction(actor); else BottomAction(actor);
+                    break;
+            }
+        }
+
+        private int PickActor()
+        {
+            if (Position == Position.Ground && TopIndex >= 0)
+            {
+                var top = _c[TopIndex];
+                var bottom = _c[1 - TopIndex];
+                double pTop = 0.62 + (top.A.TopControl - bottom.A.Scrambles) / 300.0 + (bottom.IsHurt ? 0.2 : 0);
+                return _rng.Chance(pTop) ? TopIndex : 1 - TopIndex;
+            }
+            var w = new double[2];
+            for (int i = 0; i < 2; i++)
+            {
+                var c = _c[i];
+                w[i] = (0.4 + c.A.Aggression / 160.0) * c.Plan.Pace * c.Gas;
+                if (_c[1 - i].IsHurt) w[i] *= 2.5;
+                if (c.IsHurt) w[i] *= 0.3 + c.A.Heart / 250.0;
+            }
+            return _rng.Weighted(w);
+        }
+
+        // ------------------------------------------------------------------ standing
+
+        private void DistanceAction(int i)
+        {
+            var me = _c[i];
+            var opp = _c[1 - i];
+            double strike = me.Plan.Striking * (opp.IsHurt ? 1.6 : 1.0);
+            double takedown = me.Plan.Grappling * (0.3 + me.A.Takedowns / 100.0) * 0.55;
+            double clinch = me.Plan.Grappling * 0.2 + me.A.ClinchStriking / 500.0;
+
+            switch (_rng.Weighted(new[] { strike, takedown, clinch }))
+            {
+                case 0:
+                    ThrowCombination(i);
+                    // The other fighter often fires back in the same exchange.
+                    if (!IsOver && Position == Position.Distance && _rng.Chance(0.2 + opp.A.Aggression / 250.0 - (opp.IsHurt ? 0.2 : 0)))
+                        ThrowCombination(1 - i);
+                    break;
+                case 1: ResolveTakedown(i, false); break;
+                default:
+                    double p = 0.55 + (me.A.Strength + me.A.ClinchStriking - opp.A.Speed - opp.A.Strength) / 300.0;
+                    if (_rng.Chance(p))
+                    {
+                        Position = Position.Clinch;
+                        Emit(EventKind.ClinchEntered, i, 0);
+                    }
+                    break;
+            }
+        }
+
+        /// <summary>One to four strikes in a row. Better boxers string more together.</summary>
+        private void ThrowCombination(int i)
+        {
+            var me = _c[i];
+            int max = 1 + (int)(me.A.Boxing / 30.0);
+            for (int n = 0; n < max && !IsOver && Position == Position.Distance; n++)
+            {
+                ResolveStrike(i, PickDistanceStrike(me), false);
+                if (!_rng.Chance(0.3 + me.A.Boxing / 250.0 + (_c[1 - i].IsHurt ? 0.25 : 0))) break;
+            }
+        }
+
+        private Strike PickDistanceStrike(Corner me)
+        {
+            var a = me.A;
+            double box = a.Boxing / 100.0, kick = a.Kicks / 100.0;
+            var w = new[]
+            {
+                1.3 * box,                                // jab
+                0.9 * box,                                // straight
+                0.7 * box * (0.6 + a.Power / 125.0),      // hook
+                0.25 * box,                               // uppercut
+                0.25 * box,                               // body shot
+                0.8 * kick * me.Plan.LegKickFocus * 2,    // leg kick
+                0.3 * kick,                               // body kick
+                0.12 * kick,                              // head kick
+            };
+            return Strike.Distance[_rng.Weighted(w)];
+        }
+
+        private void ClinchAction(int i)
+        {
+            var me = _c[i];
+            double strikes = 0.2 + me.A.ClinchStriking / 100.0 * me.Plan.Striking;
+            double takedown = me.Plan.Grappling * me.A.Takedowns / 100.0 * 0.9;
+            double separate = 0.3 * (me.Plan.Striking > me.Plan.Grappling ? 1.3 : 0.5);
+
+            switch (_rng.Weighted(new[] { strikes, takedown, separate }))
+            {
+                case 0:
+                    var w = new[] { 1.0, 0.5, 0.6 * me.A.ClinchStriking / 60.0, 1.0 };
+                    ResolveStrike(i, Strike.InClinch[_rng.Weighted(w)], false);
+                    if (!IsOver && Position == Position.Clinch && _rng.Chance(0.45))
+                        ResolveStrike(i, Strike.InClinch[_rng.Weighted(w)], false);
+                    break;
+                case 1: ResolveTakedown(i, true); break;
+                default:
+                    SetDistance();
+                    Emit(EventKind.ClinchBroken, i, 0);
+                    break;
+            }
+        }
+
+        // ------------------------------------------------------------------ strikes
+
+        private void ResolveStrike(int i, Strike s, bool counter)
+        {
+            var me = _c[i];
+            var opp = _c[1 - i];
+            var a = me.A;
+            var d = opp.A;
+
+            double skill;
+            switch (s.Skill)
+            {
+                case StrikeSkill.Boxing: skill = a.Boxing; break;
+                case StrikeSkill.Kicks: skill = a.Kicks; break;
+                case StrikeSkill.Clinch: skill = a.ClinchStriking; break;
+                default: skill = a.TopControl * 0.5 + a.Boxing * 0.2 + a.Power * 0.3; break;
+            }
+            double offense = skill * 0.6 + a.Accuracy * 0.4;
+            double defense = s.Skill == StrikeSkill.Ground
+                ? d.StrikeDefense * 0.4 + d.Scrambles * 0.3 + d.FightIQ * 0.3
+                : d.StrikeDefense * 0.7 + d.Speed * 0.3 - opp.LegDamage * 0.15;
+
+            double p = 0.36 + (offense - defense) / 160.0 + s.AccuracyMod + (me.Gas - opp.Gas) * 0.15;
+            if (Position == Position.Distance) p += (me.Fighter.ReachCm - opp.Fighter.ReachCm) / 200.0;
+            if (s.Skill == StrikeSkill.Ground) p += GroundStrikeBonus();
+            if (opp.IsHurt) p += 0.18;
+            if (counter) p += 0.08;
+            p = Math.Max(0.06, Math.Min(0.88, p));
+
+            me.Round.TotalAttempted++;
+            if (s != Strike.Jab || a.Boxing > 40) me.Round.SigAttempted++;
+            Drain(me, s.StaminaCost * (1.3 - a.Cardio / 200.0));
+
+            if (!_rng.Chance(p))
+            {
+                Emit(counter ? EventKind.Counter : EventKind.StrikeMissed, i, 0, s.Name, 0, landed: false);
+                if (!counter && Position == Position.Distance &&
+                    _rng.Chance(0.1 + (d.FightIQ + d.Boxing - 100) / 400.0))
+                {
+                    var c = _rng.Chance(0.5) ? Strike.Cross : Strike.Hook;
+                    ResolveStrike(1 - i, c, true);
+                }
+                return;
+            }
+
+            double dmg = s.BaseDamage * (0.55 + a.Power / 100.0 * 0.9) * _rng.Range(0.6, 1.45) * me.Gas;
+            if (s.Skill == StrikeSkill.Ground) dmg *= GroundDamageMultiplier();
+            if (counter) dmg *= 1.25;
+
+            me.Round.TotalLanded++;
+            me.Round.SigLanded++;
+            me.Round.DamageDealt += dmg;
+            switch (s.Target)
+            {
+                case Target.Head: opp.HeadDamage += dmg; me.Round.HeadLanded++; break;
+                case Target.Body: opp.BodyDamage += dmg; Drain(opp, dmg * 0.6); me.Round.BodyLanded++; break;
+                case Target.Legs: opp.LegDamage += dmg; Drain(opp, dmg * 0.2); me.Round.LegsLanded++; break;
+            }
+
+            Emit(counter ? EventKind.Counter : EventKind.StrikeLanded, i, dmg >= 7 || counter ? 1 : 0, s.Name, dmg);
+
+            switch (s.Target)
+            {
+                case Target.Head: HeadTrauma(i, s, dmg); break;
+                case Target.Body: BodyTrauma(i, s, dmg); break;
+                case Target.Legs: LegTrauma(i, dmg); break;
+            }
+        }
+
+        private void HeadTrauma(int i, Strike s, double dmg)
+        {
+            if (IsOver) return;
+            var me = _c[i];
+            var opp = _c[1 - i];
+            var d = opp.A;
+            double vulnerability = (1.5 - d.Chin / 100.0) * (1 + opp.HeadDamage / 110.0) * (opp.IsHurt ? 1.8 : 1.0);
+            bool onGround = Position == Position.Ground;
+
+            // Already hurt and taking more: the referee may step in.
+            if (opp.IsHurt)
+            {
+                double tko = (0.02 + dmg * 0.007 + opp.HeadDamage / 700.0 - d.Heart / 1500.0) * (onGround ? 1.5 : 1.0);
+                if (_rng.Chance(tko))
+                {
+                    Stop(i, FinishMethod.TKO, onGround ? "ground and pound" : "punches");
+                    return;
+                }
+            }
+
+            if (!onGround && _rng.Chance(Math.Max(0, dmg - 4.5) * 0.012 * vulnerability))
+            {
+                me.Round.Knockdowns++;
+                Emit(EventKind.Knockdown, i, 2, s.Name, dmg);
+                double ko = 0.22 + (dmg - 6) * 0.04 + opp.HeadDamage / 250.0 - d.Chin / 400.0;
+                if (_rng.Chance(ko))
+                {
+                    Stop(i, FinishMethod.KO, Narrator.Hand(me.Fighter, s.Name));
+                    return;
+                }
+                opp.HurtTicks = 3 + _rng.Range(0, 3);
+                if (_rng.Chance(0.45 + me.Plan.Grappling * 0.3))
+                {
+                    Position = Position.Ground;
+                    TopIndex = i;
+                    GroundPosition = GroundPosition.HalfGuard;
+                    _groundStall = 0;
+                    Emit(EventKind.PositionAdvanced, i, 2, "follow");
+                }
+                return;
+            }
+
+            if (!opp.IsHurt && _rng.Chance(Math.Max(0, dmg - 3.5) * 0.016 * vulnerability))
+            {
+                opp.HurtTicks = 2 + _rng.Range(0, 3) + (d.Recovery < 40 ? 1 : 0);
+                Emit(EventKind.Hurt, i, 2, s.Name, dmg);
+            }
+            else if (opp.IsHurt)
+            {
+                opp.HurtTicks++;
+            }
+        }
+
+        private void BodyTrauma(int i, Strike s, double dmg)
+        {
+            var opp = _c[1 - i];
+            if (opp.IsHurt || dmg < 5 || opp.BodyDamage < 25) return;
+            if (_rng.Chance((dmg - 4) * 0.02 * (1.4 - opp.A.Heart / 100.0)))
+            {
+                opp.HurtTicks = 2 + _rng.Range(0, 2);
+                Drain(opp, 10);
+                Emit(EventKind.Hurt, i, 2, "body");
+                if (_rng.Chance(0.12)) Stop(i, FinishMethod.TKO, s.Name);
+            }
+        }
+
+        private void LegTrauma(int i, double dmg)
+        {
+            var opp = _c[1 - i];
+            if (opp.LegDamage > 40 && opp.LegDamage - dmg <= 40)
+                Emit(EventKind.Hurt, i, 1, "leg");
+        }
+
+        private double GroundStrikeBonus()
+        {
+            switch (GroundPosition)
+            {
+                case GroundPosition.Guard: return -0.05;
+                case GroundPosition.Mount: return 0.1;
+                case GroundPosition.BackControl: return 0.05;
+                default: return 0.02;
+            }
+        }
+
+        private double GroundDamageMultiplier()
+        {
+            switch (GroundPosition)
+            {
+                case GroundPosition.Guard: return 0.6;
+                case GroundPosition.HalfGuard: return 0.8;
+                case GroundPosition.SideControl: return 0.9;
+                case GroundPosition.Mount: return 1.3;
+                default: return 1.1;
+            }
+        }
+
+        // ------------------------------------------------------------------ grappling
+
+        private void ResolveTakedown(int i, bool fromClinch)
+        {
+            var me = _c[i];
+            var opp = _c[1 - i];
+            var a = me.A;
+            var d = opp.A;
+            me.Round.TakedownAttempts++;
+            Drain(me, 2.5 * (1.3 - a.Cardio / 200.0));
+            Drain(opp, 1.2);
+
+            double off = a.Takedowns * 0.65 + a.Strength * 0.2 + a.Speed * 0.15;
+            double def = d.TakedownDefense * 0.7 + d.Strength * 0.15 + d.Scrambles * 0.15 - opp.LegDamage * 0.2;
+            double p = 0.32 + (off - def) / 130.0 + (fromClinch ? 0.08 : 0) + (me.Gas - opp.Gas) * 0.3 + (opp.IsHurt ? 0.2 : 0);
+            p = Math.Max(0.05, Math.Min(0.85, p));
+
+            if (_rng.Chance(p))
+            {
+                me.Round.Takedowns++;
+                Position = Position.Ground;
+                TopIndex = i;
+                GroundPosition = _rng.Chance(0.3 + (a.TopControl - 50) / 200.0) ? GroundPosition.HalfGuard : GroundPosition.Guard;
+                _groundStall = 0;
+                bool slam = a.Strength > 70 && _rng.Chance(0.1);
+                if (slam) { opp.HeadDamage += 3; me.Round.DamageDealt += 3; }
+                Emit(EventKind.TakedownLanded, i, 1, slam ? "slam" : fromClinch ? "trip" : "shot");
+                return;
+            }
+
+            Emit(EventKind.TakedownStuffed, i, 0, fromClinch ? "trip" : "shot");
+            if (!fromClinch && d.Submissions > 60 && _rng.Chance(0.05 + (d.Submissions - a.SubmissionDefense) / 400.0))
+            {
+                ResolveSubmission(1 - i, "guillotine choke", -0.02);
+                if (IsOver) return;
+            }
+            if (fromClinch) { if (_rng.Chance(0.4)) { SetDistance(); } }
+            else if (_rng.Chance(0.35)) Position = Position.Clinch;
+            else SetDistance();
+        }
+
+        private void TopAction(int i)
+        {
+            var me = _c[i];
+            var opp = _c[1 - i];
+            var gp = GroundPosition;
+
+            double strike = 0.5 + me.Plan.Striking * 0.3 + me.A.Power / 200.0 + (opp.IsHurt ? 1.2 : 0);
+            double advance = gp >= GroundPosition.Mount ? (gp == GroundPosition.Mount ? 0.1 : 0) : me.A.TopControl / 100.0 * 0.55;
+            double sub = SubBonusTop(gp) < -0.5 ? 0 : me.A.Submissions / 100.0 * 0.16 * (gp >= GroundPosition.Mount ? 1.8 : 1.0);
+            double hold = 0.35;
+
+            switch (_rng.Weighted(new[] { strike, advance, sub, hold }))
+            {
+                case 0:
+                    _groundStall = 0;
+                    int flurry = 1 + _rng.Range(0, opp.IsHurt ? 4 : 3);
+                    for (int n = 0; n < flurry && !IsOver && Position == Position.Ground && TopIndex == i; n++)
+                        ResolveStrike(i, _rng.Chance(0.3 + me.A.ClinchStriking / 300.0) ? Strike.GroundElbow : Strike.GroundPunch, false);
+                    break;
+                case 1:
+                    _groundStall = 0;
+                    Drain(me, 1.2);
+                    double p = 0.3 + (me.A.TopControl - opp.A.Scrambles) / 150.0 + (me.Gas - opp.Gas) * 0.3 + (opp.IsHurt ? 0.15 : 0);
+                    if (_rng.Chance(p))
+                    {
+                        GroundPosition = gp == GroundPosition.Mount ? GroundPosition.BackControl
+                            : gp == GroundPosition.SideControl && _rng.Chance(0.25) ? GroundPosition.BackControl
+                            : gp + 1;
+                        Emit(EventKind.PositionAdvanced, i, GroundPosition >= GroundPosition.Mount ? 2 : 1, GroundPosition.ToString());
+                    }
+                    break;
+                case 2:
+                    _groundStall = 0;
+                    ResolveSubmission(i, TopSubName(gp), SubBonusTop(gp));
+                    if (!IsOver && gp >= GroundPosition.Mount && _rng.Chance(0.35))
+                        GroundPosition = GroundPosition.HalfGuard;
+                    break;
+                default:
+                    _groundStall++;
+                    if (_groundStall >= 5)
+                    {
+                        Emit(EventKind.RefereeStandUp, -1, 1);
+                        SetDistance();
+                    }
+                    break;
+            }
+        }
+
+        private void BottomAction(int j)
+        {
+            var me = _c[j];
+            var top = _c[TopIndex];
+            var gp = GroundPosition;
+            double posPenalty = gp == GroundPosition.Mount ? 0.12 : gp == GroundPosition.BackControl ? 0.1 : gp == GroundPosition.SideControl ? 0.06 : 0;
+
+            double getUp = 0.6 * (me.Plan.Striking >= me.Plan.Grappling ? 1.3 : 0.7);
+            double sweep = me.A.Scrambles / 100.0 * 0.5;
+            double sub = gp == GroundPosition.Guard ? me.A.Submissions / 100.0 * 0.25 : 0;
+
+            switch (_rng.Weighted(new[] { getUp, sweep, sub }))
+            {
+                case 0:
+                {
+                    Drain(me, 1.8);
+                    double p = 0.3 + (me.A.Scrambles * 0.5 + me.A.Strength * 0.2 + me.A.TakedownDefense * 0.3 - top.A.TopControl) / 140.0
+                               - posPenalty + (me.Gas - top.Gas) * 0.3 - (me.IsHurt ? 0.15 : 0);
+                    if (_rng.Chance(p))
+                    {
+                        Emit(EventKind.StoodUp, j, 1);
+                        if (_rng.Chance(0.3)) { Position = Position.Clinch; TopIndex = -1; } else SetDistance();
+                    }
+                    break;
+                }
+                case 1:
+                {
+                    Drain(me, 2);
+                    double p = 0.12 + (me.A.Scrambles - top.A.TopControl) / 150.0 - posPenalty + (me.Gas - top.Gas) * 0.2;
+                    if (_rng.Chance(p))
+                    {
+                        me.Round.Reversals++;
+                        TopIndex = j;
+                        GroundPosition = _rng.Chance(0.4) ? GroundPosition.HalfGuard : GroundPosition.Guard;
+                        _groundStall = 0;
+                        Emit(EventKind.Sweep, j, 1);
+                    }
+                    break;
+                }
+                default:
+                    ResolveSubmission(j, _rng.Pick(new[] { "triangle choke", "armbar", "guillotine choke" }), -0.04);
+                    break;
+            }
+        }
+
+        private static double SubBonusTop(GroundPosition gp)
+        {
+            switch (gp)
+            {
+                case GroundPosition.Guard: return -1; // no subs from inside the guard
+                case GroundPosition.HalfGuard: return -0.02;
+                case GroundPosition.SideControl: return 0.02;
+                case GroundPosition.Mount: return 0.06;
+                default: return 0.12;
+            }
+        }
+
+        private string TopSubName(GroundPosition gp)
+        {
+            switch (gp)
+            {
+                case GroundPosition.HalfGuard: return _rng.Pick(new[] { "kimura", "D'Arce choke" });
+                case GroundPosition.SideControl: return _rng.Pick(new[] { "kimura", "arm-triangle choke" });
+                case GroundPosition.Mount: return _rng.Pick(new[] { "armbar", "arm-triangle choke" });
+                default: return "rear-naked choke";
+            }
+        }
+
+        private void ResolveSubmission(int i, string name, double bonus)
+        {
+            var me = _c[i];
+            var opp = _c[1 - i];
+            me.Round.SubAttempts++;
+            Drain(me, 2.5);
+            Drain(opp, 1.5);
+
+            double skillGap = me.A.Submissions - opp.A.SubmissionDefense;
+            double lockP = 0.13 + skillGap / 160.0 + bonus + (me.Gas - opp.Gas) * 0.3 + (opp.IsHurt ? 0.15 : 0);
+            lockP = Math.Max(0.03, Math.Min(0.8, lockP));
+            Emit(EventKind.SubmissionAttempt, i, 1, name);
+
+            if (!_rng.Chance(lockP))
+            {
+                Emit(EventKind.SubmissionEscaped, 1 - i, 0, name);
+                return;
+            }
+
+            Emit(EventKind.SubmissionLocked, i, 2, name);
+            double tapP = 0.36 + skillGap / 180.0 + (1 - opp.Gas) * 0.5 - opp.A.Heart / 500.0 + bonus;
+            if (_rng.Chance(Math.Max(0.1, Math.Min(0.9, tapP))))
+            {
+                Stop(i, FinishMethod.Submission, name);
+                return;
+            }
+            Drain(opp, 5);
+            Emit(EventKind.SubmissionEscaped, 1 - i, 2, "deep");
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private void SetDistance()
+        {
+            Position = Position.Distance;
+            TopIndex = -1;
+            _groundStall = 0;
+        }
+
+        private static void Drain(Corner c, double amount)
+        {
+            c.Stamina = Math.Max(0, Math.Min(c.MaxStamina, c.Stamina - amount));
+        }
+
+        private FightEvent Emit(EventKind kind, int actor, int importance, string detail = "", double damage = 0, bool landed = true)
+        {
+            var e = new FightEvent
+            {
+                Round = Round,
+                SecondsLeft = Math.Max(0, kind == EventKind.RoundStart || kind == EventKind.FightStart ? RoundSeconds : _clock),
+                Kind = kind,
+                Actor = actor,
+                Detail = detail,
+                Damage = damage,
+                Importance = importance,
+            };
+            if (kind == EventKind.RoundEnd || kind == EventKind.CornerAdvice) e.SecondsLeft = 0;
+            else if (_clock > SecondsLeft - SecondsPerTick + 1) _clock--; // later events in the same tick tick the clock down
+            e.Text = _narrator.Describe(e, _c, Result, Round, _opt.Rounds);
+            _log.Add(e);
+            _new.Add(e);
+            return e;
+        }
+    }
+}

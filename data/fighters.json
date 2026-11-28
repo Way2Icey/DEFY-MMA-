@@ -1,0 +1,54 @@
+[
+  {
+    "id": "okafor",
+    "firstName": "Marcus", "lastName": "Okafor", "nickname": "The Hammer",
+    "hometown": "Lagos, Nigeria", "age": 27, "heightCm": 185, "reachCm": 193,
+    "stance": "Orthodox", "weightClass": "Welterweight", "style": "Pressure boxer",
+    "record": { "wins": 14, "losses": 2 }, "hype": 72,
+    "attributes": {
+      "boxing": 82, "kicks": 55, "clinchStriking": 64, "power": 84, "accuracy": 72, "strikeDefense": 66,
+      "takedowns": 38, "takedownDefense": 70, "topControl": 48, "submissions": 35, "submissionDefense": 58, "scrambles": 55,
+      "cardio": 70, "chin": 74, "recovery": 65, "strength": 72, "speed": 68,
+      "fightIQ": 66, "composure": 70, "aggression": 82, "heart": 80
+    }
+  },
+  {
+    "id": "silva",
+    "firstName": "Rafael", "lastName": "Silva", "nickname": "Sombra",
+    "hometown": "Recife, Brazil", "age": 24, "heightCm": 180, "reachCm": 183,
+    "stance": "Southpaw", "weightClass": "Welterweight", "style": "Wrestler",
+    "record": { "wins": 11, "losses": 1 }, "hype": 64,
+    "attributes": {
+      "boxing": 58, "kicks": 50, "clinchStriking": 66, "power": 66, "accuracy": 60, "strikeDefense": 62,
+      "takedowns": 84, "takedownDefense": 78, "topControl": 82, "submissions": 70, "submissionDefense": 74, "scrambles": 76,
+      "cardio": 82, "chin": 66, "recovery": 72, "strength": 76, "speed": 70,
+      "fightIQ": 72, "composure": 74, "aggression": 66, "heart": 78
+    }
+  },
+  {
+    "id": "mori",
+    "firstName": "Kenji", "lastName": "Mori", "nickname": "Typhoon",
+    "hometown": "Osaka, Japan", "age": 29, "heightCm": 183, "reachCm": 188,
+    "stance": "Switch", "weightClass": "Welterweight", "style": "Kickboxer",
+    "record": { "wins": 17, "losses": 4 }, "hype": 58,
+    "attributes": {
+      "boxing": 72, "kicks": 88, "clinchStriking": 70, "power": 70, "accuracy": 76, "strikeDefense": 74,
+      "takedowns": 35, "takedownDefense": 62, "topControl": 45, "submissions": 40, "submissionDefense": 55, "scrambles": 58,
+      "cardio": 76, "chin": 62, "recovery": 66, "strength": 60, "speed": 80,
+      "fightIQ": 78, "composure": 76, "aggression": 60, "heart": 70
+    }
+  },
+  {
+    "id": "petrov",
+    "firstName": "Ilya", "lastName": "Petrov", "nickname": "The Anaconda",
+    "hometown": "Kazan, Russia", "age": 31, "heightCm": 178, "reachCm": 180,
+    "stance": "Orthodox", "weightClass": "Welterweight", "style": "Submission artist",
+    "record": { "wins": 19, "losses": 5 }, "hype": 50,
+    "attributes": {
+      "boxing": 50, "kicks": 45, "clinchStriking": 58, "power": 55, "accuracy": 58, "strikeDefense": 56,
+      "takedowns": 72, "takedownDefense": 66, "topControl": 78, "submissions": 90, "submissionDefense": 84, "scrambles": 80,
+      "cardio": 74, "chin": 70, "recovery": 68, "strength": 68, "speed": 60,
+      "fightIQ": 80, "composure": 82, "aggression": 55, "heart": 76
+    }
+  }
+]

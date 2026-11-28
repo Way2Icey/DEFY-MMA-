@@ -1,0 +1,164 @@
+using System.Collections.Generic;
+using DefyMma.Core.Fighters;
+
+namespace DefyMma.Core.Fight
+{
+    public enum Position { Distance, Clinch, Ground }
+
+    /// <summary>Ground positions from the top fighter's view, worst to best.</summary>
+    public enum GroundPosition { Guard, HalfGuard, SideControl, Mount, BackControl }
+
+    public enum Target { Head, Body, Legs }
+
+    public enum EventKind
+    {
+        FightStart, RoundStart, RoundEnd, FightEnd,
+        StrikeLanded, StrikeMissed, Counter,
+        Hurt, Recovered, Knockdown,
+        TakedownLanded, TakedownStuffed, ClinchEntered, ClinchBroken,
+        PositionAdvanced, Sweep, StoodUp, RefereeStandUp,
+        SubmissionAttempt, SubmissionLocked, SubmissionEscaped,
+        Lull, CornerAdvice, Scorecards,
+    }
+
+    public enum FinishMethod { KO, TKO, Submission, Decision, Draw }
+
+    public enum DecisionType { Unanimous, Split, Majority, None }
+
+    /// <summary>
+    /// One thing that happened in the fight. The engine fills the structured fields; the narrator
+    /// fills Text. A frontend can show Text as-is or build its own visuals from the fields.
+    /// </summary>
+    public sealed class FightEvent
+    {
+        public int Round { get; set; }
+        /// <summary>Seconds left in the round when it happened.</summary>
+        public int SecondsLeft { get; set; }
+        public EventKind Kind { get; set; }
+        /// <summary>0 or 1 for the corner that acted, -1 for neither.</summary>
+        public int Actor { get; set; } = -1;
+        /// <summary>Extra detail: a strike name, submission name, position name.</summary>
+        public string Detail { get; set; } = "";
+        public double Damage { get; set; }
+        /// <summary>0 routine, 1 notable, 2 big moment (knockdown, finish, near finish).</summary>
+        public int Importance { get; set; }
+        public string Text { get; set; } = "";
+
+        public string Clock => $"{SecondsLeft / 60}:{SecondsLeft % 60:00}";
+        public override string ToString() => $"R{Round} {Clock}  {Text}";
+    }
+
+    /// <summary>How a fighter wants to fight. The corner can change it between rounds.</summary>
+    public sealed class GamePlan
+    {
+        /// <summary>Relative wish to strike at distance.</summary>
+        public double Striking { get; set; } = 1.0;
+        /// <summary>Relative wish to take the fight down or clinch.</summary>
+        public double Grappling { get; set; } = 0.5;
+        /// <summary>0.6 slow and careful to 1.4 relentless.</summary>
+        public double Pace { get; set; } = 1.0;
+        /// <summary>Share of kicks aimed at the legs.</summary>
+        public double LegKickFocus { get; set; } = 0.4;
+        public string Summary { get; set; } = "";
+
+        /// <summary>A sensible default plan from a fighter's strengths.</summary>
+        public static GamePlan For(Fighter f)
+        {
+            var a = f.Attributes;
+            double strike = a.StrikingOverall, grap = (a.Takedowns * 2 + a.TopControl + a.Submissions) / 4.0;
+            var plan = new GamePlan
+            {
+                Striking = 0.4 + strike / 100.0,
+                Grappling = 0.15 + System.Math.Max(0, grap - 35) / 60.0,
+                Pace = 0.75 + a.Aggression / 200.0 + (a.Cardio - 50) / 400.0,
+                LegKickFocus = 0.25 + a.Kicks / 400.0,
+            };
+            plan.Summary = plan.Grappling > plan.Striking ? "Get it to the mat" : "Win it on the feet";
+            return plan;
+        }
+
+        public GamePlan Clone() => (GamePlan)MemberwiseClone();
+    }
+
+    public sealed class FightStats
+    {
+        public int SigLanded, SigAttempted, TotalLanded, TotalAttempted;
+        public int HeadLanded, BodyLanded, LegsLanded;
+        public int Takedowns, TakedownAttempts, SubAttempts, Knockdowns, Reversals;
+        public int ControlSeconds;
+        public double DamageDealt;
+
+        public void Add(FightStats o)
+        {
+            SigLanded += o.SigLanded; SigAttempted += o.SigAttempted;
+            TotalLanded += o.TotalLanded; TotalAttempted += o.TotalAttempted;
+            HeadLanded += o.HeadLanded; BodyLanded += o.BodyLanded; LegsLanded += o.LegsLanded;
+            Takedowns += o.Takedowns; TakedownAttempts += o.TakedownAttempts;
+            SubAttempts += o.SubAttempts; Knockdowns += o.Knockdowns; Reversals += o.Reversals;
+            ControlSeconds += o.ControlSeconds; DamageDealt += o.DamageDealt;
+        }
+    }
+
+    public sealed class FightOptions
+    {
+        public int Rounds { get; set; } = 3;
+        public ulong Seed { get; set; } = 1;
+        public bool TitleFight { get; set; }
+        public GamePlan? PlanA { get; set; }
+        public GamePlan? PlanB { get; set; }
+    }
+
+    public sealed class FightResult
+    {
+        /// <summary>0 or 1, or -1 for a draw.</summary>
+        public int Winner { get; set; } = -1;
+        public FinishMethod Method { get; set; }
+        public DecisionType Decision { get; set; } = DecisionType.None;
+        /// <summary>Strike or submission that ended it, such as "Rear-naked choke".</summary>
+        public string Detail { get; set; } = "";
+        public int Round { get; set; }
+        /// <summary>Seconds elapsed in the final round.</summary>
+        public int TimeInRound { get; set; }
+        /// <summary>[judge][corner] totals. Empty if the fight was finished.</summary>
+        public int[][] Scorecards { get; set; } = new int[0][];
+        public FightStats[] Totals { get; set; } = { new FightStats(), new FightStats() };
+
+        public bool IsFinish => Method == FinishMethod.KO || Method == FinishMethod.TKO || Method == FinishMethod.Submission;
+        public string Time => $"{TimeInRound / 60}:{TimeInRound % 60:00}";
+
+        public string MethodText
+        {
+            get
+            {
+                switch (Method)
+                {
+                    case FinishMethod.Decision: return $"{Decision} decision";
+                    case FinishMethod.Draw: return Decision == DecisionType.None ? "Draw" : $"{Decision} draw";
+                    case FinishMethod.Submission: return $"Submission ({Detail})";
+                    default: return string.IsNullOrEmpty(Detail) ? Method.ToString() : $"{Method} ({Detail})";
+                }
+            }
+        }
+    }
+
+    internal sealed class Corner
+    {
+        public Fighter Fighter;
+        public GamePlan Plan;
+        public double Stamina = 100, MaxStamina = 100;
+        public double HeadDamage, BodyDamage, LegDamage;
+        /// <summary>Ticks left of being hurt. 0 means fine.</summary>
+        public int HurtTicks;
+        public FightStats Round = new FightStats();
+        public FightStats Total = new FightStats();
+        public readonly List<FightStats> Rounds = new List<FightStats>();
+
+        public Corner(Fighter f, GamePlan plan) { Fighter = f; Plan = plan; }
+
+        public Attributes A => Fighter.Attributes;
+        public bool IsHurt => HurtTicks > 0;
+        /// <summary>0.55 when exhausted up to 1.0 when fresh.</summary>
+        public double Gas => 0.55 + 0.45 * Stamina / 100.0;
+        public string Name => Fighter.LastName;
+    }
+}
