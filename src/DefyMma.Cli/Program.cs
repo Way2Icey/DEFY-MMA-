@@ -38,7 +38,7 @@ if (opts.Command == "balance")
     for (int i = 0; i < count; i++)
     {
         ulong seed = (opts.SeedGiven ? opts.Seed : 1) + (ulong)i;
-        var run = DefyMma.Core.Game.Autopilot.Play(regions, seed, seasons, careful: !opts.Debug);
+        var run = DefyMma.Core.Game.Autopilot.Play(regions, seed, seasons, careful: !opts.Lean);
         if (run.TookBailout) bailouts++;
         if (run.Bankrupt) broke++;
         Console.WriteLine($"seed {seed}: {(run.Bankrupt ? "BANKRUPT" : "survived")}, final ${run.FinalMoney:N0}, debt ${run.Debt:N0}, bailout {(run.TookBailout ? $"week {run.BailoutWeek}" : "no")}, {run.WeeksInRed} weeks in the red");
@@ -93,6 +93,7 @@ switch (opts.Command)
         Console.WriteLine("          play [--seed N] [--debug]       scout camps and recruit kids");
         Console.WriteLine("          scout-demo [--seed N]           the opening months on autopilot");
         Console.WriteLine("          season-demo [--seed N]          four fight nights on autopilot, with the money");
+        Console.WriteLine("          balance [--years N] [--count N] [--lean]  play whole seasons on autopilot over several seeds and report the money");
         Console.WriteLine("          world-demo [--seed N] [--years N]  watch rival promotions run the sport for a few years");
         return 1;
 }
@@ -151,6 +152,7 @@ namespace DefyMma.Cli
         public int Count = 1000;
         public bool CountGiven;
         public int Years = 22;
+        public bool Lean;
         public bool YearsGiven;
         public bool Debug;
         public string? DataPath;
@@ -174,6 +176,7 @@ namespace DefyMma.Cli
                     case "--data": a.DataPath = Next(); break;
                     case "--no-color": a.Color = false; break;
                     case "--debug": a.Debug = true; break;
+                    case "--lean": a.Lean = true; break;
                     default: a.Positional.Add(argv[i]); break;
                 }
             }

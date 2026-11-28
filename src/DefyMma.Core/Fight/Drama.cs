@@ -89,7 +89,8 @@ namespace DefyMma.Core.Fight
                     EventKind.FightEnd => "finish",
                     _ => null,
                 };
-                if (kind != null && !(e.Kind == EventKind.FightEnd && e.Text.Contains("decision")))
+                bool decided = e.Kind == EventKind.FightEnd && (e.Detail.Contains("decision") || e.Detail.Contains("draw") || e.Detail.Contains("Draw"));
+                if (kind != null && !decided)
                 {
                     if (kind != "finish") bigMoments++;
                     if (!string.IsNullOrEmpty(e.Text)) d.Highlights.Add(new Highlight { Round = e.Round, SecondsLeft = e.SecondsLeft, Actor = e.Actor, Kind = kind, Text = e.Text });
@@ -97,7 +98,7 @@ namespace DefyMma.Core.Fight
                 d.Crowd.Add(CrowdLine(e, k, m, Name, crowdFavoriteA, crowdFavoriteB));
             }
             if (d.RoundMomentum.Count < lastRound) d.RoundMomentum.Add((int)Math.Round(m));
-            d.Excitement = Math.Min(100, bigMoments * 12 + d.Swings * 15 + (log.Any(x => x.Kind == EventKind.FightEnd && !x.Text.Contains("decision") && !x.Text.Contains("Draw")) ? 20 : 0)
+            d.Excitement = Math.Min(100, bigMoments * 12 + d.Swings * 15 + (log.Any(x => x.Kind == EventKind.FightEnd && !x.Detail.Contains("decision") && !x.Detail.Contains("raw")) ? 20 : 0)
                                          + log.Count(x => x.Kind == EventKind.StrikeLanded && x.Damage >= 7) * 2);
             return d;
         }
@@ -116,7 +117,7 @@ namespace DefyMma.Core.Fight
                 case EventKind.SubmissionEscaped when e.Importance >= 2:
                     return "An enormous cheer for the escape!";
                 case EventKind.FightEnd:
-                    return e.Text.Contains("decision") || e.Text.Contains("Draw") ? "The crowd waits on the scorecards." : "Pandemonium in the arena!";
+                    return e.Detail.Contains("decision") || e.Detail.Contains("raw") ? "The crowd waits on the scorecards." : "Pandemonium in the arena!";
                 case EventKind.RefereeStandUp:
                     return "The crowd boos the stalling. The referee stands them up.";
                 case EventKind.Lull when pick == 0:

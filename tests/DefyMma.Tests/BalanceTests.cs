@@ -1,0 +1,117 @@
+using System.Linq;
+using DefyMma.Core.Fight;
+using DefyMma.Core.Fighters;
+using DefyMma.Core.Game;
+using Xunit;
+
+namespace DefyMma.Tests
+{
+    /// <summary>Balance and clarity: a sensible owner survives, choices show their effect, fights have drama.</summary>
+    public class BalanceTests
+    {
+        [Theory]
+        [InlineData(1UL)]
+        [InlineData(2UL)]
+        [InlineData(3UL)]
+        public void ASensibleOwnerSurvivesTwoSeasons(ulong seed)
+        {
+            var run = Autopilot.Play(RecruitingTests.Regions(), seed, 2, careful: false);
+            Assert.False(run.Bankrupt, $"seed {seed} went bankrupt");
+            Assert.False(run.TookBailout, $"seed {seed} needed the bailout");
+            // Tight, not free money: the first year shouldn't double the investment.
+            Assert.True(run.Seasons[0].MoneyEnd < GameWorld.StartingInvestment * 2, $"year 1 ended at {run.Seasons[0].MoneyEnd:N0}");
+            Assert.All(run.Seasons, s => Assert.True(s.Events >= 6, $"year {s.Year} held only {s.Events} events"));
+        }
+
+        [Fact]
+        public void TheInboxIsAboutBigCalls()
+        {
+            var run = Autopilot.Play(RecruitingTests.Regions(), 4, 1);
+            var y1 = run.Seasons[0];
+            Assert.InRange(y1.Decisions, 5, 30);
+            Assert.True(y1.BigDecisions * 4 >= y1.Decisions * 3, $"{y1.BigDecisions} of {y1.Decisions} were big");
+        }
+
+        private static (GameWorld w, FightNight e) FoughtCard(ulong seed)
+        {
+            var w = GameWorld.Create(RecruitingTests.Regions(), seed, starterRoster: true);
+            var e = w.NewEvent(3, Venue.All[0], 40, false);
+            foreach (WeightClass wc in System.Enum.GetValues(typeof(WeightClass)))
+            {
+                var r = w.Rankings(w.Player, wc).Where(f => w.Available(f, e.Week)).ToList();
+                if (r.Count >= 2) w.AddBout(e, r[0], r[1], false);
+            }
+            for (int i = 0; i < e.Bouts.Count; i++)
+            {
+                var a = w.FighterById(e.Bouts[i].AId)!;
+                w.SetGamePlan(e, i, 0, a.Attributes.GrapplingOverall >= a.Attributes.StrikingOverall ? PlanStyle.Wrestle : PlanStyle.Pressure, CornerStrategy.Adapt);
+            }
+            for (int i = 0; i < 3; i++) w.AdvanceWeek();
+            return (w, e);
+        }
+
+        [Fact]
+        public void ResultsExplainWhatThePlansAndCornersDid()
+        {
+            var (w, e) = FoughtCard(5);
+            var fought = e.Bouts.Where(b => b.Result != null).ToList();
+            Assert.NotEmpty(fought);
+            foreach (var b in fought)
+            {
+                var ins = w.Insights(b);
+                Assert.Equal(2, ins.Count(x => x.Kind == "Plan"));
+                Assert.Contains(ins, x => x.Kind == "Plan" && x.Side == 0 && (x.Text.StartsWith("Wrestle plan") || x.Text.StartsWith("Pressure plan")));
+                Assert.All(ins, x => Assert.False(string.IsNullOrWhiteSpace(x.Text)));
+                Assert.Equal(b.Result!.Round, b.RoundsA.Count);
+            }
+            // Over a full card, at least one choice should visibly work or backfire.
+            Assert.Contains(fought.SelectMany(w.Insights), x => x.Verdict != 0);
+        }
+
+        [Fact]
+        public void FightsHaveMomentumHighlightsAndACrowd()
+        {
+            var (w, e) = FoughtCard(6);
+            var dramas = e.Bouts.Where(b => b.Result != null).Select(b => (b, d: w.DramaOf(e, b))).ToList();
+            foreach (var (b, d) in dramas)
+            {
+                Assert.Equal(b.Log.Count, d.Momentum.Count);
+                Assert.Equal(b.Log.Count, d.Crowd.Count);
+                Assert.All(d.Momentum, m => Assert.InRange(m, -100, 100));
+                Assert.InRange(d.Excitement, 0, 100);
+            }
+            Assert.Contains(dramas, x => x.d.Highlights.Count > 0);
+            Assert.Contains(dramas, x => x.d.Crowd.Any(c => c != null));
+        }
+
+        [Fact]
+        public void DramaNeverChangesTheFight()
+        {
+            var (w1, e1) = FoughtCard(8);
+            var (w2, e2) = FoughtCard(8);
+            foreach (var b in e2.Bouts.Where(b => b.Result != null)) w2.DramaOf(e2, b);
+            Assert.Equal(e1.Bouts.Select(b => b.Result?.MethodText), e2.Bouts.Select(b => b.Result?.MethodText));
+        }
+
+        [Fact]
+        public void SmallPromotionsCantMakeHundredHypeStars()
+        {
+            var w = GameWorld.Create(RecruitingTests.Regions(), 3, starterRoster: true);
+            var f = w.Roster(w.Player).First();
+            f.Hype = 100;
+            for (int i = 0; i < 20; i++) w.AdvanceWeek();
+            Assert.True(f.Hype <= w.HypeCeiling(f) + 5, $"hype {f.Hype}, ceiling {w.HypeCeiling(f)}");
+        }
+
+        [Fact]
+        public void RetiredFightersAreNeverResigned()
+        {
+            var w = GameWorld.Create(RecruitingTests.Regions(), 4, starterRoster: true);
+            for (int i = 0; i < 120; i++)
+            {
+                w.AdvanceWeek();
+                Assert.DoesNotContain(w.Promotions.SelectMany(p => p.Contracts), c => w.Retired.Any(r => r.Id == c.FighterId));
+            }
+        }
+    }
+}

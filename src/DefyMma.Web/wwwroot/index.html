@@ -173,6 +173,18 @@ svg text{font-family:var(--body)}
 .ln.ra p::before{background:var(--red)}.ln.ba p::before{background:var(--blue)}
 .rnd{margin:14px 0 6px;font:400 18px var(--display);letter-spacing:.03em;border-top:1px solid var(--line);padding-top:12px}
 .adv{color:var(--mute);font-style:italic;padding:2px 0 2px 72px;font-size:15px}
+.crowd{color:var(--gold);font-size:14px;padding:0 0 2px 72px;letter-spacing:.01em}
+.mobar{position:relative;height:12px;border-radius:6px;background:var(--panel2);overflow:hidden;margin:8px 0 2px}
+.mobar i{position:absolute;top:0;bottom:0;transition:all .4s}
+.mobar .mid{position:absolute;left:50%;top:0;bottom:0;width:2px;background:var(--line)}
+.molabel{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+.why{display:grid;gap:4px;margin-top:6px}
+.why div{font-size:14px;line-height:1.4}
+.why .good::before{content:"\25B2 ";color:var(--green,#4caf50)}
+.why .bad::before{content:"\25BC ";color:var(--red)}
+.why .meh::before{content:"\00B7 ";color:var(--mute)}
+.result h3.sub{font-size:20px;margin:14px 0 2px}
+details.more summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 0}
 .sum{font-size:14px;color:var(--mute);padding:4px 0 4px 72px;font-variant-numeric:tabular-nums}
 .result{border-top:3px solid var(--gold);margin-top:14px;padding-top:14px}
 .result h3{font-size:30px;line-height:1.05;color:var(--gold);text-transform:uppercase}
@@ -356,10 +368,12 @@ button.x{min-height:24px;min-width:24px;padding:0;border-radius:999px;font-size:
 <div class="sheet" id="sheet" role="dialog" aria-label="Menu" hidden>
   <div class="between"><h2>Menu</h2><button type="button" id="sheetx" aria-label="Close menu">Close</button></div>
   <div class="mgroup"><span class="k">Calendar</span><div class="mgrid"><button type="button" data-adv="1">Next week</button><button type="button" data-adv="4">Skip 4 weeks</button></div></div>
-  <div class="mgroup"><span class="k">Office</span><div class="mgrid"><a href="#inbox">Inbox <b class="badge inline" id="inboxBadge2" hidden></b></a><a href="#business">Business</a><a href="#goals">Goals</a></div></div>
-  <div class="mgroup"><span class="k">Talent</span><div class="mgrid"><a href="#coaches">Coaches</a><a href="#scouts">Scouts</a><a href="#camps">Gyms</a><a href="#prospects">Prospects</a></div></div>
-  <div class="mgroup"><span class="k">Promotion</span><div class="mgrid"><a href="#fa">Free agents</a><a href="#belts">Belts</a><a href="#market">Contract watch</a><a href="#results">Last results</a></div></div>
-  <div class="mgroup"><span class="k">The world</span><div class="mgrid"><a href="#world">Promotions</a><a href="#rankings">World rankings</a><a href="#stories">Stories and press</a><a href="#news">News</a><a href="#retired">Retired</a></div></div>
+  <div class="mgroup"><span class="k">Run the promotion</span><div class="mgrid"><a href="#inbox">Inbox <b class="badge inline" id="inboxBadge2" hidden></b></a><a href="#results">Last results</a><a href="#fa">Sign fighters</a><a href="#business">Money and goals</a></div></div>
+  <div class="mgroup"><span class="k">Build your fighters</span><div class="mgrid"><a href="#coaches">Coaches</a><a href="#belts">Belts</a><a href="#stories">Stories and press</a></div></div>
+  <details class="mgroup more"><summary>More screens: scouting, gyms, the wider sport</summary>
+    <div class="mgroup"><span class="k">Scouting and gyms</span><div class="mgrid"><a href="#scouts">Scouts</a><a href="#prospects">Prospects</a><a href="#camps">Gyms</a></div></div>
+    <div class="mgroup"><span class="k">The wider sport</span><div class="mgrid"><a href="#market">Contract watch</a><a href="#world">Promotions</a><a href="#rankings">World rankings</a><a href="#news">News</a><a href="#retired">Retired</a><a href="#goals">All goals</a></div></div>
+  </details>
   <div class="mgroup"><span class="k">Game</span><div class="mgrid"><a href="#save">Save and new game</a></div><label class="dd"><span class="k">Text size</span><select id="tsize"><option value="0.92">Small</option><option value="1">Normal</option><option value="1.12">Large</option><option value="1.25">Extra large</option></select></label><label class="toggle" for="dev"><input type="checkbox" id="dev"> Show hidden values (for testing)</label></div>
 </div>
 
@@ -375,8 +389,13 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='business-1';
-let A=null, S=null, DEV=false, SAVE=null, fresh=[], busy=false;
+const ENGINE='balance-1';
+// Saves carry forward across updates: an older save's actions are replayed on the new engine.
+// Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
+const MIGRATIONS={
+  // 'business-1': ([fn,args])=>fn==='OldName'?['NewName',args]:[fn,args],
+};
+let A=null, S=null, DEV=false, SAVE=null, fresh=[], busy=false, NOTICE='';
 try{DEV=localStorage.getItem('defy-dev')==='1'}catch(e){}
 $('dev').checked=DEV;
 $('dev').onchange=()=>{DEV=$('dev').checked;try{localStorage.setItem('defy-dev',DEV?'1':'0')}catch(e){}route()};
@@ -398,6 +417,8 @@ function act(fn,...args){
   if(MUT.has(fn)&&SAVE){SAVE.log.push([fn,args]);persist()}
   return r;
 }
+// For automated checks and the curious: the same bridge the UI uses.
+window.defy={call:(...x)=>call(...x),act:(...x)=>act(...x),refresh:()=>{refresh();route()}};
 function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(SAVE))}catch(e){}}
 function refresh(){S=call('GetState');renderStatus();badges()}
 
@@ -420,7 +441,7 @@ function badges(){
 function advance(n){
   if(busy||!S)return;busy=true;$('status').classList.add('spin');$('nextwk').classList.add('spin');
   setTimeout(()=>{
-    const r=act('Advance',n);busy=false;$('status').classList.remove('spin');$('nextwk').classList.remove('spin');
+    const r=act('Advance',n);busy=false;NOTICE='';$('status').classList.remove('spin');$('nextwk').classList.remove('spin');
     if(r.error){toast(r.error);return}
     const before=S.inbox||0;fresh=r.fresh;refresh();
     if((S.inbox||0)>before)toast(`${S.inbox} decision${S.inbox>1?'s':''} waiting in your inbox.`);
@@ -487,17 +508,36 @@ function firstSteps(){
     [S.sponsorships>0,'Sponsor a gym','Put your name on a gym wall. Coaches start tipping you off, and close gyms send you recruits.','camps','Gyms'],
     [!!S.nextEvent,'Book your first fight night','Pick a date and a venue, then build the card.','event','Fight night'],
   ];
-  if(steps.every(x=>x[0]))return '';
-  return `<section class="card steps"><div class="between"><h2>First steps</h2><span class="muted small">${steps.filter(x=>x[0]).length} of ${steps.length} done</span></div>
-    <p class="muted small" style="margin:0">It's just you and ${esc(S.investor||'your investor')}'s ${money(S.investment||0)}. Nobody's signed and you hold no belts yet.</p>
-    <div class="list">${steps.map(([done,t,d,go,b],i)=>`<div class="item step${done?' done':''}"><div><b>${done?'&#10003; ':(i+1)+'. '}${t}</b><div class="muted small">${d}</div></div>${done?'':`<button class="primary" data-go="${go}">${b}</button>`}</div>`).join('')}</div></section>`;
+  const stages=[
+    ['First steps',`It's just you and ${esc(S.investor||'your investor')}'s ${money(S.investment||0)}. Nobody's signed and you hold no belts yet.`,steps],
+    ['Your first season','Get the promotion on its feet: a few cards, a champion, and money that comes in every event.',[
+      [S.eventsHeld>=1,'Hold your first event','Advance the weeks until fight night. Then open Last results: it shows what each game plan and corner call actually did.','event','Fight night'],
+      [S.coachedFighters>0,'Give a fighter a coach','A coach makes fighters improve faster and works their corner. Fighters without one get guesswork between rounds.','coaches','Coaches'],
+      [S.brandSponsors>0,'Sign a brand sponsor',"Brands call once you've held an event. Watch the inbox. They pay every event, sometimes with conditions.",'inbox','Inbox'],
+      [S.champions>0,'Crown a champion','Book a title fight in a division where you own the belt and have 3 fighters. Champions sell tickets.','event','Fight night'],
+      [!!S.tv,'Get a TV deal','Networks call at reputation 25 after 3 events. TV money is the steady income small promotions live on.','business','Money'],
+    ]],
+    ['Growing','Bigger rooms, pay-per-view and more divisions. Reputation unlocks each one.',[
+      [S.reputation>=S.theaterAt,`Reach reputation ${S.theaterAt} for the Theater`,'Reputation follows the quality of your fighters, finishes and full houses. Sign better fighters as money allows.','fa','Sign fighters'],
+      [S.belts.length>=2,'Own a second belt','A second division means more title fights and a deeper card.','belts','Belts'],
+      [S.reputation>=S.ppvAt,`Reach reputation ${S.ppvAt} for pay-per-view`,'PPV is where stars make real money. A heated main event between two famous fighters sells the most.','stories','Stories'],
+      [S.reputation>=S.arenaAt,`Reach reputation ${S.arenaAt} for an arena`,'Arenas hold 14,000. Only book one when the card can fill it: check projected profit first.','event','Fight night'],
+    ]],
+  ];
+  const stage=stages.find(s=>!s[2].every(x=>x[0]));
+  if(!stage)return '';
+  const [title,intro,list]=stage,si=stages.indexOf(stage);
+  return `<section class="card steps"><div class="between"><h2>${title}</h2><span class="muted small">Stage ${si+1} of ${stages.length} &middot; ${list.filter(x=>x[0]).length} of ${list.length} done</span></div>
+    <p class="muted small" style="margin:0">${intro}</p>
+    ${S.runwayWeeks<20?`<p class="small" style="margin:0;color:var(--red)">Money check: at ${money(S.weeklyCosts)} a week you have about ${S.runwayWeeks} weeks of cash, not counting fight nights.</p>`:''}
+    <div class="list">${list.map(([done,t,d,go,b],i)=>`<div class="item step${done?' done':''}"><div><b>${done?'&#10003; ':(i+1)+'. '}${t}</b><div class="muted small">${d}</div></div>${done?'':`<button class="primary" data-go="${go}">${b}</button>`}</div>`).join('')}</div></section>`;
 }
 
 function vHQ(){
   const card=call('GetCard');
   const res=S.hasResults?call('Results'):null;
   const freshSet=new Set(fresh.map(x=>x.week+'|'+x.text));
-  app.innerHTML=head(S.name+' HQ',`Year ${S.year}, week ${S.weekOfYear}. Advance the calendar with Next week at the bottom. Everything runs on the real engine.`)+inboxPanel(true)+firstSteps()+`
+  app.innerHTML=head(S.name+' HQ',`Year ${S.year}, week ${S.weekOfYear}. Advance the calendar with Next week at the bottom. Everything runs on the real engine.`)+(NOTICE?`<section class="card notice"><h2>Save updated</h2><p style="margin:0">${esc(NOTICE)}</p></section>`:'')+inboxPanel(true)+firstSteps()+`
   <div class="grid g21">
     <section class="card news">
       <div class="between"><h2>News</h2><button class="link" data-go="news">All news</button></div>
@@ -707,9 +747,9 @@ function vRankings(){
 }
 
 /* ---------- inbox ---------- */
-const KIND={Raise:'Pay',Media:'Media',Camp:'Camp',CoPromotion:'Co-promotion',Injury:'Injury',Sponsor:'Sponsor',TvDeal:'TV deal',Bailout:'Money',Tampering:'Tampering',GymOutbid:'Gyms'};
+const KIND={FightWeek:'Fight week',Raise:'Pay',Media:'Media',Camp:'Camp',CoPromotion:'Co-promotion',Injury:'Injury',Sponsor:'Sponsor',TvDeal:'TV deal',Bailout:'Money',Tampering:'Tampering',GymOutbid:'Gyms'};
 function decisionCard(d){
-  return `<div class="decision"><div class="between"><span class="pill ${d.kind==='Bailout'||d.kind==='Injury'?'bad':d.kind==='TvDeal'||d.kind==='Sponsor'?'gold':''}">${esc(KIND[d.kind]||d.kind)}</span><span class="muted small">${d.expiresIn<=0?'Decide this week':d.expiresIn===1?'1 week left':d.expiresIn+' weeks left'}</span></div>
+  return `<div class="decision"><div class="between"><span class="pill ${d.kind==='Bailout'||d.kind==='Injury'?'bad':d.kind==='TvDeal'||d.kind==='Sponsor'?'gold':''}">${esc(KIND[d.kind]||d.kind)}</span>${d.big?'<span class="pill gold">Big call</span>':'<span class="muted small">Minor</span>'}<span class="muted small">${d.expiresIn<=0?'Decide this week':d.expiresIn===1?'1 week left':d.expiresIn+' weeks left'}</span></div>
     <b>${esc(d.title)}</b><p style="margin:0">${esc(d.text)}</p>
     ${(d.fighterIds||[]).length?`<div class="row small">${d.fighterIds.map(id=>`<button class="link" data-pro="${esc(id)}">Open fighter</button>`).join('')}</div>`:''}
     <div class="opts">${d.options.map((o,i)=>`<button data-ans="${d.id}|${i}" class="${i===d.default?'':'primary'}">${esc(o)}${i===d.default?' <span class="muted small">(default)</span>':''}</button>`).join('')}</div>
@@ -762,7 +802,7 @@ function coachPanel(id,mine){
 /* ---------- business, goals, retired ---------- */
 function vBusiness(){
   const b=call('Business');
-  app.innerHTML=head('Business',`Money in, money out, and what you owe ${esc(S.investor||'your investor')}.`)+`
+  app.innerHTML=head('Money and goals',`Money in, money out, what you owe ${esc(S.investor||'your investor')}, and the long-term goals. You have about ${S.runwayWeeks>=999?'plenty of':S.runwayWeeks} weeks of running costs in the bank.`)+`
   <div class="stats card" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
     <div class="stat"><span class="k">Bank</span><span class="big money ${b.money<0?'neg-n':''}">${money(b.money)}</span></div>
     <div class="stat"><span class="k">Weekly costs</span><span class="big money">${money(b.weeklyCosts)}</span></div>
@@ -775,7 +815,8 @@ function vBusiness(){
     <section class="card"><h2>Sponsors</h2>${b.sponsors.length?`<div class="list">${b.sponsors.map(x=>`<div class="item"><div><b>${esc(x.brand)}</b> <span class="muted small">${esc(x.category)}</span><div class="muted small">${esc(x.conditionText||'')}${x.strikes?' &middot; '+x.strikes+' strike'+(x.strikes>1?'s':''):''}</div></div><div class="money" style="text-align:right">${money(x.perEvent)}<div class="muted small">${x.eventsLeft} events left</div></div></div>`).join('')}</div>`:'<p class="muted" style="margin:0">No brand sponsors yet. They come with reputation and good shows; offers arrive in your inbox.</p>'}</section>
   </div>
   <section class="card"><h2>Belt prestige</h2>${b.beltPrestige.length?`<div class="list">${b.beltPrestige.map(x=>`<div class="item"><span>${esc(wcName(x.weightClass))}</span><div class="rel" style="margin:0"><div class="meter gold"><i style="width:${Math.min(100,x.prestige)}%"></i></div><span class="small">${x.prestige} <span class="muted">&middot; title fights x${x.stakes}</span></span></div></div>`).join('')}</div>`:'<p class="muted" style="margin:0">You own no belts. <button class="link" data-go="belts">Buy one</button>.</p>'}
-    <p class="muted small" style="margin:0">A belt grows in prestige with every good title fight, and title fights sell more on a prestigious belt.</p></section>`;
+    <p class="muted small" style="margin:0">A belt grows in prestige with every good title fight, and title fights sell more on a prestigious belt.</p></section>
+  ${(()=>{const g=call('Goals');const next=g.filter(x=>!x.done).slice(0,3);return `<section class="card"><div class="between"><h2>Goals</h2><button class="link" data-go="goals">All goals (${g.filter(x=>x.done).length} of ${g.length} done)</button></div>${next.length?`<div class="list">${next.map(x=>`<div class="item"><div><b>${esc(x.title)}</b><div class="muted small">${esc(x.description)}</div></div><span class="pill gold">${esc(x.reward)}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Every goal done. You won the long game.</p>'}</section>`})()}`;
 }
 function vGoals(){
   const g=call('Goals');const done=g.filter(x=>x.done).length;
@@ -1106,13 +1147,14 @@ function wirePending(){
   if($('ppay'))$('ppay').onclick=()=>{const r=act('PayDemands',pending.a.stance==='Demand'?payState.a:0,pending.b.stance==='Demand'?payState.b:0);toast(r.message||r.error);pending=null;refresh();vEvent()};
   if($('pdrop'))$('pdrop').onclick=()=>{act('DropBout');pending=null;vEvent()};
 }
+const whyList=xs=>xs&&xs.length?`<div class="why">${xs.map(x=>`<div class="${x.verdict>0?'good':x.verdict<0?'bad':'meh'}">${esc(x.text)}</div>`).join('')}</div>`:'';
 function vResults(){
   const r=call('Results');
   if(r.none){app.innerHTML=head('Results','You haven\'t held an event yet.');return}
   const m=r.money;
-  app.innerHTML=head(r.name+' results',`${esc(r.venue)}, week ${r.week}.`)+`
+  app.innerHTML=head(r.name+' results',`${esc(r.venue)}, week ${r.week}. Under each bout: the big moments, and what the game plans and corners actually did.`)+`
   <div class="grid g21">
-    <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`${esc((b.winner===0?b.a:b.b).name)} def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div><div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}</div></div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
+    <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`${esc((b.winner===0?b.a:b.b).name)} def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div><div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}${b.drama?` &middot; excitement ${b.drama.excitement}/100${b.drama.swings?` &middot; ${b.drama.swings} momentum swing${b.drama.swings>1?'s':''}`:''}`:''}</div>${b.drama&&b.drama.highlights.length?`<div class="small">${b.drama.highlights.slice(0,2).map(h=>`R${h.r} ${clock(h.t)} ${esc(h.text)}`).join('<br>')}</div>`:''}${whyList(b.insights)}</div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
     ${m?`<section class="card"><h2>Money</h2><div class="big money ${m.profit>=0?'pos-n':'neg-n'}">${money(m.profit)}</div><table class="pl"><tbody>
       ${[['Gate ('+m.attendance.toLocaleString()+' fans)',m.gate],['PPV',m.ppvRevenue],['TV rights',m.tvRights],['Sponsors',m.sponsors],['Merch',m.merch]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money pos-n">${money(x[1])}</td></tr>`).join('')}
       ${[['Purses',m.purses],['Win bonuses',m.winBonuses],['Night bonuses',m.performanceBonuses],['Venue rent',m.venueRent],['Production',m.production],['Travel',m.travel],['Medicals',m.medicals],['Sanctioning fees',m.sanctioning],['Refunds',m.refunds]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money neg-n">${money(-x[1])}</td></tr>`).join('')}
@@ -1141,6 +1183,7 @@ function vFight(){
         <div class="hm right" id="mB"></div>
       </div>
       <div class="clock" id="clock">R1 5:00<small>Round 1 of ${F.rounds}</small></div>
+      ${F.mo?`<div class="molabel"><span>${esc(F.a.last)}</span><span>Momentum</span><span>${esc(F.b.last)}</span></div><div class="mobar" aria-label="Momentum"><span class="mid"></span><i id="mo"></i></div>`:''}
     </section>
     <section class="card feedcard"><div class="feedhead"><h2>Live feed</h2><span class="hm">${F.live?'Exhibition':'Replay'}</span></div><div class="feed" id="feed"></div></section>
   </div>`;
@@ -1180,6 +1223,9 @@ function fline(e){
   else if(e.k==='FightStart'||e.k==='Scorecards')h=`<div class="ln i1"><time></time><p>${esc(e.x)}</p></div>`;
   else{const side=e.a===0?'ra':e.a===1?'ba':'';h=`<div class="ln i${Math.min(2,e.i)} ${side}"><time>R${e.r} ${clock(e.t)}</time><p>${esc(e.x)}</p></div>`}
   feed.insertAdjacentHTML('beforeend',h);
+  const ci=fidx-1;
+  if(FIGHT.crowd&&FIGHT.crowd[ci])feed.insertAdjacentHTML('beforeend',`<div class="crowd">${esc(FIGHT.crowd[ci])}</div>`);
+  if(FIGHT.mo&&$('mo')){const v=FIGHT.mo[ci]||0,w=Math.abs(v)/2;$('mo').style.cssText=v>=0?`right:50%;width:${w}%;background:var(--red)`:`left:50%;width:${w}%;background:var(--blue)`}
   if(e.k==='RoundEnd'&&FIGHT.rs&&FIGHT.rs[e.r-1]){const r=FIGHT.rs[e.r-1];const f=(n,x)=>`${esc(n)}: ${x[0]}/${x[1]} strikes, ${x[2]}/${x[3]} TD, ${clock(x[4])} control`;feed.insertAdjacentHTML('beforeend',`<div class="sum">${f(FIGHT.a.last,r[0])}<br>${f(FIGHT.b.last,r[1])}</div>`)}
   if(e.s)meters(e.s);oct(inferPos(e));
   if(e.k!=='FightEnd'&&e.k!=='Scorecards'&&e.r>0)$('clock').innerHTML=`R${e.r} ${clock(e.t)}<small>Round ${e.r} of ${FIGHT.rounds}</small>`;
@@ -1188,7 +1234,10 @@ function fline(e){
 function fresult(){
   const r=FIGHT.res,A=FIGHT.a,B=FIGHT.b,W=r.w<0?null:(r.w===0?A:B),t=r.tot;
   const rows=[['Significant strikes',t[0][0]+'/'+t[0][1],t[1][0]+'/'+t[1][1]],['Head / body / legs',t[0][2]+'/'+t[0][3]+'/'+t[0][4],t[1][2]+'/'+t[1][3]+'/'+t[1][4]],['Knockdowns',t[0][5],t[1][5]],['Takedowns',t[0][6]+'/'+t[0][7],t[1][6]+'/'+t[1][7]],['Sub attempts',t[0][8],t[1][8]],['Control time',clock(t[0][9]),clock(t[1][9])]];
-  $('feed').insertAdjacentHTML('beforeend',`<div class="result"><h3>${W?esc(W.first+' '+W.last)+' wins':'Draw'}</h3><p>${esc(r.m)}, round ${r.rd}, ${esc(r.tm)}</p>${r.cards&&r.cards.length?`<p>${r.cards.map(c=>c.join('-')).join(' &middot; ')}</p>`:''}<div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(A.last)}</th><th>${esc(B.last)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="l">${x[0]}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table></div></div>`);
+  $('feed').insertAdjacentHTML('beforeend',`<div class="result"><h3>${W?esc(W.first+' '+W.last)+' wins':'Draw'}</h3><p>${esc(r.m)}, round ${r.rd}, ${esc(r.tm)}</p>${r.cards&&r.cards.length?`<p>${r.cards.map(c=>c.join('-')).join(' &middot; ')}</p>`:''}<div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(A.last)}</th><th>${esc(B.last)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="l">${x[0]}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table></div>
+    ${FIGHT.hl&&FIGHT.hl.length?`<h3 class="sub">Highlights</h3><div class="why">${FIGHT.hl.map(h=>`<div class="meh">R${h.r} ${clock(h.t)} ${esc(h.text)}</div>`).join('')}</div>`:''}
+    ${FIGHT.insights&&FIGHT.insights.length?`<h3 class="sub">Why it went this way</h3>${whyList(FIGHT.insights)}`:''}
+    ${FIGHT.excitement!=null?`<p class="muted small">Excitement ${FIGHT.excitement}/100 &middot; ${FIGHT.swings} momentum swing${FIGHT.swings===1?'':'s'}</p>`:''}</div>`);
   $('clock').innerHTML=`FINAL<small>${esc(r.m)}</small>`;$('feed').scrollTop=$('feed').scrollHeight;$('play').textContent='Replay';
 }
 const fdelay=e=>e.k==='RoundStart'||e.k==='RoundEnd'?1300:e.i>=2?1500:e.i===1?850:520;
@@ -1273,19 +1322,35 @@ $('nextwk').onclick=()=>advance(1);
   let saved=null,old=null;
   try{saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){}
   try{old=JSON.parse(localStorage.getItem(OLD_SAVE_KEY)||'null')}catch(e){}
-  if(saved&&saved.v===2&&saved.engine!==ENGINE){old=saved;saved=null}
-  if(saved&&saved.v===2){
-    $('bootmsg').textContent=`Loading your save (${saved.log.length} actions)...`;
+  // A save from an older version (v1, or v2 from an older engine) is migrated, not thrown away.
+  if(!(saved&&saved.v===2)&&old&&old.log&&old.seed!=null)saved=old;
+  if(saved&&saved.log&&saved.seed!=null){
+    const older=saved.v!==2||saved.engine!==ENGINE;
+    $('bootmsg').textContent=older?`Updating your save to the new version (${saved.log.length} actions)...`:`Loading your save (${saved.log.length} actions)...`;
     await new Promise(r=>setTimeout(r,30));
-    const r=call('NewGame',saved.seed,saved.name,saved.region);
-    if(!r.error){for(const [fn,args] of saved.log)call(fn,...args);SAVE=saved;refresh();route();return}
+    const r=call('NewGame',saved.seed,saved.name||'DEFY',saved.region||'usa');
+    if(!r.error){
+      const kept=[];let skipped=0;
+      for(let [fn,args] of saved.log){
+        if(older){const m=MIGRATIONS[saved.engine||'v1'];if(m)[fn,args]=m([fn,args])}
+        if(typeof A[fn]!=='function'){skipped++;continue}
+        let res=null;try{res=call(fn,...args)}catch(e){res={error:String(e)}}
+        // Failed calls changed nothing in the world, so dropping them keeps the save clean.
+        if(older&&res&&res.error){skipped++;continue}
+        kept.push([fn,args]);
+      }
+      SAVE={v:2,engine:ENGINE,seed:saved.seed,name:saved.name||'DEFY',region:saved.region||'usa',log:kept};
+      persist();
+      if(older){try{localStorage.removeItem(OLD_SAVE_KEY)}catch(e){}}
+      if(older)NOTICE=`Your save from an older version was carried over. ${kept.length} of your actions were replayed on the new engine${skipped?` and ${skipped} that can't happen any more ${skipped===1?'was':'were'} skipped`:''}. Fights and money were re-simulated with the new balance, so some results will differ from what you remember.`;
+      refresh();route();
+      return;
+    }
   }
   const regions=call('RegionList');
-  const oldNote=old&&old.log?`<section class="card notice"><h2>The game engine changed</h2><p style="margin:0">This update adds an inbox of decisions, coaches, game plans, sponsors, TV deals and tighter money. Your old save (${esc(old.name||'DEFY')}, ${old.log.length} actions) was made with the earlier engine and would play out differently now, so it can't be continued. Start fresh below; your promotion name, region and seed are filled in.</p></section>`:'';
+  const oldNote='';
   app.innerHTML=`<div class="head"><div><h1>DEFY MMA</h1><p>Run an MMA promotion. Scout kids at youth camps, sign pros, book fight nights and build champions. The world, the fights and the money all run on the real game engine, right here in your browser.</p></div></div>${oldNote}${newGameForm(regions)}`;
-  if(old&&old.log){$('ng').value=old.name||'DEFY';$('ns').value=old.seed||1;if(old.region)$('nr').value=old.region}
   wireNewGame();
-  if(old)$('nstart').addEventListener('click',()=>{try{localStorage.removeItem(OLD_SAVE_KEY)}catch(e){}});
 })();
 </script>
 </body>
