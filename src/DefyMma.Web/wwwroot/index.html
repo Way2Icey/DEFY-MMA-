@@ -241,6 +241,51 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 .notice{border-color:color-mix(in srgb,var(--warn) 45%,var(--line))}
 tr.mine td{color:var(--gold)}
 @media (max-width:640px){.mrow{grid-template-columns:1fr auto}.mrow>div:nth-child(2){grid-column:1/-1;grid-row:2}}
+/* UI pass: text size, weight class tabs, dropdown bars, stacked tables on phones */
+#app,#topbar{zoom:var(--zoom,1)}
+.note,.reasons{font-size:14px}
+.wctabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:thin;padding:2px 0 6px;margin:0 -2px;-webkit-overflow-scrolling:touch}
+.wctabs button{flex:0 0 auto;min-height:38px;padding:0 12px;border-radius:999px;background:transparent;color:var(--mute);font-weight:600}
+.wctabs button span{margin-left:6px;font:600 12px var(--body);color:var(--mute);background:var(--panel2);border-radius:999px;padding:1px 7px}
+.wctabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wctabs button.on span{background:var(--bg);color:var(--ink)}
+.wctabs button.empty{opacity:.55}
+.filters{gap:10px 12px;align-items:flex-end}
+.dd{display:grid;gap:4px}
+.dd select,.dd input{min-height:40px}
+.dd.grow{flex:1 1 180px;max-width:320px}
+.dd input[type=search]{width:100%;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 12px;font:500 15px var(--body);color:var(--ink)}
+.dd input[type=search]:focus,.dd select:focus{outline:2px solid var(--blue);outline-offset:1px}
+.sheet .dd{margin-top:6px;justify-self:start}
+.venues{border:0;margin:0;padding:0;display:grid;gap:8px}
+.venues legend{margin-bottom:6px;padding:0}
+.venue{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2);cursor:pointer}
+.venue span{display:grid;gap:2px}
+.venue:has(input:checked){border-color:var(--red)}
+.venue.locked{opacity:.55;cursor:not-allowed}
+.venue input{margin-top:4px;accent-color:var(--red)}
+@media (max-width:640px){
+  .tbl table.rt,.tbl table.rt tbody{display:block;width:100%}
+  .tbl table.rt thead{display:none}
+  .tbl table.rt tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px;padding:12px 0;border-top:1px solid var(--line)}
+  .tbl table.rt tr:first-child{border-top:0}
+  .tbl table.rt td{display:block;padding:0;border:0;text-align:left;white-space:normal;font-size:15px}
+  .tbl table.rt td:first-child{grid-column:1/-1;font-size:16px}
+  .tbl table.rt td:not(:first-child)[data-l]:not([data-l=""])::before{content:attr(data-l);display:block;font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:1px}
+  .tbl table.rt td:has(select),.tbl table.rt td:has(button:not(.link)){grid-column:1/-1}
+  .tbl table.rt td:empty{display:none}
+  .tbl table.rt td select{width:100%}
+  .filters .dd{flex:1 1 140px}
+  .filters .dd select{width:100%}
+  .dd.grow{max-width:none;flex-basis:100%}
+}
+.pos{display:inline-block;min-width:2ch;color:var(--mute);font-variant-numeric:tabular-nums;margin-right:4px}
+.venues .venue{display:flex;flex-direction:row;align-items:flex-start}
+@media (max-width:640px){
+  .card{padding-left:16px;padding-right:16px}
+  .tbl table.rt td{overflow-wrap:break-word}
+  .tbl table.rt tr{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
+}
 </style>
 </head>
 <body>
@@ -263,7 +308,7 @@ tr.mine td{color:var(--gold)}
   <div class="mgroup"><span class="k">Talent</span><div class="mgrid"><a href="#scouts">Scouts</a><a href="#camps">Camps</a><a href="#prospects">Prospects</a></div></div>
   <div class="mgroup"><span class="k">Promotion</span><div class="mgrid"><a href="#market">Contract watch</a><a href="#fa">Free agents</a><a href="#results">Last results</a></div></div>
   <div class="mgroup"><span class="k">The world</span><div class="mgrid"><a href="#world">Promotions</a><a href="#rankings">World rankings</a><a href="#stories">Stories and press</a><a href="#news">News</a></div></div>
-  <div class="mgroup"><span class="k">Game</span><div class="mgrid"><a href="#save">Save and new game</a></div><label class="toggle" for="dev"><input type="checkbox" id="dev"> Show hidden values (for testing)</label></div>
+  <div class="mgroup"><span class="k">Game</span><div class="mgrid"><a href="#save">Save and new game</a></div><label class="dd"><span class="k">Text size</span><select id="tsize"><option value="0.92">Small</option><option value="1">Normal</option><option value="1.12">Large</option><option value="1.25">Extra large</option></select></label><label class="toggle" for="dev"><input type="checkbox" id="dev"> Show hidden values (for testing)</label></div>
 </div>
 
 <script type="module">
@@ -328,11 +373,52 @@ function advance(n){
 function toast(msg){let box=$('toasts');if(!box){box=document.createElement('div');box.id='toasts';box.style.cssText='position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;display:grid;gap:8px;max-width:min(420px,calc(100vw - 32px))';document.body.appendChild(box)}const t=document.createElement('div');t.className='card';t.setAttribute('role','status');t.innerHTML=`<p style="margin:0">${esc(msg)}</p>`;box.appendChild(t);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>t.remove(),4200)}
 const head=(t,p,extra='')=>`<div class="head"><div><h1>${esc(t)}</h1>${p?`<p>${p}</p>`:''}</div>${extra}</div>`;
 app.addEventListener('click',e=>{
+  const tb=e.target.closest('[data-tab]');if(tb){setPref(tb.dataset.tab,tb.dataset.val);rerender();return}
   const f=e.target.closest('[data-pro]');if(f){location.hash='pro-'+f.dataset.pro;return}
   const k=e.target.closest('[data-kid]');if(k){location.hash='kid-'+k.dataset.kid;return}
   const c=e.target.closest('[data-camp]');if(c){location.hash='camp-'+c.dataset.camp;return}
   const g=e.target.closest('[data-go]');if(g){location.hash=g.dataset.go}
 });
+
+/* ---------- shared controls: weight class tabs, dropdowns, sorting, readable tables ---------- */
+let UI={};try{UI=JSON.parse(localStorage.getItem('defy-ui')||'{}')}catch(e){}
+const pref=(k,d)=>UI[k]===undefined?d:UI[k];
+function setPref(k,v){UI[k]=v;try{localStorage.setItem('defy-ui',JSON.stringify(UI))}catch(e){}}
+const wcShort=w=>({Flyweight:'Fly',Bantamweight:'Bantam',Featherweight:'Feather',Lightweight:'Light',Welterweight:'Welter',Middleweight:'Middle',LightHeavyweight:'Light heavy',Heavyweight:'Heavy'})[w]||w;
+// Weight class tabs. rows (optional) adds a count to each tab.
+function wcTabs(key,{all=true,rows=null,def=''}={}){
+  const cur=pref(key,def);
+  const list=(all?[['','All']]:[]).concat(WC.map(w=>[w,wcShort(w)]));
+  return `<div class="wctabs" role="tablist" aria-label="Weight class">${list.map(([v,l])=>{const c=rows?(v?rows.filter(r=>r.weightClass===v).length:rows.length):null;
+    return `<button type="button" role="tab" aria-selected="${v===cur}" class="${v===cur?'on':''}${c===0?' empty':''}" data-tab="${key}" data-val="${v}" title="${v?esc(wcName(v)):'All classes'}">${l}${c!=null?`<span>${c}</span>`:''}</button>`}).join('')}</div>`;
+}
+function dd(key,label,opts,def){const cur=pref(key,def);return `<label class="dd"><span class="k">${label}</span><select data-pref="${key}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`}
+function searchBox(key,ph){return `<label class="dd grow"><span class="k">Search</span><input type="search" data-pref="${key}" value="${esc(pref(key,''))}" placeholder="${esc(ph)}" autocomplete="off"></label>`}
+const bar=(...x)=>`<div class="filters">${x.join('')}</div>`;
+const cmp=(a,b)=>a<b?-1:a>b?1:0;
+function sortBy(rows,map,key){const f=(map[key]||Object.values(map)[0])[1];return rows.slice().sort((a,b)=>cmp(f(a),f(b)))}
+const sortOpts=(map,keys)=>(keys||Object.keys(map)).map(k=>[k,map[k][0]]);
+const PRO_SORT={ovr:['Overall',f=>-f.ovr],rank:['World rank',f=>f.worldRank||999],hype:['Hype',f=>-f.hype],elo:['Elo',f=>-f.elo],age:['Youngest first',f=>f.age],asking:['Cheapest asking',f=>f.asking||0],fights:['Fights left',f=>f.contract?f.contract.fightsLeft:99],name:['Name',f=>f.name]};
+const STATUS=[['','Everyone'],['ready','Ready to fight'],['out','Recovering'],['up','Contract up'],['market','On the market']];
+const statusOk=(f,s)=>!s||(s==='ready'?f.available:s==='out'?!f.available:s==='up'?!!(f.contract&&f.contract.fightsLeft<=0):s==='market'?f.onMarket:true);
+const AGES=[['','Any age'],['u25','Under 25'],['25-31','25 to 31'],['32+','32 and over']];
+const ageOk=(a,f)=>!f||(f==='u25'?a<25:f==='32+'?a>=32:a>=25&&a<=31);
+const has=(s,t)=>!t||String(s||'').toLowerCase().includes(t.toLowerCase());
+const empty=msg=>`<section class="card"><p class="muted" style="margin:0">${msg}</p></section>`;
+// On a phone, wide tables become stacked rows with each value labelled by its column.
+function labelTables(){app.querySelectorAll('.tbl table:not([data-lab])').forEach(t=>{t.dataset.lab='1';
+  const hs=[...t.querySelectorAll('thead th')].map(h=>h.textContent.trim());const cols=hs.length||(t.rows[0]?t.rows[0].cells.length:0);
+  if(cols<4)return;t.classList.add('rt');t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.l=hs[i]||''))})}
+function centerTabs(){app.querySelectorAll('.wctabs').forEach(t=>{const b=t.querySelector('.on');if(b)t.scrollLeft=b.offsetLeft-t.offsetLeft-(t.clientWidth-b.offsetWidth)/2})}
+new MutationObserver(()=>{labelTables();centerTabs()}).observe(app,{childList:true});
+// Re-draw the current screen after a filter changes, keeping the scroll position.
+function rerender(){route(true)}
+app.addEventListener('change',e=>{const el=e.target.closest('select[data-pref]');if(el){setPref(el.dataset.pref,el.value);rerender()}});
+let qT=null;
+app.addEventListener('input',e=>{const el=e.target.closest('input[data-pref]');if(!el)return;clearTimeout(qT);const k=el.dataset.pref;qT=setTimeout(()=>{setPref(k,el.value);rerender();const n=app.querySelector(`input[data-pref="${k}"]`);if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},180)});
+function applyTextSize(v){document.documentElement.style.setProperty('--zoom',v);$('tsize').value=String(v)}
+applyTextSize(pref('textSize','1'));
+$('tsize').onchange=e=>{setPref('textSize',e.target.value);applyTextSize(e.target.value)};
 
 /* ---------- HQ ---------- */
 function vHQ(){
@@ -372,7 +458,10 @@ function vHQ(){
     </div></section>`;
 }
 function vNews(){
-  app.innerHTML=head('News','The last 60 things that happened in the world.')+`<section class="card news">${S.news.map(n=>`<div class="n ${n.important?'imp':''}"><time>${esc(n.label)}</time><p>${esc(n.text)}</p></div>`).join('')}</section>`;
+  const show=pref('newsShow',''),qq=pref('newsQ','');
+  const l=S.news.filter(n=>(show!=='imp'||n.important)&&(show!=='mine'||has(n.text,S.name))&&has(n.text,qq));
+  app.innerHTML=head('News','The last 60 things that happened in the world.')+bar(dd('newsShow','Show',[['','Everything'],['imp','Headlines only'],['mine','Mentions '+S.name]],''),searchBox('newsQ','Fighter, promotion, title...'))+
+    (l.length?`<section class="card news">${l.map(n=>`<div class="n ${n.important?'imp':''}"><time>${esc(n.label)}</time><p>${esc(n.text)}</p></div>`).join('')}</section>`:empty('Nothing matches.'));
 }
 
 /* ---------- scouts ---------- */
@@ -397,14 +486,26 @@ function vScouts(){
 let campFilter='';
 function vCamps(){
   const camps=call('Camps');
-  const countries=[...new Set(camps.map(c=>c.country))].sort();
-  const list=camps.filter(c=>!campFilter||c.country===campFilter);
-  app.innerHTML=head('Camps','Youth camps around the world. Kids aged 13 to 18 train here and fight amateur bouts.')+`
-  <div class="filters"><label class="k" for="cf">Country</label><select id="cf"><option value="">All</option>${countries.map(c=>`<option ${c===campFilter?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
-  <section class="card"><div class="tbl"><table><thead><tr><th class="l">Camp</th><th class="l">Country</th><th class="l">Teaches</th><th class="l">Coaching</th><th>Kids</th><th>Seen</th><th class="l">Your scout</th></tr></thead><tbody>
+  const countries=[...new Set(camps.map(c=>c.country))].sort(),styles=[...new Set(camps.map(c=>c.style))].sort();
+  const co=pref('campCountry',''),st=pref('campStyle',''),so=pref('campSort','country'),qq=pref('campQ','');
+  const SORT={country:['Country',c=>c.country+c.name],name:['Name',c=>c.name],kids:['Most kids',c=>-c.kids],seen:['Most seen',c=>-c.seen],scout:['Your scouts first',c=>(c.scout?0:1)+c.name]};
+  const list=sortBy(camps.filter(c=>(!co||c.country===co)&&(!st||c.style===st)&&has(c.name,qq)),SORT,so);
+  app.innerHTML=head('Camps','Youth camps around the world. Kids aged 13 to 18 train here and fight amateur bouts.')+
+  bar(dd('campCountry','Country',[['','All countries'],...countries.map(c=>[c,c])],''),dd('campStyle','Teaches',[['','Any style'],...styles.map(c=>[c,c])],''),dd('campSort','Sort by',sortOpts(SORT),'country'),searchBox('campQ','Camp name'))+
+  (list.length?`<section class="card"><div class="tbl"><table><thead><tr><th class="l">Camp</th><th class="l">Country</th><th class="l">Teaches</th><th class="l">Coaching</th><th>Kids</th><th>Seen</th><th class="l">Your scout</th></tr></thead><tbody>
   ${list.map(c=>`<tr class="click" data-camp="${esc(c.id)}" tabindex="0"><td class="l"><b>${esc(c.name)}</b></td><td class="l">${esc(c.country)}</td><td class="l">${esc(c.style)}</td><td class="l">${esc(c.coaching)}</td><td>${c.kids}</td><td>${c.seen}</td><td class="l">${esc(c.scout||'')}</td></tr>`).join('')}
-  </tbody></table></div></section>`;
-  $('cf').onchange=e=>{campFilter=e.target.value;vCamps()};
+  </tbody></table></div></section>`:empty('No camps match.'));
+}
+const GRADES=['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','F'];
+const KID_SORT={pot:['Potential',k=>{const g=GRADES.indexOf(String(k.potential||'').split(' ')[0]);return g<0?99:g}],age:['Youngest first',k=>k.age],old:['Oldest first',k=>-k.age],name:['Name',k=>k.name],camp:['Camp',k=>k.camp||'']};
+function kidControls(rows,prefix){
+  const styles=[...new Set(rows.map(k=>k.style))].sort();
+  return wcTabs(prefix+'Wc',{rows})+bar(dd(prefix+'Sort','Sort by',sortOpts(KID_SORT),'pot'),dd(prefix+'Style','Style',[['','Any style'],...styles.map(x=>[x,x])],''),dd(prefix+'Status','Show',[['','Everyone'],['free','Unsigned'],['rival','Rival offers'],['star','Watched'],['mine','Yours']],''),searchBox(prefix+'Q','Kid or camp'));
+}
+function kidFilter(rows,prefix){
+  const wc=pref(prefix+'Wc',''),st=pref(prefix+'Style',''),ss=pref(prefix+'Status',''),qq=pref(prefix+'Q','');
+  return sortBy(rows.filter(k=>(!wc||k.weightClass===wc)&&(!st||k.style===st)&&(has(k.name,qq)||has(k.camp,qq))&&
+    (!ss||(ss==='free'?!k.mine&&!k.signedWith:ss==='rival'?k.rivalOffers>0:ss==='star'?k.starred:ss==='mine'?k.mine:true))),KID_SORT,pref(prefix+'Sort','pot'));
 }
 function kidTable(rows){
   return `<div class="tbl"><table><thead><tr><th class="l">Kid</th><th>Age</th><th class="l">Style</th><th class="l">Class</th><th>Amateur</th><th class="l">Potential</th><th class="l">Seen</th><th class="l">Status</th>${DEV?'<th>True POT</th>':''}</tr></thead><tbody>
@@ -412,13 +513,17 @@ function kidTable(rows){
 }
 function vCamp(id){
   const c=call('Camp',id,DEV);if(c.error){app.innerHTML=`<p class="err">${esc(c.error)}</p>`;return}
-  app.innerHTML=`<button class="link" data-go="camps" style="justify-self:start">Back to camps</button>`+head(c.name,`${esc(c.city)}, ${esc(c.country)}. Teaches ${esc(c.style)}. Coaching: ${esc(c.coaching)}.${c.scout?' Your scout here: '+esc(c.scout)+'.':' None of your scouts are here.'}`)+`<section class="card">${kidTable(c.kids)}</section>`;
+  const l=kidFilter(c.kids,'campKid');
+  app.innerHTML=`<button class="link" data-go="camps" style="justify-self:start">Back to camps</button>`+head(c.name,`${esc(c.city)}, ${esc(c.country)}. Teaches ${esc(c.style)}. Coaching: ${esc(c.coaching)}.${c.scout?' Your scout here: '+esc(c.scout)+'.':' None of your scouts are here.'}`)+kidControls(c.kids,'campKid')+
+    (l.length?`<section class="card">${kidTable(l)}</section>`:empty(c.kids.length?'No kids match these filters.':'No kids seen here yet. Send a scout.'));
 }
 function vProspects(){
   const p=call('Prospects',DEV);
-  app.innerHTML=head('Prospects','The best kids your scouts have seen, and the ones you have signed.')+`
-  <section class="card"><h2>Signed to you</h2>${p.signed.length?kidTable(p.signed.map(x=>x.row)):'<p class="muted" style="margin:0">Nobody yet. Find a kid below and make an offer.</p>'}</section>
-  <section class="card"><h2>Best kids scouted</h2>${p.top.length?kidTable(p.top):'<p class="muted" style="margin:0">No reports yet. Send scouts to camps and advance a week.</p>'}</section>`;
+  const signed=p.signed.map(x=>x.row),all=signed.concat(p.top.filter(k=>!signed.some(s=>s.id===k.id)));
+  const l=kidFilter(p.top,'kid'),ls=kidFilter(signed,'kid');
+  app.innerHTML=head('Prospects','The best kids your scouts have seen, and the ones you have signed.')+kidControls(all,'kid')+`
+  <section class="card"><h2>Signed to you</h2>${ls.length?kidTable(ls):`<p class="muted" style="margin:0">${signed.length?'None of your kids match these filters.':'Nobody yet. Find a kid below and make an offer.'}</p>`}</section>
+  <section class="card"><h2>Best kids scouted</h2>${l.length?kidTable(l):`<p class="muted" style="margin:0">${p.top.length?'No kids match these filters.':'No reports yet. Send scouts to camps and advance a week.'}</p>`}</section>`;
 }
 let offerState={};
 function vKid(id){
@@ -459,41 +564,43 @@ const wr=f=>f.worldRank?`<span class="pill wr">#${f.worldRank}</span>`:'';
 const promoTag=f=>f.promotionShort?`<span class="pill">${esc(f.promotionShort)}</span>`:'<span class="pill hid">FA</span>';
 function proTable(rows,opts={}){
   return `<div class="tbl"><table><thead><tr><th class="l">Fighter</th><th>Age</th><th>Record</th><th class="l">Style</th>${opts.wc?'<th class="l">Class</th>':''}<th>OVR</th><th>Hype</th><th class="l">${opts.asking?'Asking':'Contract'}</th><th class="l">Status</th></tr></thead><tbody>
-  ${rows.map(f=>`<tr class="click" data-pro="${esc(f.id)}" tabindex="0"><td class="l"><b>${esc(f.name)}</b> ${wr(f)}${f.champion?' <span class="pill gold">Champ</span>':''}${f.onMarket?' <span class="pill warn">On market</span>':''}${opts.promo&&f.promotion?`<br><span class="muted small">${esc(f.promotion)}</span>`:''}</td><td>${f.age}</td><td>${esc(f.record)}</td><td class="l">${esc(f.style)}</td>${opts.wc?`<td class="l">${esc(wcName(f.weightClass))}</td>`:''}<td>${f.ovr}</td><td>${f.hype}</td><td class="l">${opts.asking?money(f.asking)+' to show':f.contract?`${f.contract.fightsLeft} left, ${k$(f.contract.show)}+${k$(f.contract.win)}`:'Free agent'}</td><td class="l">${f.contract&&f.contract.fightsLeft<=0?'<span class="pill bad">Contract up</span>':f.available?'<span class="pill">Ready</span>':`<span class="pill hid">Out ${f.outWeeks} wk</span>`}</td></tr>`).join('')}</tbody></table></div>`;
+  ${rows.map(f=>`<tr class="click" data-pro="${esc(f.id)}" tabindex="0"><td class="l"><b>${esc(f.name)}</b> ${wr(f)}${f.champion?' <span class="pill gold">Champ</span>':''}${f.onMarket?' <span class="pill warn">On market</span>':''}${opts.promo&&f.promotion?`<br><span class="muted small">${esc(f.promotion)}</span>`:''}</td><td>${f.age}</td><td>${esc(f.record)}</td><td class="l">${esc(f.style)}</td>${opts.wc?`<td class="l">${esc(wcName(f.weightClass))}</td>`:''}<td>${f.ovr}</td><td>${f.hype}</td><td class="l">${opts.asking?money(f.asking)+' to show':f.contract?`${f.contract.fightsLeft} left, ${k$(f.contract.show)} + ${k$(f.contract.win)}`:'Free agent'}</td><td class="l">${f.contract&&f.contract.fightsLeft<=0?'<span class="pill bad">Contract up</span>':f.available?'<span class="pill">Ready</span>':`<span class="pill hid">Out ${f.outWeeks} wk</span>`}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function vRoster(){
-  const r=call('Roster');
-  const groups=WC.map(w=>[w,r.filter(f=>f.weightClass===w)]).filter(g=>g[1].length);
-  app.innerHTML=head('Roster',`${r.length} fighters under contract. Click a fighter for their profile, contract talks and an exhibition fight.`)+groups.map(([w,l])=>`<section class="card"><h2>${wcName(w)}</h2>${proTable(l)}</section>`).join('');
+  const all=call('Roster');
+  const wc=pref('rosterWc',''),qq=pref('rosterQ','');
+  const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&statusOk(f,pref('rosterSt',''))&&has(f.name,qq)),PRO_SORT,pref('rosterSort','ovr'));
+  const groups=wc?[[wc,l]]:WC.map(w=>[w,l.filter(f=>f.weightClass===w)]).filter(g=>g[1].length);
+  app.innerHTML=head('Roster',`${all.length} fighters under contract. Tap a fighter for their profile, contract talks and an exhibition fight.`)+wcTabs('rosterWc',{rows:all})+
+    bar(dd('rosterSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','fights','name']),'ovr'),dd('rosterSt','Show',STATUS,''),searchBox('rosterQ','Fighter name'))+
+    (l.length?groups.map(([w,g])=>`<section class="card"><h2>${wcName(w)} <span class="muted small">${g.length}</span></h2>${proTable(g)}</section>`).join(''):empty(all.length?'Nobody matches these filters.':'No fighters yet. Sign free agents.'));
 }
-let faWc='';
 function vFA(){
-  const l=call('FreeAgents',faWc);
-  app.innerHTML=head('Free agents','Unsigned pros. Agents price their fighter from ability, hype and record.')+`
-  <div class="filters"><label class="k" for="fw">Class</label><select id="fw"><option value="">All</option>${WC.map(w=>`<option value="${w}" ${w===faWc?'selected':''}>${wcName(w)}</option>`).join('')}</select></div>
-  <section class="card">${proTable(l,{wc:true,asking:true})}</section>`;
-  $('fw').onchange=e=>{faWc=e.target.value;vFA()};
+  const all=call('FreeAgents','');
+  const wc=pref('faWc','');
+  const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&ageOk(f.age,pref('faAge',''))&&(pref('faMkt','')!=='market'||f.onMarket)&&has(f.name,pref('faQ',''))),PRO_SORT,pref('faSort','ovr'));
+  app.innerHTML=head('Free agents','Unsigned pros. Agents price their fighter from ability, hype and record. Ones marked On market have rival bids already.')+wcTabs('faWc',{rows:all})+
+    bar(dd('faSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','asking','name']),'ovr'),dd('faAge','Age',AGES,''),dd('faMkt','Show',[['','Everyone'],['market','Being bid on']],''),searchBox('faQ','Fighter name'))+
+    (l.length?`<section class="card"><p class="muted small" style="margin:0">${l.length} of ${all.length} free agents</p>${proTable(l,{wc:!wc,asking:true})}</section>`:empty('Nobody matches these filters.'));
 }
-let rkWc='Lightweight',rkMode='world';
 function vRankings(){
-  const modes=[['world','World'],['p4p','Pound for pound'],['promo','By promotion']];
-  const seg=`<div class="seg" role="group" aria-label="Ranking type">${modes.map(([m,l])=>`<button type="button" data-rk="${m}" class="${m===rkMode?'on':''}" aria-pressed="${m===rkMode}">${l}</button>`).join('')}</div>`;
-  const cls=rkMode==='p4p'?'':`<label class="k" for="rw">Class</label><select id="rw">${WC.map(w=>`<option value="${w}" ${w===rkWc?'selected':''}>${wcName(w)}</option>`).join('')}</select>`;
+  const mode=pref('rkMode','world'),wc=pref('rkWc','Lightweight')||'Lightweight',pr=pref('rkPromo','');
+  const promos=S.promotions.slice().sort((a,b)=>b.reputation-a.reputation);
+  const ctl=bar(dd('rkMode','View',[['world','World rankings'],['p4p','Pound for pound'],['promo','Each promotion']],'world'),
+    mode!=='promo'?dd('rkPromo','Promotion',[['','All promotions'],...promos.map(p=>[p.short||p.name,p.name])],''):'');
   let body='';
-  if(rkMode==='promo'){
-    const l=call('Rankings',rkWc);
+  if(mode==='promo'){
+    const l=call('Rankings',wc);
     body=`<div class="grid g2">${l.map(p=>`<section class="card"><div class="between"><h2 ${p.isPlayer?'style="color:var(--gold)"':''}>${esc(p.name)}</h2><span class="muted small">${p.champion?'':'Title vacant'}</span></div>
     <div class="list">${p.fighters.map((f,i)=>`<div class="item"><div><button class="link" data-pro="${esc(f.id)}">${f.id===p.champion?'C':(i+1)+'.'} ${esc(f.name)}</button> <span class="muted small">${esc(f.record)}</span></div><span class="muted small">OVR ${f.ovr} &middot; Elo ${f.elo}</span></div>`).join('')||'<p class="muted">Nobody in this class.</p>'}</div></section>`).join('')}</div>`;
   }else{
-    const l=call(rkMode==='p4p'?'PoundForPound':'WorldRankings',rkWc);
-    body=`<section class="card"><div class="tbl"><table><thead><tr><th>#</th><th class="l">Fighter</th>${rkMode==='p4p'?'<th class="l">Class</th>':''}<th class="l">Promotion</th><th>Record</th><th>OVR</th><th>Hype</th><th class="l">Status</th></tr></thead><tbody>
-    ${l.map((f,i)=>`<tr class="click${f.mine?' mine':''}" data-pro="${esc(f.id)}" tabindex="0"><td><b>${i+1}</b></td><td class="l"><b>${esc(f.name)}</b>${f.champion?' <span class="pill gold">Champ</span>':''}</td>${rkMode==='p4p'?`<td class="l">${esc(wcName(f.weightClass))}</td>`:''}<td class="l">${promoTag(f)}</td><td>${esc(f.record)}</td><td>${f.ovr}</td><td>${f.hype}</td><td class="l">${f.onMarket?'<span class="pill warn">On market</span>':f.mine?'<span class="pill gold">Yours</span>':''}</td></tr>`).join('')||'<tr><td colspan="8" class="muted">Nobody ranked yet.</td></tr>'}
-    </tbody></table></div></section>`;
+    const l=call(mode==='p4p'?'PoundForPound':'WorldRankings',wc).map((f,i)=>({...f,pos:i+1})).filter(f=>!pr||f.promotionShort===pr||(!f.promotionShort&&pr==='FA'));
+    body=l.length?`<section class="card"><div class="tbl"><table><thead><tr><th class="l">Fighter</th>${mode==='p4p'?'<th class="l">Class</th>':''}<th class="l">Promotion</th><th>Record</th><th>OVR</th><th>Hype</th><th class="l">Status</th></tr></thead><tbody>
+    ${l.map(f=>`<tr class="click${f.mine?' mine':''}" data-pro="${esc(f.id)}" tabindex="0"><td class="l"><b class="pos">${f.pos}</b> <b>${esc(f.name)}</b>${f.champion?' <span class="pill gold">Champ</span>':''}</td>${mode==='p4p'?`<td class="l">${esc(wcName(f.weightClass))}</td>`:''}<td class="l">${promoTag(f)}</td><td>${esc(f.record)}</td><td>${f.ovr}</td><td>${f.hype}</td><td class="l">${f.onMarket?'<span class="pill warn">On market</span>':f.mine?'<span class="pill gold">Yours</span>':''}</td></tr>`).join('')}
+    </tbody></table></div></section>`:empty('Nobody from that promotion is ranked here.');
   }
-  const sub=rkMode==='world'?'Everyone in the division, whatever promotion they fight for. To get the best fights you need these people under contract.':rkMode==='p4p'?'The best fighters on the planet, by how far they stand above their division.':'Each promotion ranks its own roster. Belts start vacant.';
-  app.innerHTML=head('Rankings',sub)+`<div class="filters">${seg}${cls}</div>`+body;
-  app.querySelectorAll('[data-rk]').forEach(b=>b.onclick=()=>{rkMode=b.dataset.rk;vRankings()});
-  if($('rw'))$('rw').onchange=e=>{rkWc=e.target.value;vRankings()};
+  const sub=mode==='world'?'Everyone in the division, whatever promotion they fight for. To get the best fights you need these people under contract.':mode==='p4p'?'The best fighters on the planet, by how far they stand above their division.':'Each promotion ranks its own roster. Belts start vacant.';
+  app.innerHTML=head('Rankings',sub)+(mode==='p4p'?'':wcTabs('rkWc',{all:false,def:'Lightweight'}))+ctl+body;
 }
 
 /* ---------- the living world ---------- */
@@ -513,15 +620,19 @@ function vWorld(){
   </section>`).join('')}</div>`;
 }
 function vMarket(){
-  const l=call('MarketList');
+  const all=call('MarketList');
+  const wc=pref('mkWc',''),show=pref('mkShow','');
+  const SORT={rank:['World rank',m=>m.fighter.worldRank||999],close:['Closing soonest',m=>m.closesIn],ovr:['Overall',m=>-m.fighter.ovr],bid:['Biggest rival bid',m=>-(m.bestBid?m.bestBid.show+m.bestBid.win:0)]};
+  const l=sortBy(all.filter(m=>(!wc||m.fighter.weightClass===wc)&&(!show||(show==='yours'?m.yours:show==='ending'?!m.freeAgent&&!m.yours:m.freeAgent))&&has(m.fighter.name,pref('mkQ',''))),SORT,pref('mkSort','rank'));
   const yours=l.filter(m=>m.yours),rest=l.filter(m=>!m.yours);
   const row=m=>`<div class="mrow"><div><button class="link" data-pro="${esc(m.fighter.id)}"><b>${esc(m.fighter.name)}</b></button> ${wr(m.fighter)}${m.fighter.champion?' <span class="pill gold">Champ</span>':''}
       <div class="muted small">${esc(wcName(m.fighter.weightClass))}, ${esc(m.fighter.record)}, OVR ${m.fighter.ovr} &middot; ${m.freeAgent?'Free agent':'Deal with '+esc(m.from)+' ending'}</div></div>
     <div class="small">${m.bestBid?`Best rival bid: <b>${esc(m.bestBid.promotionShort)}</b> ${k$(m.bestBid.show)} + ${k$(m.bestBid.win)}, ${m.bestBid.fights} fights`:'<span class="muted">No rival bids yet</span>'}<div class="muted">${m.bids} bid${m.bids===1?'':'s'} &middot; closes ${m.closesIn<=0?'this week':'in '+m.closesIn+' wk'}</div></div>
     <button data-pro="${esc(m.fighter.id)}">${m.yours?'Re-sign':'Bid'}</button></div>`;
-  app.innerHTML=head('Contract watch','Deals ending across the sport and free agents in demand. Promotions bid until the deadline, then the agent takes the best offer. Fighters under a running rival contract can still be bought out from their profile.')+`
+  app.innerHTML=head('Contract watch','Deals ending across the sport and free agents in demand. Promotions bid until the deadline, then the agent takes the best offer. Fighters under a running rival contract can still be bought out from their profile.')+
+  wcTabs('mkWc',{rows:all.map(m=>m.fighter)})+bar(dd('mkShow','Show',[['','Everything'],['yours','Your fighters'],['ending','Rival deals ending'],['fa','Free agents']],''),dd('mkSort','Sort by',sortOpts(SORT),'rank'),searchBox('mkQ','Fighter name'))+`
   ${yours.length?`<section class="card"><h2>Your fighters on the market</h2><p class="muted small" style="margin:0">Rivals are bidding. Re-sign them before bids close or you lose them.</p><div class="list">${yours.map(row).join('')}</div></section>`:''}
-  <section class="card"><h2>Open bidding</h2><div class="list">${rest.map(row).join('')||'<p class="muted">Nobody on the market right now. Advance a few weeks: deals end all the time.</p>'}</div></section>`;
+  ${show==='yours'&&!yours.length?empty('None of your fighters are on the market.'):show==='yours'?'':`<section class="card"><h2>Open bidding <span class="muted small">${rest.length}</span></h2><div class="list">${rest.map(row).join('')||`<p class="muted">${all.length?'Nobody matches these filters.':'Nobody on the market right now. Advance a few weeks: deals end all the time.'}</p>`}</div></section>`}`;
 }
 let signState={},lastTalk={};
 function vPro(id){
@@ -531,7 +642,7 @@ function vPro(id){
   const groups={Striking:[],Grappling:[],Physical:[],Mental:[]};f.attrs.forEach(a=>groups[a.group].push(a));
   const lab=x=>x.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()).replace('Fight I Q','Fight IQ');
   const roster=call('Roster').filter(x=>x.id!==id);
-  app.innerHTML=`<button class="link" data-go="roster" style="justify-self:start">Back to roster</button>`+head(f.display,`${r.worldRank?`World #${r.worldRank} ${esc(wcName(r.weightClass))}. `:''}${r.age}, ${esc(f.hometown)}. ${esc(r.style)}, ${esc(wcName(r.weightClass))}, ${esc(f.stance)}, ${ht(f.heightCm)}, ${Math.round(f.reachCm/2.54)}" reach. ${r.promotion?esc(r.promotion):'Free agent'}.`)+`
+  app.innerHTML=`<button class="link" id="back" style="justify-self:start">Back</button>`+head(f.display,`${r.worldRank?`World #${r.worldRank} ${esc(wcName(r.weightClass))}. `:''}${r.age}, ${esc(f.hometown)}. ${esc(r.style)}, ${esc(wcName(r.weightClass))}, ${esc(f.stance)}, ${ht(f.heightCm)}, ${Math.round(f.reachCm/2.54)}" reach. ${r.promotion?esc(r.promotion):'Free agent'}.`)+`
   <div class="stats card" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
     <div class="stat"><span class="k">Record</span><span class="big">${esc(r.record)}</span></div>
     <div class="stat"><span class="k">Overall</span><span class="big">${r.ovr}</span></div>
@@ -573,6 +684,7 @@ function vPro(id){
     if($('acc'))$('acc').onclick=()=>{const t=act('AcceptCounter');toast(t.message||t.error);delete lastTalk[id];refresh();vPro(id)};
     if($('rel'))$('rel').onclick=()=>{if($('rel').dataset.sure){const t=act('Release',id);toast(t.message||t.error);refresh();location.hash='roster'}else{$('rel').dataset.sure=1;$('rel').textContent='Click again to release'}};
   }
+  $('back').onclick=()=>history.length>1?history.back():(location.hash='roster');
   $('exb').onclick=()=>{const fx=call('Exhibition',id,$('exo').value,3,Math.floor(Math.random()*1e9));if(fx.error){toast(fx.error);return}FIGHT=fx;location.hash='fight'};
 }
 
@@ -601,15 +713,15 @@ function vEvent(){
     app.innerHTML=head('Fight night','No event booked. Pick a date, a venue and a ticket price.')+`
     <section class="card form">
       <label><span class="k">Weeks from now</span><input type="number" id="bw" min="2" max="26" value="4"></label>
-      <label><span class="k">Venue</span><select id="bv">${v.map(x=>`<option value="${x.index}" ${x.unlocked?'':'disabled'}>${esc(x.name)}: ${x.capacity.toLocaleString()} seats, ${k$(x.rent)} rent, ${k$(x.production)} production${x.unlocked?'':' (needs reputation '+x.minReputation+')'}</option>`).join('')}</select></label>
+      <fieldset class="venues"><legend class="k">Venue</legend>${v.map((x,i)=>`<label class="venue${x.unlocked?'':' locked'}"><input type="radio" name="bv" value="${x.index}" ${i===0?'checked':''} ${x.unlocked?'':'disabled'}><span><b>${esc(x.name)}</b><span class="muted small">${x.capacity.toLocaleString()} seats &middot; ${k$(x.rent)} rent &middot; ${k$(x.production)} production${x.unlocked?'':' &middot; needs reputation '+x.minReputation}</span></span></label>`).join('')}</fieldset>
       <label><span class="k">Ticket price ($)</span><input type="number" id="bt" min="10" max="500" value="40"></label>
       <label class="toggle" for="bp" style="color:var(--ink)"><input type="checkbox" id="bp" ${S.ppvUnlocked?'':'disabled'}> Sell on pay-per-view${S.ppvUnlocked?'':' (needs reputation 45)'}</label>
       <button class="primary" id="book" style="justify-self:start">Book it</button>
     </section>`;
-    $('book').onclick=()=>{const r=act('Book',+$('bw').value,+$('bv').value,+$('bt').value,$('bp').checked,50);toast(r.message||r.error);refresh();vEvent()};
+    $('book').onclick=()=>{const r=act('Book',+$('bw').value,+(app.querySelector('input[name=bv]:checked')||{value:0}).value,+$('bt').value,$('bp').checked,50);toast(r.message||r.error);refresh();vEvent()};
     return;
   }
-  const wants=call('Wants','');
+  const wants=call('Wants',pref('fanWc',''));
   const m=c.money;
   app.innerHTML=head(c.name,`${esc(c.venue)}, week ${c.week}, ${c.weeksOut} weeks out. The event runs when the calendar reaches it.`)+`
   <div class="grid g21">
@@ -621,7 +733,7 @@ function vEvent(){
       <section class="card"><h2>Offer a bout</h2>
         ${boutBuilder()}
       </section>
-      <section class="card"><h2>Fights the fans want</h2>
+      <section class="card"><h2>Fights the fans want</h2>${wcTabs('fanWc')}
         <div class="list">${wants.fights.map((x,i)=>`<div style="display:grid;gap:4px;padding:8px 0;border-top:${i?'1px solid var(--line)':'0'}"><div class="between"><b>${esc(x.a.name)} vs ${esc(x.b.name)}</b><button data-offer="${esc(x.a.id)}|${esc(x.b.id)}">Offer</button></div>${fanBar(x.fans)}</div>`).join('')||'<p class="muted">Sign more fighters to get matchups.</p>'}</div>
         ${wants.asks.length?`<h3>What your fighters are asking for</h3><div class="list">${wants.asks.map(a=>`<div class="item"><div><button class="link" data-pro="${esc(a.id)}">${esc(a.name)}</button><div class="muted small">${esc(a.wants.join('; '))}</div></div></div>`).join('')}</div>`:''}
       </section>
@@ -649,12 +761,13 @@ function vEvent(){
 function fanBar(fi){return `<div class="fanbar"><div class="meter ${fi.score>=80?'gold':fi.score>=60?'red':''}"><i style="width:${fi.score}%"></i></div><b class="money">${fi.score}</b></div><div class="reasons">${esc(fi.label)}${fi.reasons.length?' &middot; '+esc(fi.reasons.join(', ')):''}</div>`}
 let bb={a:'',b:'',title:false};
 function boutBuilder(){
-  const r=call('Roster').filter(f=>f.available&&(!f.contract||f.contract.fightsLeft>0));
-  if(!bb.a&&r[0])bb.a=r[0].id;
+  const bw=pref('bbWc','');
+  const r=call('Roster').filter(f=>f.available&&(!f.contract||f.contract.fightsLeft>0)&&(!bw||f.weightClass===bw));
+  if(!r.find(f=>f.id===bb.a))bb.a=r[0]?r[0].id:'';
   const A0=r.find(f=>f.id===bb.a);
   const opp=r.filter(f=>A0&&f.weightClass===A0.weightClass&&f.id!==bb.a);
   if(!opp.find(f=>f.id===bb.b))bb.b=opp[0]?.id||'';
-  return `<div class="row"><select id="ba" aria-label="Fighter">${r.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.a?'selected':''}>${esc(f.name)} (${esc(wcName(f.weightClass))}, ${esc(f.record)})</option>`).join('')}</select><span class="vs" style="padding:0">VS</span><select id="bo" aria-label="Opponent">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(f.name)} (${esc(f.record)}, OVR ${f.ovr})</option>`).join('')||'<option value="">Nobody available in this class</option>'}</select></div>
+  return `${dd('bbWc','Class',[['','All classes'],...WC.map(w=>[w,wcName(w)])],'')}${r.length?'':'<p class="muted small" style="margin:0">Nobody in this class is cleared to fight.</p>'}<div class="row"><select id="ba" aria-label="Fighter">${r.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.a?'selected':''}>${esc(f.name)} (${esc(wcName(f.weightClass))}, ${esc(f.record)})</option>`).join('')}</select><span class="vs" style="padding:0">VS</span><select id="bo" aria-label="Opponent">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(f.name)} (${esc(f.record)}, OVR ${f.ovr})</option>`).join('')||'<option value="">Nobody available in this class</option>'}</select></div>
   <div class="row"><label class="toggle" for="bt2" style="color:var(--ink)"><input type="checkbox" id="bt2" ${bb.title?'checked':''}> Title fight</label><button class="primary" id="bgo" ${bb.b?'':'disabled'}>Offer bout</button></div>
   <p class="note" style="margin:0">Only fighters cleared to fight are listed.</p>`;
 }
@@ -777,21 +890,23 @@ function fskip(){while(fidx<FIGHT.ev.length)fline(FIGHT.ev[fidx++]);if(!fdone){f
 
 /* ---------- stories ---------- */
 function arcCard(a){return `<div class="answer"><div class="between"><b>${esc(a.title)}</b><span class="pill ${a.active?'gold':''}">${esc(a.kind)}${a.active?'':' · over'}</span></div><div class="muted small">Since ${esc(a.since)}</div>${a.chapters.slice(-4).map(c=>`<div class="small">${esc(c)}</div>`).join('')}</div>`}
-let storyAll=false,pressAll=false,openPress=null;
+let openPress=null;
 function vStories(){
-  const arcs=call('Stories',storyAll),press=call('PressList',pressAll);
+  const storyAll=pref('storyAll','0')==='1',pressAll=pref('pressAll','0')==='1',kind=pref('pressKind','');
+  const arcs=call('Stories',storyAll),pressRaw=call('PressList',pressAll);
+  const kinds=[...new Set(pressRaw.map(p=>p.kind))];
+  const press=pressRaw.filter(p=>!kind||p.kind===kind);
+  const kl=k=>k.replace('PressConference','Press conference');
   app.innerHTML=head('Stories and press','Every pro fight is written into a fighter\'s history. Results start, continue and end storylines, and storylines make fans care more.')+`
   <div class="grid g2">
-    <section class="card"><div class="between"><h2>Storylines</h2><label class="toggle" for="sa"><input type="checkbox" id="sa" ${storyAll?'checked':''}> Whole sport</label></div>
-      ${arcs.length?arcs.map(a=>`<div style="display:grid;gap:4px">${arcCard(a)}<div class="row small">${a.fighterId?`<button class="link" data-pro="${esc(a.fighterId)}">${esc(a.fighter)}</button>`:''}${a.otherId?` vs <button class="link" data-pro="${esc(a.otherId)}">${esc(a.other)}</button>`:''}</div></div>`).join(''):`<p class="muted" style="margin:0">${storyAll?'No stories yet. Run some fights.':'No stories on your roster yet. Run some fights, or look at the whole sport.'}</p>`}
+    <section class="card"><div class="between"><h2>Storylines</h2>${dd('storyAll','Whose',[['0','Your roster'],['1','Whole sport']],'0')}</div>
+      ${arcs.length?arcs.map(a=>`<div style="display:grid;gap:4px">${arcCard(a)}<div class="row small">${a.fighterId?`<button class="link" data-pro="${esc(a.fighterId)}">${esc(a.fighter)}</button>`:''}${a.otherId?` vs <button class="link" data-pro="${esc(a.otherId)}">${esc(a.other)}</button>`:''}</div></div>`).join(''):`<p class="muted" style="margin:0">${storyAll?'No stories yet. Run some fights.':'No stories on your roster yet. Run some fights, or switch to Whole sport.'}</p>`}
     </section>
-    <section class="card"><div class="between"><h2>The press</h2><label class="toggle" for="pa"><input type="checkbox" id="pa" ${pressAll?'checked':''}> Everything</label></div>
-      ${press.length?`<div class="list">${press.map(p=>`<div style="padding:10px 0;border-top:1px solid var(--line);display:grid;gap:6px"><div class="between"><button class="link" data-press="${p.id}" style="text-align:left">${esc(p.headline)}</button><span class="muted small">${esc(p.label)}</span></div><div><span class="pill">${esc(p.kind.replace('PressConference','Press conference'))}</span></div>${openPress===p.id?`<div class="report">${p.body.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}</div>`).join('')}</div>`:'<p class="muted" style="margin:0">Nothing in the press yet. Book a card; previews come out fight week.</p>'}
+    <section class="card"><div class="between"><h2>The press</h2><div class="row">${dd('pressAll','Whose',[['0','Your promotion'],['1','Everything']],'0')}${kinds.length>1?dd('pressKind','Type',[['','All types'],...kinds.map(k=>[k,kl(k)])],''):''}</div></div>
+      ${press.length?`<div class="list">${press.map(p=>`<div style="padding:10px 0;border-top:1px solid var(--line);display:grid;gap:6px"><div class="between"><button class="link" data-press="${p.id}" style="text-align:left">${esc(p.headline)}</button><span class="muted small">${esc(p.label)}</span></div><div><span class="pill">${esc(kl(p.kind))}</span></div>${openPress===p.id?`<div class="report">${p.body.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}</div>`).join('')}</div>`:'<p class="muted" style="margin:0">Nothing in the press yet. Book a card; previews come out fight week.</p>'}
     </section>
   </div>`;
-  $('sa').onchange=e=>{storyAll=e.target.checked;vStories()};
-  $('pa').onchange=e=>{pressAll=e.target.checked;vStories()};
-  app.querySelectorAll('[data-press]').forEach(x=>x.onclick=()=>{openPress=openPress===+x.dataset.press?null:+x.dataset.press;vStories()});
+  app.querySelectorAll('[data-press]').forEach(x=>x.onclick=()=>{openPress=openPress===+x.dataset.press?null:+x.dataset.press;rerender()});
 }
 
 /* ---------- save / new game ---------- */
@@ -820,7 +935,7 @@ function wireNewGame(){
 
 /* ---------- router ---------- */
 const VIEWS={world:vWorld,market:vMarket,stories:vStories,hq:vHQ,news:vNews,scouts:vScouts,camps:vCamps,prospects:vProspects,roster:vRoster,fa:vFA,rankings:vRankings,event:vEvent,results:vResults,fight:vFight,save:vSave};
-function route(){
+function route(keep){
   if(!A||!S)return;
   clearTimeout(ftimer);
   let h=location.hash.slice(1)||'hq',tab=h;
@@ -833,7 +948,7 @@ function route(){
   const dock=tab==='hq'||tab==='event'||tab==='roster'?tab:'menu';
   document.querySelectorAll('#tabs [data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===dock));
   closeSheet();
-  window.scrollTo(0,0);
+  if(keep!==true)window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);
 function openSheet(){$('sheet').hidden=false;$('sheetbg').hidden=false;$('menubtn').setAttribute('aria-expanded','true');const f=$('sheet').querySelector('a,button');if(f)f.focus()}
