@@ -305,6 +305,16 @@ button.icon{min-width:40px;padding:0;font-size:13px}
 .cbout .filters{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));align-items:end}
 .cbout .filters .dd,.cbout .filters select,.cbout .filters button{width:100%;min-width:0}
 .purses{grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
+/* belts, gyms, first steps */
+.belts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:16px}
+.belt.owned{border-color:color-mix(in srgb,var(--gold) 50%,var(--line));background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 8%,var(--panel)),var(--panel))}
+.rel{display:grid;grid-template-columns:minmax(80px,160px) auto;gap:10px;align-items:center;margin-top:4px}
+.tiers{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);padding-top:8px;border-top:1px solid var(--line)}
+.tiers b{color:var(--ink)}
+.steps .step.done b{color:var(--good)}
+.steps .step.done{opacity:.7}
+.empty-state{border-style:dashed}
+.meter.good i{background:var(--good)}
 </style>
 </head>
 <body>
@@ -324,8 +334,8 @@ button.icon{min-width:40px;padding:0;font-size:13px}
 <div class="sheet" id="sheet" role="dialog" aria-label="Menu" hidden>
   <div class="between"><h2>Menu</h2><button type="button" id="sheetx" aria-label="Close menu">Close</button></div>
   <div class="mgroup"><span class="k">Calendar</span><div class="mgrid"><button type="button" data-adv="1">Next week</button><button type="button" data-adv="4">Skip 4 weeks</button></div></div>
-  <div class="mgroup"><span class="k">Talent</span><div class="mgrid"><a href="#scouts">Scouts</a><a href="#camps">Camps</a><a href="#prospects">Prospects</a></div></div>
-  <div class="mgroup"><span class="k">Promotion</span><div class="mgrid"><a href="#market">Contract watch</a><a href="#fa">Free agents</a><a href="#results">Last results</a></div></div>
+  <div class="mgroup"><span class="k">Talent</span><div class="mgrid"><a href="#scouts">Scouts</a><a href="#camps">Gyms</a><a href="#prospects">Prospects</a></div></div>
+  <div class="mgroup"><span class="k">Promotion</span><div class="mgrid"><a href="#fa">Free agents</a><a href="#belts">Belts</a><a href="#market">Contract watch</a><a href="#results">Last results</a></div></div>
   <div class="mgroup"><span class="k">The world</span><div class="mgrid"><a href="#world">Promotions</a><a href="#rankings">World rankings</a><a href="#stories">Stories and press</a><a href="#news">News</a></div></div>
   <div class="mgroup"><span class="k">Game</span><div class="mgrid"><a href="#save">Save and new game</a></div><label class="dd"><span class="k">Text size</span><select id="tsize"><option value="0.92">Small</option><option value="1">Normal</option><option value="1.12">Large</option><option value="1.25">Extra large</option></select></label><label class="toggle" for="dev"><input type="checkbox" id="dev"> Show hidden values (for testing)</label></div>
 </div>
@@ -342,7 +352,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='card-building-1';
+const ENGINE='from-scratch-1';
 let A=null, S=null, DEV=false, SAVE=null, fresh=[], busy=false;
 try{DEV=localStorage.getItem('defy-dev')==='1'}catch(e){}
 $('dev').checked=DEV;
@@ -359,7 +369,7 @@ async function boot(){
 }
 const call=(fn,...args)=>{const r=JSON.parse(A[fn](...args));return r};
 // Calls that change the world are logged, so a save is the seed plus the list of calls.
-const MUT=new Set(['Advance','Send','Hire','Fire','Star','MakeOffer','Sign','AcceptCounter','Release','Book','Price','ProposeBout','PayDemands','DropBout','Buyout','SelectEvent','BookOn','RenameEvent','RescheduleEvent','SetEventVenue','SetBonuses','MoveBout','SetBoutSegment','SetBoutRounds','SetBoutPurse','RemoveBout','CancelEvent','ProposeBoutOn']);
+const MUT=new Set(['Advance','Send','Hire','Fire','Star','MakeOffer','Sign','AcceptCounter','Release','Book','Price','ProposeBout','PayDemands','DropBout','Buyout','SelectEvent','BookOn','RenameEvent','RescheduleEvent','SetEventVenue','SetBonuses','MoveBout','SetBoutSegment','SetBoutRounds','SetBoutPurse','RemoveBout','CancelEvent','ProposeBoutOn','BuyBelt','Sponsor']);
 function act(fn,...args){
   const r=call(fn,...args);
   if(MUT.has(fn)&&SAVE){SAVE.log.push([fn,args]);persist()}
@@ -440,11 +450,25 @@ applyTextSize(pref('textSize','1'));
 $('tsize').onchange=e=>{setPref('textSize',e.target.value);applyTextSize(e.target.value)};
 
 /* ---------- HQ ---------- */
+function firstSteps(){
+  const rosterN=call('Roster').length;
+  const steps=[
+    [rosterN>=2,'Sign your first fighters','Free agents are cheapest early. You need two in a class to make a fight.','fa','Free agents'],
+    [S.belts.length>0,`Buy a belt from the sanctioning body`,'Each division\'s belt costs money once and is yours forever. Title fights sell.','belts','Belts'],
+    [S.sponsorships>0,'Sponsor a gym','Put your name on a gym wall. Coaches start tipping you off, and close gyms send you recruits.','camps','Gyms'],
+    [!!S.nextEvent,'Book your first fight night','Pick a date and a venue, then build the card.','event','Fight night'],
+  ];
+  if(steps.every(x=>x[0]))return '';
+  return `<section class="card steps"><div class="between"><h2>First steps</h2><span class="muted small">${steps.filter(x=>x[0]).length} of ${steps.length} done</span></div>
+    <p class="muted small" style="margin:0">It's just you and ${esc(S.investor||'your investor')}'s ${money(S.investment||0)}. Nobody's signed and you hold no belts yet.</p>
+    <div class="list">${steps.map(([done,t,d,go,b],i)=>`<div class="item step${done?' done':''}"><div><b>${done?'&#10003; ':(i+1)+'. '}${t}</b><div class="muted small">${d}</div></div>${done?'':`<button class="primary" data-go="${go}">${b}</button>`}</div>`).join('')}</div></section>`;
+}
+
 function vHQ(){
   const card=call('GetCard');
   const res=S.hasResults?call('Results'):null;
   const freshSet=new Set(fresh.map(x=>x.week+'|'+x.text));
-  app.innerHTML=head(S.name+' HQ',`Year ${S.year}, week ${S.weekOfYear}. Advance the calendar with Next week at the bottom. Everything runs on the real engine.`)+`
+  app.innerHTML=head(S.name+' HQ',`Year ${S.year}, week ${S.weekOfYear}. Advance the calendar with Next week at the bottom. Everything runs on the real engine.`)+firstSteps()+`
   <div class="grid g21">
     <section class="card news">
       <div class="between"><h2>News</h2><button class="link" data-go="news">All news</button></div>
@@ -467,7 +491,7 @@ function vHQ(){
         </tbody></table></div></section>
     </div>
   </div>
-  <section class="card"><h2>Getting started</h2>
+  <section class="card"><h2>Where things are</h2>
     <div class="list">
       <div class="item"><div>1. Send your two scouts to camps, then advance a few weeks to get reports.</div><button data-go="scouts">Scouts</button></div>
       <div class="item"><div>2. Offer development deals to the best kids before the rival promotions do.</div><button data-go="prospects">Prospects</button></div>
@@ -504,17 +528,27 @@ function vScouts(){
 /* ---------- camps ---------- */
 let campFilter='';
 function vCamps(){
-  const camps=call('Camps');
+  const camps=call('Gyms','');
+  const refs=call('Referrals');
   const countries=[...new Set(camps.map(c=>c.country))].sort(),styles=[...new Set(camps.map(c=>c.style))].sort();
-  const co=pref('campCountry',''),st=pref('campStyle',''),so=pref('campSort','country'),qq=pref('campQ','');
-  const SORT={country:['Country',c=>c.country+c.name],name:['Name',c=>c.name],kids:['Most kids',c=>-c.kids],seen:['Most seen',c=>-c.seen],scout:['Your scouts first',c=>(c.scout?0:1)+c.name]};
-  const list=sortBy(camps.filter(c=>(!co||c.country===co)&&(!st||c.style===st)&&has(c.name,qq)),SORT,so);
-  app.innerHTML=head('Camps','Youth camps around the world. Kids aged 13 to 18 train here and fight amateur bouts.')+
-  bar(dd('campCountry','Country',[['','All countries'],...countries.map(c=>[c,c])],''),dd('campStyle','Teaches',[['','Any style'],...styles.map(c=>[c,c])],''),dd('campSort','Sort by',sortOpts(SORT),'country'),searchBox('campQ','Camp name'))+
-  (list.length?`<section class="card"><div class="tbl"><table><thead><tr><th class="l">Camp</th><th class="l">Country</th><th class="l">Teaches</th><th class="l">Coaching</th><th>Kids</th><th>Seen</th><th class="l">Your scout</th></tr></thead><tbody>
-  ${list.map(c=>`<tr class="click" data-camp="${esc(c.id)}" tabindex="0"><td class="l"><b>${esc(c.name)}</b></td><td class="l">${esc(c.country)}</td><td class="l">${esc(c.style)}</td><td class="l">${esc(c.coaching)}</td><td>${c.kids}</td><td>${c.seen}</td><td class="l">${esc(c.scout||'')}</td></tr>`).join('')}
-  </tbody></table></div></section>`:empty('No camps match.'));
+  const co=pref('campCountry',''),st=pref('campStyle',''),so=pref('campSort','rel'),qq=pref('campQ',''),show=pref('campShow','');
+  const SORT={rel:['Relationship',c=>-c.relationship],coach:['Coaching',c=>-c.rate],country:['Country',c=>c.country+c.name],name:['Name',c=>c.name],kids:['Most kids',c=>-c.kids],cost:['Cheapest to sponsor',c=>c.rate]};
+  const list=sortBy(camps.filter(c=>(!co||c.country===co)&&(!st||c.style===st)&&has(c.name,qq)&&(!show||(show==='mine'?c.sponsoring:show==='rival'?c.rivals.length:c.relationship>=25))),SORT,so);
+  const mine=camps.filter(c=>c.sponsoring);
+  app.innerHTML=head('Gyms','Gyms and youth camps around the world. Sponsor a gym to put your name on the wall. As the relationship grows, coaches tip you off about kids, and gyms that treat you like family send you fighters.')+`
+  ${refs.length?`<section class="card"><h2>Fighters gyms sent you</h2><p class="muted small" style="margin:0">They'll sign with you for about 20% less while the offer lasts.</p>
+    <div class="list">${refs.map(r=>`<div class="item"><div><button class="link" data-pro="${esc(r.fighter.id)}"><b>${esc(r.fighter.name)}</b></button> <span class="muted small">${esc(wcName(r.fighter.weightClass))}, ${esc(r.fighter.record)}, OVR ${r.fighter.ovr}</span><div class="muted small">From ${esc(r.gym)} &middot; ${r.weeksLeft} week${r.weeksLeft===1?'':'s'} left</div></div><button class="primary" data-pro="${esc(r.fighter.id)}">Sign</button></div>`).join('')}</div></section>`:''}
+  <section class="card"><div class="between"><h2>Your sponsorships</h2><span class="muted small">${money(S.sponsorshipCosts||0)} a week</span></div>
+    ${mine.length?`<div class="list">${mine.map(c=>`<div class="item"><div><button class="link" data-camp="${esc(c.id)}"><b>${esc(c.name)}</b></button> <span class="muted small">${esc(c.country)}</span>${relMeter(c.relationship,c.label)}</div><span class="money">${money(c.sponsoring)}/wk</span></div>`).join('')}</div>`
+      :'<p class="muted" style="margin:0">None yet. Pick a gym below and open it to sponsor it.</p>'}
+    <div class="tiers small"><span><b>Friendly</b> (25+): coach tips about kids</span><span><b>Close</b> (50+): more tips</span><span><b>Family</b> (75+): they send you fighters</span></div>
+  </section>`+
+  bar(dd('campShow','Show',[['','Every gym'],['mine','Sponsored by you'],['warm','Friendly or better'],['rival','Close to a rival']],''),dd('campCountry','Country',[['','All countries'],...countries.map(c=>[c,c])],''),dd('campStyle','Teaches',[['','Any style'],...styles.map(c=>[c,c])],''),dd('campSort','Sort by',sortOpts(SORT),'rel'),searchBox('campQ','Gym name'))+
+  (list.length?`<section class="card"><div class="tbl"><table><thead><tr><th class="l">Gym</th><th class="l">Country</th><th class="l">Teaches</th><th class="l">Coaching</th><th class="l">With you</th><th class="l">Close to</th><th>Going rate</th><th>Kids</th></tr></thead><tbody>
+  ${list.map(c=>`<tr class="click" data-camp="${esc(c.id)}" tabindex="0"><td class="l"><b>${esc(c.name)}</b>${c.sponsoring?' <span class="pill gold">Sponsored</span>':''}</td><td class="l">${esc(c.country)}</td><td class="l">${esc(c.style)}</td><td class="l">${esc(c.coaching)}</td><td class="l">${esc(c.label)}</td><td class="l">${c.rivals.map(r=>`<span class="pill">${esc(r)}</span>`).join('')||'<span class="muted">Nobody</span>'}</td><td>${money(c.rate)}/wk</td><td>${c.kids}</td></tr>`).join('')}
+  </tbody></table></div></section>`:empty('No gyms match.'));
 }
+function relMeter(r,label){return `<div class="rel"><div class="meter ${r>=75?'gold':r>=25?'good':''}"><i style="width:${Math.min(100,r)}%"></i></div><span class="small">${esc(label)} <span class="muted">${r}</span></span></div>`}
 const GRADES=['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','F'];
 const KID_SORT={pot:['Potential',k=>{const g=GRADES.indexOf(String(k.potential||'').split(' ')[0]);return g<0?99:g}],age:['Youngest first',k=>k.age],old:['Oldest first',k=>-k.age],name:['Name',k=>k.name],camp:['Camp',k=>k.camp||'']};
 function kidControls(rows,prefix){
@@ -530,11 +564,27 @@ function kidTable(rows){
   return `<div class="tbl"><table><thead><tr><th class="l">Kid</th><th>Age</th><th class="l">Style</th><th class="l">Class</th><th>Amateur</th><th class="l">Potential</th><th class="l">Seen</th><th class="l">Status</th>${DEV?'<th>True POT</th>':''}</tr></thead><tbody>
   ${rows.map(k=>`<tr class="click" data-kid="${esc(k.id)}" tabindex="0"><td class="l"><b>${k.starred?'&#9733; ':''}${esc(k.name)}</b><br><span class="muted small">${esc(k.camp||'')}</span></td><td>${k.age}</td><td class="l">${esc(k.style)}</td><td class="l">${esc(wcName(k.weightClass))}</td><td>${esc(k.amateur)}</td><td class="l">${k.potential?`<b style="color:var(--gold)">${esc(k.potential)}</b>`:'<span class="muted">?</span>'}</td><td class="l">${esc(k.confidence)}</td><td class="l">${k.mine?'<span class="pill gold">Yours</span>':k.signedWith?`<span class="pill bad">${esc(k.signedWith)}</span>`:k.offerPending?'<span class="pill">Offer sent</span>':k.rivalOffers?`<span class="pill bad">${k.rivalOffers} rival offer${k.rivalOffers>1?'s':''}</span>`:''}</td>${DEV?`<td>${k.truePotential}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
 }
+function sponsorPanel(c){
+  const g=(call('Gyms','').find(x=>x.id===c.id))||{rivals:[]};
+  const amt=pref('spAmt-'+c.id,c.sponsoring||c.sponsorRate);
+  return `<section class="card"><div class="between"><h2>Sponsorship</h2>${c.sponsoring?`<span class="pill gold">${money(c.sponsoring)} a week</span>`:''}</div>
+    ${relMeter(c.relationship,c.relationshipLabel)}
+    <p class="muted small" style="margin:0">Going rate ${money(c.sponsorRate)} a week. Paying more builds the relationship faster; less than a quarter of the rate and they won't take it.${g.rivals.length?` Already close to ${g.rivals.map(esc).join(', ')}.`:''}</p>
+    <div class="row"><label class="dd"><span class="k">Weekly</span><input type="number" id="spamt" min="0" step="100" value="${amt}"></label>
+      <button class="primary" id="spgo">${c.sponsoring?'Change amount':'Sponsor this gym'}</button>${c.sponsoring?'<button id="spstop">Stop sponsoring</button>':''}</div>
+  </section>`;
+}
+function wireSponsor(c){
+  if(!$('spgo'))return;
+  $('spgo').onclick=()=>{const v=+$('spamt').value;const r=act('Sponsor',c.id,v);toast(r.message||r.error);refresh();rerender()};
+  if($('spstop'))$('spstop').onclick=()=>{const r=act('Sponsor',c.id,0);toast(r.message||r.error);refresh();rerender()};
+}
 function vCamp(id){
   const c=call('Camp',id,DEV);if(c.error){app.innerHTML=`<p class="err">${esc(c.error)}</p>`;return}
   const l=kidFilter(c.kids,'campKid');
-  app.innerHTML=`<button class="link" data-go="camps" style="justify-self:start">Back to camps</button>`+head(c.name,`${esc(c.city)}, ${esc(c.country)}. Teaches ${esc(c.style)}. Coaching: ${esc(c.coaching)}.${c.scout?' Your scout here: '+esc(c.scout)+'.':' None of your scouts are here.'}`)+kidControls(c.kids,'campKid')+
+  app.innerHTML=`<button class="link" data-go="camps" style="justify-self:start">Back to gyms</button>`+head(c.name,`${esc(c.city)}, ${esc(c.country)}. Teaches ${esc(c.style)}. Coaching: ${esc(c.coaching)}.${c.scout?' Your scout here: '+esc(c.scout)+'.':' None of your scouts are here.'}`)+sponsorPanel(c)+kidControls(c.kids,'campKid')+
     (l.length?`<section class="card">${kidTable(l)}</section>`:empty(c.kids.length?'No kids match these filters.':'No kids seen here yet. Send a scout.'));
+  wireSponsor(c);
 }
 function vProspects(){
   const p=call('Prospects',DEV);
@@ -585,6 +635,11 @@ function proTable(rows,opts={}){
   return `<div class="tbl"><table><thead><tr><th class="l">Fighter</th><th>Age</th><th>Record</th><th class="l">Style</th>${opts.wc?'<th class="l">Class</th>':''}<th>OVR</th><th>Hype</th><th class="l">${opts.asking?'Asking':'Contract'}</th><th class="l">Status</th></tr></thead><tbody>
   ${rows.map(f=>`<tr class="click" data-pro="${esc(f.id)}" tabindex="0"><td class="l"><b>${esc(f.name)}</b> ${wr(f)}${f.champion?' <span class="pill gold">Champ</span>':''}${f.onMarket?' <span class="pill warn">On market</span>':''}${opts.promo&&f.promotion?`<br><span class="muted small">${esc(f.promotion)}</span>`:''}</td><td>${f.age}</td><td>${esc(f.record)}</td><td class="l">${esc(f.style)}</td>${opts.wc?`<td class="l">${esc(wcName(f.weightClass))}</td>`:''}<td>${f.ovr}</td><td>${f.hype}</td><td class="l">${opts.asking?money(f.asking)+' to show':f.contract?`${f.contract.fightsLeft} left, ${k$(f.contract.show)} + ${k$(f.contract.win)}`:'Free agent'}</td><td class="l">${f.contract&&f.contract.fightsLeft<=0?'<span class="pill bad">Contract up</span>':f.available?'<span class="pill">Ready</span>':`<span class="pill hid">Out ${f.outWeeks} wk</span>`}</td></tr>`).join('')}</tbody></table></div>`;
 }
+function emptyRoster(){
+  const refs=S.referrals||0;
+  return `<section class="card empty-state"><h2>No fighters yet</h2><p style="margin:0">Every promotion starts somewhere. Sign free agents to build your first divisions, or sponsor gyms so coaches send fighters your way at a discount.</p>
+    <div class="row"><button class="primary" data-go="fa">Browse free agents</button><button data-go="camps">Sponsor a gym</button>${refs?`<button data-go="camps">${refs} gym referral${refs>1?'s':''} waiting</button>`:''}</div></section>`;
+}
 function vRoster(){
   const all=call('Roster');
   const wc=pref('rosterWc',''),qq=pref('rosterQ','');
@@ -592,7 +647,7 @@ function vRoster(){
   const groups=wc?[[wc,l]]:WC.map(w=>[w,l.filter(f=>f.weightClass===w)]).filter(g=>g[1].length);
   app.innerHTML=head('Roster',`${all.length} fighters under contract. Tap a fighter for their profile, contract talks and an exhibition fight.`)+wcTabs('rosterWc',{rows:all})+
     bar(dd('rosterSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','fights','name']),'ovr'),dd('rosterSt','Show',STATUS,''),searchBox('rosterQ','Fighter name'))+
-    (l.length?groups.map(([w,g])=>`<section class="card"><h2>${wcName(w)} <span class="muted small">${g.length}</span></h2>${proTable(g)}</section>`).join(''):empty(all.length?'Nobody matches these filters.':'No fighters yet. Sign free agents.'));
+    (l.length?groups.map(([w,g])=>`<section class="card"><h2>${wcName(w)} <span class="muted small">${g.length}</span></h2>${proTable(g)}</section>`).join(''):all.length?empty('Nobody matches these filters.'):emptyRoster());
 }
 function vFA(){
   const all=call('FreeAgents','');
@@ -620,6 +675,24 @@ function vRankings(){
   }
   const sub=mode==='world'?'Everyone in the division, whatever promotion they fight for. To get the best fights you need these people under contract.':mode==='p4p'?'The best fighters on the planet, by how far they stand above their division.':'Each promotion ranks its own roster. Belts start vacant.';
   app.innerHTML=head('Rankings',sub)+(mode==='p4p'?'':wcTabs('rkWc',{all:false,def:'Lightweight'}))+ctl+body;
+}
+
+/* ---------- belts ---------- */
+function vBelts(){
+  const b=call('Belts');
+  const owned=b.belts.filter(x=>x.owned).length;
+  app.innerHTML=head('Belts',`The ${esc(b.body)} (${esc(b.bodyShort)}) sanctions title fights. Buy a division's belt once and it belongs to ${esc(S.name)} for good. You need the belt to book a title fight in that class.`)+`
+  <div class="stats card" style="grid-template-columns:repeat(auto-fit,minmax(140px,1fr))">
+    <div class="stat"><span class="k">Belts owned</span><span class="big">${owned} of ${b.belts.length}</span></div>
+    <div class="stat"><span class="k">Champions crowned</span><span class="big">${b.belts.filter(x=>x.champion).length}</span></div>
+    <div class="stat"><span class="k">In the bank</span><span class="big money">${money(b.money)}</span></div>
+  </div>
+  <div class="belts">${b.belts.map(x=>`<section class="card belt${x.owned?' owned':''}">
+    <div class="between"><h2>${esc(wcName(x.weightClass))}</h2>${x.owned?'<span class="pill gold">Yours</span>':`<span class="money">${money(x.price)}</span>`}</div>
+    ${x.owned?(x.champion?`<p style="margin:0">Champion: <button class="link" data-pro="${esc(x.champion.id)}">${esc(x.champion.name)}</button></p>`:`<p class="muted" style="margin:0">Vacant. Book a title fight to crown the first champion.</p><button data-go="event" style="justify-self:start">Book a title fight</button>`)
+      :`<p class="muted small" style="margin:0">Buy it once, keep it forever.</p><button class="primary" data-belt="${x.weightClass}" style="justify-self:start" ${x.price>b.money?'disabled':''}>${x.price>b.money?'Not enough money':'Buy for '+money(x.price)}</button>`}
+  </section>`).join('')}</div>`;
+  app.querySelectorAll('[data-belt]').forEach(x=>x.onclick=()=>{const r=act('BuyBelt',x.dataset.belt);toast(r.message||r.error);refresh();rerender()});
 }
 
 /* ---------- the living world ---------- */
@@ -797,13 +870,13 @@ function vEvent(){
     <div class="grid" style="align-content:start">
       <section class="card"><div class="between"><h2>The card</h2><span class="muted small">${c.bouts.length} of ${c.maxBouts} bouts &middot; main card ${mainN} of ${c.maxMainCard}</span></div>
         ${evMsg?`<p class="err" style="margin:0">${esc(evMsg)}</p>`:''}
-        ${c.bouts.length?segs.filter(x=>x[2].length).map(([k,l,list])=>`<div class="seg-block"><h3>${l} <span class="muted small">${list.length}</span></h3>${list.map(b=>boutRow(b,c)).join('')}</div>`).join(''):'<p class="muted" style="margin:0">No bouts yet. Offer one from the fights fans want, or build your own below.</p>'}
+        ${c.bouts.length?segs.filter(x=>x[2].length).map(([k,l,list])=>`<div class="seg-block"><h3>${l} <span class="muted small">${list.length}</span></h3>${list.map(b=>boutRow(b,c)).join('')}</div>`).join(''):(call('Roster').length<2?'<p class="muted" style="margin:0">No bouts yet, and you need at least two fighters in the same class to make one. <button class="link" data-go="fa">Sign free agents</button>.</p>':'<p class="muted" style="margin:0">No bouts yet. Offer one from the fights fans want, or build your own below.</p>')}
         <p class="note" style="margin:0">Use the arrows to set the running order. The top bout is the main event. Title fights stay on the main card at 5 rounds.</p>
       </section>
       ${pending?pendingPanel():''}
       <section class="card"><h2>Offer a bout</h2>${boutBuilder()}</section>
       <section class="card"><h2>Fights the fans want</h2>${wcTabs('fanWc')}
-        <div class="list">${wants.fights.map((x,i)=>`<div style="display:grid;gap:4px;padding:8px 0;border-top:${i?'1px solid var(--line)':'0'}"><div class="between"><b>${esc(x.a.name)} vs ${esc(x.b.name)}</b><button data-offer="${esc(x.a.id)}|${esc(x.b.id)}">Offer</button></div>${fanBar(x.fans)}</div>`).join('')||'<p class="muted">Sign more fighters to get matchups.</p>'}</div>
+        <div class="list">${wants.fights.map((x,i)=>`<div style="display:grid;gap:4px;padding:8px 0;border-top:${i?'1px solid var(--line)':'0'}"><div class="between"><b>${esc(x.a.name)} vs ${esc(x.b.name)}</b><button data-offer="${esc(x.a.id)}|${esc(x.b.id)}">Offer</button></div>${fanBar(x.fans)}</div>`).join('')||'<p class="muted">Sign more fighters to get matchups. <button class="link" data-go="fa">Free agents</button></p>'}</div>
         ${wants.asks.length?`<h3>What your fighters are asking for</h3><div class="list">${wants.asks.map(a=>`<div class="item"><div><button class="link" data-pro="${esc(a.id)}">${esc(a.name)}</button><div class="muted small">${esc(a.wants.join('; '))}</div></div></div>`).join('')}</div>`:''}
       </section>
     </div>
@@ -870,11 +943,14 @@ function boutBuilder(){
   const A0=r.find(f=>f.id===bb.a);
   const opp=r.filter(f=>A0&&f.weightClass===A0.weightClass&&f.id!==bb.a);
   if(!opp.find(f=>f.id===bb.b))bb.b=opp[0]?.id||'';
+  const owned=new Set(S.belts||[]);
+  if(!call('Roster').length)return `<p style="margin:0">You have no fighters to match yet.</p><div class="row"><button class="primary" data-go="fa">Sign free agents</button><button data-go="camps">Find gyms</button></div>`;
   return `${dd('bbWc','Class',[['','All classes'],...WC.map(w=>[w,wcName(w)])],'')}${r.length?'':'<p class="muted small" style="margin:0">Nobody in this class is cleared to fight.</p>'}<div class="row"><select id="ba" aria-label="Fighter">${r.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.a?'selected':''}>${esc(f.name)} (${esc(wcName(f.weightClass))}, ${esc(f.record)})</option>`).join('')}</select><span class="vs" style="padding:0">VS</span><select id="bo" aria-label="Opponent">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(f.name)} (${esc(f.record)}, OVR ${f.ovr})</option>`).join('')||'<option value="">Nobody available in this class</option>'}</select></div>
-  <div class="row">${dd('bbSeg','Slot',SEGS,'MainCard')}<label class="toggle" for="bt2" style="color:var(--ink)"><input type="checkbox" id="bt2" ${bb.title?'checked':''}> Title fight</label><button class="primary" id="bgo" ${bb.b?'':'disabled'}>Offer bout</button></div>
+  <div class="row">${dd('bbSeg','Slot',SEGS,'MainCard')}<label class="toggle" for="bt2" style="color:var(--ink)"><input type="checkbox" id="bt2" ${bb.title?'checked':''} ${A0&&!owned.has(A0.weightClass)?'disabled':''}> Title fight${A0&&!owned.has(A0.weightClass)?` <button class="link" data-go="belts">(buy the ${esc(wcName(A0.weightClass))} belt first)</button>`:''}</label><button class="primary" id="bgo" ${bb.b?'':'disabled'}>Offer bout</button></div>
   <p class="note" style="margin:0">Only fighters cleared to fight are listed.</p>`;
 }
 function wireBuilder(){
+  if(!$('ba'))return;
   $('ba').onchange=e=>{bb.a=e.target.value;bb.b='';vEvent()};
   $('bo').onchange=e=>{bb.b=e.target.value};
   $('bt2').onchange=e=>{bb.title=e.target.checked};
@@ -1037,7 +1113,7 @@ function wireNewGame(){
 }
 
 /* ---------- router ---------- */
-const VIEWS={world:vWorld,market:vMarket,stories:vStories,hq:vHQ,news:vNews,scouts:vScouts,camps:vCamps,prospects:vProspects,roster:vRoster,fa:vFA,rankings:vRankings,event:vEvent,results:vResults,fight:vFight,save:vSave};
+const VIEWS={belts:vBelts,gyms:vCamps,world:vWorld,market:vMarket,stories:vStories,hq:vHQ,news:vNews,scouts:vScouts,camps:vCamps,prospects:vProspects,roster:vRoster,fa:vFA,rankings:vRankings,event:vEvent,results:vResults,fight:vFight,save:vSave};
 function route(keep){
   if(!A||!S)return;
   clearTimeout(ftimer);
@@ -1076,7 +1152,7 @@ $('nextwk').onclick=()=>advance(1);
     if(!r.error){for(const [fn,args] of saved.log)call(fn,...args);SAVE=saved;refresh();route();return}
   }
   const regions=call('RegionList');
-  const oldNote=old&&old.log?`<section class="card notice"><h2>The game engine changed</h2><p style="margin:0">This update adds full card building: event dates, running order, prelims, per-fight purses and night bonuses. Your old save (${esc(old.name||'DEFY')}, ${old.log.length} actions) was made with the earlier engine and would play out differently now, so it can't be continued. Start fresh below; your promotion name, region and seed are filled in.</p></section>`:'';
+  const oldNote=old&&old.log?`<section class="card notice"><h2>The game engine changed</h2><p style="margin:0">This update starts you from scratch with your investor's money, and adds belts you buy and gyms you sponsor. Your old save (${esc(old.name||'DEFY')}, ${old.log.length} actions) was made with the earlier engine and would play out differently now, so it can't be continued. Start fresh below; your promotion name, region and seed are filled in.</p></section>`:'';
   app.innerHTML=`<div class="head"><div><h1>DEFY MMA</h1><p>Run an MMA promotion. Scout kids at youth camps, sign pros, book fight nights and build champions. The world, the fights and the money all run on the real game engine, right here in your browser.</p></div></div>${oldNote}${newGameForm(regions)}`;
   if(old&&old.log){$('ng').value=old.name||'DEFY';$('ns').value=old.seed||1;if(old.region)$('nr').value=old.region}
   wireNewGame();
