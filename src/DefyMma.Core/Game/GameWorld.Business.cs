@@ -58,9 +58,9 @@ namespace DefyMma.Core.Game
     /// </summary>
     public sealed partial class GameWorld
     {
-        public const int OfficeOverhead = 1_500;
-        public const int OverheadPerFighter = 150;
-        public const int MedicalsPerFighter = 800;
+        public const int OfficeOverhead = 1_000;
+        public const int OverheadPerFighter = 100;
+        public const int MedicalsPerFighter = 500;
 
         public List<SponsorDeal> SponsorDeals { get; } = new List<SponsorDeal>();
         public TvDeal? Tv { get; private set; }
@@ -138,7 +138,7 @@ namespace DefyMma.Core.Game
         {
             if (!p.IsPlayer) return TvRightsPerEvent(p);
             if (Tv != null && Week <= Tv.EndWeek) return Tv.PerEvent;
-            return 3_000 + (long)(draw * 80);
+            return 5_000 + (long)(draw * 120);
         }
 
         private void TvWeek()
@@ -432,7 +432,7 @@ namespace DefyMma.Core.Game
 
         private void Leak(Fighter f)
         {
-            if (ContractOf(f.Id) != null || MarketFor(f) != null || f.Attributes.Overall < 55 || Referrals.Any(x => x.FighterId == f.Id)) return;
+            if (f.Retired || ContractOf(f.Id) != null || MarketFor(f) != null || f.Attributes.Overall < 55 || Referrals.Any(x => x.FighterId == f.Id)) return;
             if (!StoryRng("word" + f.Id).Chance(0.5)) return;
             var m = new MarketEntry { FighterId = f.Id, OpenedWeek = Week, DecideWeek = Week + FreeAgentWindowWeeks };
             RivalBids(m, f);

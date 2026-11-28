@@ -165,6 +165,7 @@ namespace DefyMma.Core.Game
             {
                 Market.Remove(m);
                 var f = FighterById(m.FighterId)!;
+                if (f.Retired) continue;
                 var from = m.FromId == "" ? null : PromotionById(m.FromId);
                 var current = ContractOf(f.Id);
                 // Re-signed or signed elsewhere already: nothing to decide.

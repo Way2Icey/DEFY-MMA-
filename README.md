@@ -40,6 +40,10 @@ dotnet run --project src/DefyMma.Cli -- play --debug    # also shows hidden trut
 # Watch a first pro season on autopilot: negotiating, booking, fight nights, money
 dotnet run --project src/DefyMma.Cli -- season-demo
 
+# Balance check: an autopilot owner plays 3 seasons on 8 seeds and reports money, reputation and the inbox
+dotnet run --project src/DefyMma.Cli -c Release -- balance --years 3 --count 8
+dotnet run --project src/DefyMma.Cli -c Release -- balance --lean    # an owner who skips the extras (belts, gyms)
+
 # Watch rival promotions run the sport for three years: rankings, poaching, bidding wars
 dotnet run --project src/DefyMma.Cli -- world-demo --years 3
 
@@ -58,7 +62,10 @@ Sample fighters live in `data/fighters.json`. Edit ratings there to see how figh
 server. `Api.cs` is a thin JSON layer over `GameWorld`; `wwwroot/index.html` is the UI (HQ, scouts,
 camps, prospects, roster, free agents, rankings, fight nights, live fight viewer, stories and press).
 Saves live in the browser's local storage as the world seed plus the list of actions taken, and
-load by replaying them, which works because the sim is deterministic.
+load by replaying them, which works because the sim is deterministic. Saves survive updates: a save
+from an older version is replayed on the new engine, actions that can't happen any more are skipped,
+and HQ says how many carried over (results are re-simulated, so some fights come out differently).
+When an API call is renamed, add an entry to `MIGRATIONS` in `index.html`.
 
 ```bash
 dotnet publish src/DefyMma.Web -c Release -o dist/web
@@ -249,12 +256,12 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 
 ## Money is tight, the sport fights back
 
-- **Running costs.** Every week you pay office overhead ($1,500 plus $150 per fighter on the
+- **Running costs.** Every week you pay office overhead ($1,000 plus $100 per fighter on the
   roster) on top of scouts, coaches and gym sponsorships. Every event pays commission medicals
-  ($800 per fighter) and the sanctioning fee ($2,500 plus 3% of title-fight purses). Each year the
+  ($500 per fighter) and the sanctioning fee ($2,500 plus 3% of title-fight purses). Each year the
   WCSC bills 10% of each belt's price to keep it sanctioned.
 - **No TV money until you earn it.** Without a TV deal your events only stream, for a few thousand
-  dollars. Networks call once you've held a few events: a regional deal at reputation 25 after
+  dollars (more for a card people want to see). Networks call once you've held a few events: a regional deal at reputation 25 after
   3 events, a national one at 55 after 8, a global streamer at 75 after 15. Each runs a year
   and needs a minimum number of events, or they walk and it hurts your name. You can sign or
   hold out for more (they might walk).
@@ -302,13 +309,52 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 
 ## The inbox and long-term goals
 
-- **No dead weeks.** Most weeks something lands in your `inbox`: a fighter wants a raise, a
-  podcast wants a guest (trash talk sells but can backfire), a fighter wants an elite camp, a local
-  promoter wants to borrow fighters, an injury, a sponsor or TV offer, a rival tampering, a gym
-  being courted. Answer with `decide <#> <option>`; unanswered ones take a default when they run out.
+- **Fewer, bigger calls.** Your `inbox` holds the decisions that matter: sponsor and TV offers, the
+  investor, a rival tampering with a star, a gym being courted, a hurt fighter on a card, a raise, an
+  elite camp (five ratings up 2 each). A quiet stretch can bring one more, at most every five weeks,
+  such as how to sell your next main event (a heated build adds hype and bad blood but can blow up).
+  The browser marks each one *Big call* or *Minor*. Answer with `decide <#> <option>`; unanswered
+  ones take a default when they run out.
 - **Goals.** `goals` lists the long game: opening night, crowning a champion, a sell-out, a TV
   deal, four belts, an arena show, 100,000 PPV buys, a world top-5 fighter, events in three
   regions, $1,000,000 in the bank, and finally passing Monarch's reputation. Each pays a reward.
+
+## Why it went that way, and fight-night drama
+
+- **Every result explains itself.** Under each bout (`results` in the console, Last results in the
+  browser) you see what the game plans and corners actually did, from the fight's own numbers:
+  "Wrestle plan: 4 of 10 takedowns and 9:05 of control. It worked." or "Corner (Chase the finish)
+  after round 2: output up 32% in round 3." Lines are marked as working, backfiring or neutral.
+  `watch` and the browser replay add the coach: their grades, and how much the fighter has improved
+  since joining them. Plans matter: a grappler on a wrestle plan wins about 74% against a
+  comparable striker, and about 49% if told to keep it standing.
+- **Momentum.** A meter swings with every big shot, knockdown, takedown and near submission, and
+  shows under the clock in the browser replay (and at each round's end in `watch`). Big turnarounds
+  are called out as momentum swings.
+- **Highlights and the crowd.** Each bout gets a highlight reel and an excitement score out of 100,
+  which also decides Fight of the Night. The crowd reacts: the building erupts for knockdowns, boos
+  stalling, waits on the scorecards, and chants for hometown fighters.
+- The drama layer reads the fight after it happens and never touches the fight's random stream, so
+  it can't change a result.
+
+## Balance
+
+`balance` runs an autopilot owner through whole seasons on several seeds. It plays fair through the
+public API: signs cheap free agents, books a card every five weeks at the most profitable venue and
+price, pays reasonable demands, re-signs good fighters and takes sponsor and TV money. Current
+numbers over 10 seeds and 3 seasons:
+
+| Owner | Needed the bailout | Bankrupt | Typical bank after year 1 | After year 3 |
+| --- | --- | --- | --- | --- |
+| Invests (4 belts, a gym) | 0 of 10 | 0 | $170k to $600k | $1.6M to $5.9M |
+| Lean (1 belt, no gym) | 0 of 10 | 0 | $200k to $890k | $0.35M to $4.9M |
+
+Before this pass, 8 of 8 invest runs needed the bailout and all 8 went bankrupt. Now year 1 is
+tight (the bank dips to between $110k and $250k from the $350,000 start), money grows once a TV
+deal lands and reputation passes 30, and pay-per-view takes off around reputation 45. Investing in
+belts and a gym costs you in year 1 and pays back by year 3. The autopilot prices every card for
+profit, so a player who doesn't will have it harder. Fame has a ceiling: a fighter's hype
+drifts down toward what their promotion's audience supports (40 plus 0.6 times its reputation).
 
 ## Roadmap
 
@@ -321,3 +367,4 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 7. ~~Card building: dates, main card and prelims, bout order, purses, night bonuses~~
 8. ~~Start from nothing, buy belts, sponsor gyms~~
 9. ~~Tight money, sponsors and TV deals, coaches, game plans, retirement, the inbox, goals~~
+10. ~~Balance and clarity pass: tuned economy, fewer bigger decisions, fight breakdowns, momentum and crowd, onboarding stages, save migration~~

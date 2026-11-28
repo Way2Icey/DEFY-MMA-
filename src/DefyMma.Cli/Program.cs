@@ -30,6 +30,26 @@ if (opts.Command == "play" || opts.Command == "scout-demo" || opts.Command == "s
     return 0;
 }
 
+if (opts.Command == "balance")
+{
+    var regions = World.LoadRegions(FindData("regions.json"));
+    int seasons = opts.YearsGiven ? opts.Years : 3, count = opts.CountGiven ? opts.Count : 8;
+    int bailouts = 0, broke = 0;
+    for (int i = 0; i < count; i++)
+    {
+        ulong seed = (opts.SeedGiven ? opts.Seed : 1) + (ulong)i;
+        var run = DefyMma.Core.Game.Autopilot.Play(regions, seed, seasons, careful: !opts.Lean);
+        if (run.TookBailout) bailouts++;
+        if (run.Bankrupt) broke++;
+        Console.WriteLine($"seed {seed}: {(run.Bankrupt ? "BANKRUPT" : "survived")}, final ${run.FinalMoney:N0}, debt ${run.Debt:N0}, bailout {(run.TookBailout ? $"week {run.BailoutWeek}" : "no")}, {run.WeeksInRed} weeks in the red");
+        if (Environment.GetEnvironmentVariable("DEFY_EVENTS") == "1") foreach (var l in run.EventLines) Console.WriteLine("      " + l);
+        foreach (var s in run.Seasons)
+            Console.WriteLine($"   Y{s.Year}: end ${s.MoneyEnd,11:N0}  low ${s.LowestMoney,11:N0}  rep {s.Reputation,3}  events {s.Events,2}  event profit ${s.EventProfit,11:N0}  running ${s.RunningCosts,9:N0}  roster {s.Roster,2}  belts {s.Belts}  champs {s.Champions}  tv {(s.Tv == "" ? "-" : s.Tv)}  sponsors {s.Sponsors}  goals {s.GoalsDone}  inbox {s.Decisions} ({s.BigDecisions} big)");
+    }
+    Console.WriteLine($"{count} runs: {bailouts} needed the bailout, {broke} went bankrupt.");
+    return 0;
+}
+
 if (opts.Command == "pool" || opts.Command == "career")
 {
     var regions = World.LoadRegions(FindData("regions.json"));
@@ -73,6 +93,7 @@ switch (opts.Command)
         Console.WriteLine("          play [--seed N] [--debug]       scout camps and recruit kids");
         Console.WriteLine("          scout-demo [--seed N]           the opening months on autopilot");
         Console.WriteLine("          season-demo [--seed N]          four fight nights on autopilot, with the money");
+        Console.WriteLine("          balance [--years N] [--count N] [--lean]  play whole seasons on autopilot over several seeds and report the money");
         Console.WriteLine("          world-demo [--seed N] [--years N]  watch rival promotions run the sport for a few years");
         return 1;
 }
@@ -131,6 +152,7 @@ namespace DefyMma.Cli
         public int Count = 1000;
         public bool CountGiven;
         public int Years = 22;
+        public bool Lean;
         public bool YearsGiven;
         public bool Debug;
         public string? DataPath;
@@ -154,6 +176,7 @@ namespace DefyMma.Cli
                     case "--data": a.DataPath = Next(); break;
                     case "--no-color": a.Color = false; break;
                     case "--debug": a.Debug = true; break;
+                    case "--lean": a.Lean = true; break;
                     default: a.Positional.Add(argv[i]); break;
                 }
             }

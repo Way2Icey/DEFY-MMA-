@@ -96,6 +96,9 @@ namespace DefyMma.Web
                 sponsorships = w.Sponsorships.Count, sponsorshipCosts = w.SponsorshipCosts, referrals = w.Referrals.Count,
                 overhead = w.Overhead, debt = w.Debt, bankrupt = w.Bankrupt, inbox = w.OpenDecisions.Count(),
                 tv = w.Tv == null ? null : new { w.Tv.Network, w.Tv.PerEvent, w.Tv.EndWeek, w.Tv.MinEventsPerYear },
+                teamCoaches = w.TeamCoaches(p).Count(), coachedFighters = w.Roster(p).Count(f => f.CoachId != ""),
+                runwayWeeks = w.WeeklyCosts <= 0 ? 999 : (int)Math.Max(0, p.Money / w.WeeklyCosts),
+                theaterAt = Venue.All[1].MinReputation, arenaAt = Venue.All[2].MinReputation, ppvAt = 45,
                 brandSponsors = w.SponsorDeals.Count, goalsDone = w.Goals.Count(g => g.Done), goalsTotal = w.Goals.Count,
                 promotions = w.Promotions.Select(x => new { x.Id, x.Name, x.Short, x.Tagline, x.Reputation, x.IsPlayer, roster = x.Contracts.Count, prospects = x.Deals.Count, champions = x.Champions.Count, x.EventsHeld }).ToList(),
             };
@@ -559,11 +562,25 @@ namespace DefyMma.Web
                         winner = r?.Winner, method = r?.MethodText, round = r?.Round, time = r?.Time,
                         award = b == fotn ? "Fight of the Night" : potn.Contains(b) ? "Performance of the Night" : null,
                         segment = b.Segment.ToString(),
+                        drama = r == null ? null : DramaOut(e, b, 3),
+                        insights = r == null ? null : W.Insights(b).Where(x => x.Kind != "Coach" && (x.Verdict != 0 || !x.Text.StartsWith("Natural game"))).Take(3).Select(InsightOut).ToList(),
                     };
                 }).ToList(),
                 money = e.Finances == null ? null : Money(e.Finances),
             };
         });
+
+        private static object InsightOut(Insight x) => new { kind = x.Kind, side = x.Side, text = x.Text, verdict = x.Verdict };
+
+        private static object DramaOut(FightNight e, Bout b, int highlights)
+        {
+            var d = W.DramaOf(e, b);
+            return new
+            {
+                excitement = d.Excitement, swings = d.Swings, rounds = d.RoundMomentum,
+                highlights = d.Highlights.Where(h => h.Kind != "finish").Take(highlights).Select(h => new { r = h.Round, t = h.SecondsLeft, a = h.Actor, text = h.Text, kind = h.Kind }).ToList(),
+            };
+        }
 
         private static object Ev(FightEvent x) => new { r = x.Round, t = x.SecondsLeft, k = x.Kind.ToString(), a = x.Actor, i = x.Importance, d = x.Detail, x = x.Text };
 
@@ -589,7 +606,15 @@ namespace DefyMma.Web
             var b = e.Bouts[boutIndex];
             if (b.Cancelled || b.Result == null) throw new InvalidOperationException("That bout never happened.");
             var a = W.FighterById(b.AId)!; var c = W.FighterById(b.BId)!;
-            return new { a = Tape(a), b = Tape(c), rounds = b.Rounds, ev = b.Log.Select(Ev).ToList(), res = ResultOut(b.Result), live = false };
+            var d = W.DramaOf(e, b);
+            var rs = Enumerable.Range(0, Math.Min(b.RoundsA.Count, b.RoundsB.Count)).Select(r => new[] { b.RoundsA[r], b.RoundsB[r] }.Select(st => new[] { st.SigLanded, st.SigAttempted, st.Takedowns, st.TakedownAttempts, st.ControlSeconds }).ToList()).ToList();
+            return new
+            {
+                a = Tape(a), b = Tape(c), rounds = b.Rounds, ev = b.Log.Select(Ev).ToList(), res = ResultOut(b.Result), live = false, rs,
+                mo = d.Momentum, crowd = d.Crowd, excitement = d.Excitement, swings = d.Swings,
+                hl = d.Highlights.Select(h => new { r = h.Round, t = h.SecondsLeft, a = h.Actor, text = h.Text, kind = h.Kind }).ToList(),
+                insights = W.Insights(b).Select(InsightOut).ToList(),
+            };
         });
 
         /// <summary>
@@ -729,7 +754,7 @@ namespace DefyMma.Web
         [JSExport]
         public static string Inbox() => Guard(() => new
         {
-            open = W.OpenDecisions.Select(d => new { d.Id, d.Kind, d.Title, d.Text, d.Options, d.Default, d.ExpiresWeek, expiresIn = d.ExpiresWeek - W.Week, d.FighterIds }).ToList(),
+            open = W.OpenDecisions.OrderByDescending(d => d.Big).ThenBy(d => d.ExpiresWeek).Select(d => new { d.Id, d.Kind, d.Title, d.Text, d.Options, d.Default, d.ExpiresWeek, expiresIn = d.ExpiresWeek - W.Week, d.FighterIds, d.Big }).ToList(),
             recent = W.Inbox.Where(d => d.Resolved).Reverse().Take(15).Select(d => new { d.Id, d.Kind, d.Title, d.Chosen, choice = d.Chosen >= 0 && d.Chosen < d.Options.Count ? d.Options[d.Chosen] : null, d.Outcome, d.Week }).ToList(),
         });
 

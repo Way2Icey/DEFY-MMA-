@@ -136,7 +136,7 @@ namespace DefyMma.Core.Game
                 Skill = Math.Round(skill, 2),
                 Specialty = specialty,
                 Optimism = Math.Round(Math.Max(-4, Math.Min(4, _rng.Gaussian() * 2.5)), 1),
-                WeeklySalary = (int)Math.Round((400 + skill * 3200) / 50) * 50,
+                WeeklySalary = (int)Math.Round((300 + skill * 2000) / 50) * 50,
             };
         }
 

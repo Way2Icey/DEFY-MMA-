@@ -35,7 +35,7 @@ namespace DefyMma.Core.Game
         public static int AskingShow(Fighter f, bool champion)
         {
             int ovr = f.Attributes.Overall;
-            double ask = 1000 + Math.Pow(Math.Max(0, ovr - 45), 2) * 30 + Math.Pow(f.Hype, 2) * 8 + f.Record.Wins * 150;
+            double ask = 800 + Math.Pow(Math.Max(0, ovr - 45), 2) * 30 + Math.Pow(f.Hype, 2) * 8 + f.Record.Wins * 80;
             if (champion) ask *= 1.5;
             return RoundMoney(ask);
         }

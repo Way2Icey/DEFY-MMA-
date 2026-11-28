@@ -70,7 +70,7 @@ namespace DefyMma.Core.Game
         // ------------------------------------------------------------------ gym relationships
 
         /// <summary>The going weekly rate to sponsor a gym. Better gyms cost more.</summary>
-        public static int SponsorRate(Camp c) => Agents.RoundMoney(400 + c.Quality * 2_600);
+        public static int SponsorRate(Camp c) => Agents.RoundMoney(250 + c.Quality * 1_500);
 
         public double Relationship(Camp c, Promotion p) => c.Relationships.TryGetValue(p.Id, out var r) ? r : 0;
 

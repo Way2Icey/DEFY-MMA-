@@ -391,6 +391,13 @@ namespace DefyMma.Cli
                     : $"{(r.Winner == 0 ? a : c).FullName} def. {(r.Winner == 0 ? c : a).FullName}, {r.MethodText}, R{r.Round} {r.Time}";
                 string award = b == fotn ? "  [Fight of the Night]" : b == potn ? "  [Performance of the Night]" : "";
                 Console.WriteLine($"  {i + 1}. {(b.TitleFight ? "TITLE  " : "")}{line}{award}");
+                var drama = _w.DramaOf(e, b);
+                var top = drama.Highlights.Where(h => h.Kind != "finish").Take(2).Select(h => $"R{h.Round} {h.Clock} {h.Text}").ToList();
+                if (drama.Excitement > 0 || top.Count > 0)
+                    Console.WriteLine(_ui.Dim($"       Excitement {drama.Excitement}/100, {drama.Swings} momentum swing{(drama.Swings == 1 ? "" : "s")}{(top.Count > 0 ? ". " + string.Join("  ", top) : "")}"));
+                // Only the choices that visibly changed something; `watch` has the full breakdown.
+                foreach (var x in _w.Insights(b).Where(x => x.Kind != "Coach" && (x.Verdict != 0 || !x.Text.StartsWith("Natural game"))).Take(3))
+                    Console.WriteLine(_ui.Dim($"       {(x.Verdict > 0 ? "+" : x.Verdict < 0 ? "-" : "·")} {x.Text}"));
             }
             if (e.Finances != null) PrintMoney(e.Finances, "Final", e);
         }
@@ -401,8 +408,24 @@ namespace DefyMma.Cli
             if (e == null || !int.TryParse(arg, out int n) || n < 1 || n > e.Bouts.Count) { Console.WriteLine("Usage: watch <bout # from results>"); return; }
             var b = e.Bouts[n - 1];
             if (b.Cancelled) { Console.WriteLine("That one never happened."); return; }
-            foreach (var ev in b.Log.Where(x => x.Importance >= 1 || x.Kind == EventKind.RoundStart))
-                Console.WriteLine(ev.Kind == EventKind.FightStart || ev.Kind == EventKind.Scorecards ? ev.Text : ev.Kind == EventKind.RoundStart ? _ui.Bold($"=== {ev.Text} ===") : ev.Kind == EventKind.CornerAdvice ? "         " + _ui.Dim(ev.Text) : $"{_ui.Dim($"R{ev.Round} {ev.Clock}")}  {ev.Text}");
+            var a = _w.FighterById(b.AId)!; var c = _w.FighterById(b.BId)!;
+            var drama = _w.DramaOf(e, b);
+            for (int k = 0; k < b.Log.Count; k++)
+            {
+                var ev = b.Log[k];
+                if (ev.Importance < 1 && ev.Kind != EventKind.RoundStart && drama.Crowd[k] == null) continue;
+                if (ev.Importance >= 1 || ev.Kind == EventKind.RoundStart)
+                    Console.WriteLine(ev.Kind == EventKind.FightStart || ev.Kind == EventKind.Scorecards ? ev.Text : ev.Kind == EventKind.RoundStart ? _ui.Bold($"=== {ev.Text} ===") : ev.Kind == EventKind.CornerAdvice ? "         " + _ui.Dim(ev.Text) : $"{_ui.Dim($"R{ev.Round} {ev.Clock}")}  {ev.Text}");
+                if (drama.Crowd[k] != null) Console.WriteLine("         " + _ui.Dim("CROWD: " + drama.Crowd[k]));
+                if (ev.Kind == EventKind.RoundEnd) Console.WriteLine($"         Momentum  {a.LastName} {Drama.Bar(drama.Momentum[k])} {c.LastName}");
+            }
+            if (drama.Highlights.Count > 0)
+            {
+                Console.WriteLine(_ui.Bold("Highlights"));
+                foreach (var h in drama.Highlights) Console.WriteLine($"  R{h.Round} {h.Clock}  {h.Text}");
+            }
+            Console.WriteLine(_ui.Bold("Why it went this way"));
+            foreach (var x in _w.Insights(b)) Console.WriteLine($"  {(x.Verdict > 0 ? "+" : x.Verdict < 0 ? "-" : "·")} {x.Text}");
         }
 
         // ------------------------------------------------------------------ demo season

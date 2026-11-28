@@ -240,7 +240,7 @@ namespace DefyMma.Core.Game
             var live = e.Bouts.Where(b => !b.Cancelled).ToList();
 
             double market = Competition(e) * RegionDraw(e);
-            double demand = (1_000 + draw * 80) * RepFactor(p) * market * Math.Exp(-e.TicketPrice / (25 + draw * 0.6));
+            double demand = (1_000 + draw * 80) * RepFactor(p) * market * Math.Exp(-e.TicketPrice / (25 + Math.Min(draw, 150) * 0.5));
             f.Attendance = (int)Math.Min(e.Venue.Capacity, demand);
             f.Gate = (long)f.Attendance * e.TicketPrice;
 
@@ -248,7 +248,9 @@ namespace DefyMma.Core.Game
             {
                 var main = live[0];
                 double mainDraw = BoutDraw(FighterById(main.AId)!, FighterById(main.BId)!, main.TitleFight) * luck;
-                f.PpvBuys = (long)((mainDraw * mainDraw * 6 + draw * 150) * (0.4 + p.Reputation / 100.0) * (market < 1 ? 0.8 : 1) * Math.Exp(-(e.PpvPrice - 50) / 40.0));
+                // PPV is a star's game: buys follow the main event's draw squared, and a big name promotion sells far more.
+                double repK = p.Reputation / 100.0;
+                f.PpvBuys = (long)((Math.Pow(mainDraw, 1.7) + draw * 5) * Math.Pow(repK, 4) * 70 * (market < 1 ? 0.8 : 1) * Math.Exp(-(e.PpvPrice - 50) / 40.0));
                 f.PpvRevenue = (long)(f.PpvBuys * e.PpvPrice * 0.5);
             }
             // Prelims fill broadcast hours: a little more TV and sponsor money for each.
@@ -301,6 +303,7 @@ namespace DefyMma.Core.Game
                 Development.AdvanceWeek(f, FocusOf(f), TrainingQuality(f), _rng);
             }
             foreach (var h in Heat.Keys.ToList()) Heat[h] *= 0.99;
+            HypeCeilings();
 
             TrainingInjuries();
             if (Week % 13 == 0) RetirementChecks();
@@ -324,6 +327,23 @@ namespace DefyMma.Core.Game
 
             Contracts();
             GoalsWeek();
+        }
+
+        /// <summary>How famous a fighter can get where they fight: a small promotion's stars only reach so many people.</summary>
+        public double HypeCeiling(Fighter f)
+        {
+            var emp = EmployerOf(f);
+            return emp == null ? 60 : 40 + emp.Reputation * 0.6;
+        }
+
+        /// <summary>Hype above what the promotion's audience supports fades a little each week.</summary>
+        private void HypeCeilings()
+        {
+            foreach (var f in Pros)
+            {
+                int cap = (int)HypeCeiling(f);
+                if (f.Hype > cap) f.Hype = Math.Max(cap, f.Hype - Math.Max(1, (int)Math.Round((f.Hype - cap) * 0.1)));
+            }
         }
 
         private void Contracts()
@@ -442,6 +462,8 @@ namespace DefyMma.Core.Game
                 });
                 b.Result = engine.RunToEnd();
                 b.Log = engine.Log.ToList();
+                b.RoundsA = engine.RoundStats(0).ToList();
+                b.RoundsB = engine.RoundStats(1).ToList();
                 AfterFight(p, e, b, a, c, engine);
             }
 
@@ -534,7 +556,8 @@ namespace DefyMma.Core.Game
         {
             if (live.Count == 0) { p.Reputation = Math.Max(0, p.Reputation - 3); return; }
             double avgOvr = live.SelectMany(b => new[] { b.AId, b.BId }).Average(id => FighterById(id)!.Attributes.Overall);
-            double target = Math.Max(5, Math.Min(100, (avgOvr - 40) * 2));
+            // Running regular, well-matched shows earns a new promotion some standing of its own.
+            double target = Math.Max(5, Math.Min(100, (avgOvr - 38) * 2 + (p.IsPlayer ? Math.Min(8, p.EventsHeld * 0.4) : 0)));
             int finishes = live.Count(b => b.Result!.IsFinish);
             double change = (target - p.Reputation) * 0.12 + finishes * 0.4
                             + (e.Finances!.Attendance >= e.Venue.Capacity * 0.95 ? 1 : 0)
@@ -559,7 +582,7 @@ namespace DefyMma.Core.Game
             {
                 var t = b.Result!.Totals;
                 return t[0].SigLanded + t[1].SigLanded + (t[0].Knockdowns + t[1].Knockdowns) * 20 + (t[0].SubAttempts + t[1].SubAttempts) * 5
-                       + (b.Result.Decision == DecisionType.Split ? 15 : 0);
+                       + (b.Result.Decision == DecisionType.Split ? 15 : 0) + DramaOf(e, b).Excitement * 0.8;
             }).FirstOrDefault();
             var potn = live.Where(b => b.Result!.IsFinish && b != fotn)
                 .OrderBy(b => (b.Result!.Round - 1) * 300 + b.Result.TimeInRound).Take(e.PotnCount).ToList();

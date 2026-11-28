@@ -25,12 +25,19 @@ namespace DefyMma.Core.Game
         public bool Resolved { get; set; }
         public int Chosen { get; set; } = -1;
         public string Outcome { get; set; } = "";
+        /// <summary>A decision that really moves the promotion: money, a star, a deal. Small ones are flagged so the UI can play them down.</summary>
+        public bool Big { get; set; }
         internal Func<int, string> Apply { get; set; } = _ => "";
     }
 
     public sealed partial class GameWorld
     {
         public List<Decision> Inbox { get; } = new List<Decision>();
+        /// <summary>Decisions that always matter: money deals, the investor, losing a star or a gym, a hurt fighter on a card.</summary>
+        private static readonly HashSet<string> BigKinds = new HashSet<string> { "TvDeal", "Sponsor", "Bailout", "Tampering", "GymOutbid", "Injury", "FightWeek", "Raise", "Camp" };
+        /// <summary>Quiet-week decisions come at most this often, so the inbox stays about big calls, not chores.</summary>
+        public const int QuietDecisionGapWeeks = 5;
+        private int _lastQuietDecision = -100;
         public IEnumerable<Decision> OpenDecisions => Inbox.Where(d => !d.Resolved);
         private int _decisionIds;
 
@@ -38,6 +45,7 @@ namespace DefyMma.Core.Game
         {
             d.Id = ++_decisionIds;
             d.Week = Week;
+            d.Big = d.Big || BigKinds.Contains(d.Kind);
             if (d.ExpiresWeek <= Week) d.ExpiresWeek = Week + 2;
             Inbox.Add(d);
         }
@@ -65,7 +73,13 @@ namespace DefyMma.Core.Game
                 d.Outcome = d.Apply(d.Default);
                 Say($"You didn't answer \"{d.Title}\" in time: {d.Outcome}", true);
             }
-            if (Roster(Player).Any() && !OpenDecisions.Any() && _rng.Chance(0.55)) QuietWeekDecision();
+            // Quiet weeks only bring something when nothing has landed for a while, and it's worth deciding.
+            if (Roster(Player).Any() && !OpenDecisions.Any() && Week - _lastQuietDecision >= QuietDecisionGapWeeks
+                && !Inbox.Any(d => Week - d.Week < 3) && _rng.Chance(0.5))
+            {
+                _lastQuietDecision = Week;
+                QuietWeekDecision();
+            }
             if (Inbox.Count > 300) Inbox.RemoveRange(0, Inbox.Count - 300);
         }
 
@@ -83,9 +97,15 @@ namespace DefyMma.Core.Game
             }
             if (pick <= 1)
             {
-                var f = roster.OrderByDescending(x => x.Hype + _rng.Range(0, 20)).First();
-                Decide(MediaDecision(f));
-                return;
+                // Media only matters when there's a fight to sell: the headliner of your next card.
+                var next = Upcoming.OrderBy(e => e.Week).FirstOrDefault(e => e.Bouts.Count > 0 && e.Week - Week <= 4);
+                if (next != null)
+                {
+                    var main = next.Bouts[0];
+                    Decide(MediaDecision(FighterById(main.AId)!, FighterById(main.BId)!, next));
+                    return;
+                }
+                pick = 2;
             }
             if (pick == 2)
             {
@@ -95,7 +115,7 @@ namespace DefyMma.Core.Game
                 return;
             }
             // A local promoter wants to co-promote: quick money, a little less prestige.
-            int cash = Agents.RoundMoney(8_000 + Player.Reputation * 300);
+            int cash = Agents.RoundMoney(15_000 + Player.Reputation * 500);
             Decide(new Decision
             {
                 Kind = "CoPromotion", Title = "A local promoter wants your fighters",
@@ -137,47 +157,50 @@ namespace DefyMma.Core.Game
             };
         }
 
-        private Decision MediaDecision(Fighter f)
+        private Decision MediaDecision(Fighter f, Fighter rival, FightNight e)
         {
-            var rival = Pros.Where(o => o != f && o.WeightClass == f.WeightClass && o.Hype >= f.Hype - 10).OrderByDescending(o => o.Hype).FirstOrDefault();
             return new Decision
             {
-                Kind = "Media", Title = $"A podcast wants {f.FullName}", FighterIds = { f.Id },
-                Text = $"A popular MMA podcast wants {f.LastName} on the show this week." + (rival != null ? $" They'll ask about {rival.FullName}." : ""),
-                Options = { "Tell them to talk trash", "Keep it humble", "Turn it down" }, Default = 2,
+                Kind = "FightWeek", Title = $"How do you sell {e.Name}?", FighterIds = { f.Id, rival.Id }, ExpiresWeek = Math.Min(e.Week, Week + 2),
+                Text = $"The big podcasts want {f.LastName} and {rival.LastName} before {e.Name}. A heated build sells tickets and PPV, but it can blow up in your face. A quiet build is safe.",
+                Options = { "Let them go at each other", "Sell the sport, keep it respectful", "No media" }, Default = 2,
                 Apply = o =>
                 {
-                    if (o == 2) return "No interview.";
-                    if (o == 1) { f.Hype = Math.Min(100, f.Hype + 1); return $"{f.LastName} comes across well. Hype +1."; }
-                    var rng = StoryRng("media" + f.Id);
-                    f.Hype = Math.Min(100, f.Hype + 4);
-                    if (rival != null) AddHeat(f, rival, 12);
+                    if (o == 2) return "No media tour. The fight sells on its own.";
+                    if (o == 1)
+                    {
+                        f.Hype = Math.Min(100, f.Hype + 2); rival.Hype = Math.Min(100, rival.Hype + 2);
+                        return $"Both come across well. Hype +2 each; the main event draws a little more.";
+                    }
+                    var rng = StoryRng("media" + f.Id + e.Id);
+                    f.Hype = Math.Min(100, f.Hype + 5); rival.Hype = Math.Min(100, rival.Hype + 5);
+                    AddHeat(f, rival, 25);
                     if (rng.Chance(0.25))
                     {
-                        Player.Reputation = Math.Max(0, Player.Reputation - 1);
-                        return $"{f.LastName} goes too far and it blows up online. Hype +4, but your reputation takes a hit.";
+                        Player.Reputation = Math.Max(0, Player.Reputation - 2);
+                        return $"It gets ugly and it's everywhere. Hype +5 each and real bad blood (+25 heat), but your reputation drops 2.";
                     }
-                    return $"{f.LastName} lights it up. Hype +4{(rival != null ? $", and {rival.LastName} noticed" : "")}.";
+                    return $"They light it up. Hype +5 each and real bad blood (+25 heat): the main event will sell more.";
                 },
             };
         }
 
         private Decision CampDecision(Fighter f)
         {
-            int cost = Agents.RoundMoney(3_000 + f.Attributes.Overall * 60);
+            int cost = Agents.RoundMoney(5_000 + f.Attributes.Overall * 100);
             return new Decision
             {
                 Kind = "Camp", Title = $"{f.FullName} wants a proper training camp", FighterIds = { f.Id },
-                Text = $"{f.LastName} wants to spend a month at an elite camp abroad: ${cost:N0}, paid by you. Good for their skills and their mood.",
+                Text = $"{f.LastName} wants to spend a month at an elite camp abroad: ${cost:N0}, paid by you. Five ratings would go up 2 each, and it keeps them happy at contract time.",
                 Options = { $"Pay the ${cost:N0}", "Not this time" }, Default = 1,
                 Apply = o =>
                 {
                     if (o == 1) return "They stay home.";
                     Player.Money -= cost;
-                    foreach (var id in Attributes.All.Where(id => f.Ceiling[id] > f.Attributes[id]).OrderBy(_ => _rng.NextDouble()).Take(3))
-                        f.Attributes[id] = f.Attributes[id] + 1;
+                    var raised = Attributes.All.Where(id => f.Ceiling[id] > f.Attributes[id]).OrderBy(_ => _rng.NextDouble()).Take(5).ToList();
+                    foreach (var id in raised) f.Attributes[id] = Math.Min(f.Ceiling[id], f.Attributes[id] + 2);
                     _unhappy.Remove(f.Id);
-                    return $"{f.LastName} comes back sharper. Three ratings went up.";
+                    return $"{f.LastName} comes back sharper: {raised.Count} ratings up 2 each, and they're happy with you.";
                 },
             };
         }
