@@ -40,6 +40,9 @@ dotnet run --project src/DefyMma.Cli -- play --debug    # also shows hidden trut
 # Watch a first pro season on autopilot: negotiating, booking, fight nights, money
 dotnet run --project src/DefyMma.Cli -- season-demo
 
+# Watch rival promotions run the sport for three years: rankings, poaching, bidding wars
+dotnet run --project src/DefyMma.Cli -- world-demo --years 3
+
 # Watch the opening months played on autopilot
 dotnet run --project src/DefyMma.Cli -- scout-demo --seed 4
 
@@ -183,6 +186,29 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
   rating, which raises the gate and PPV.
 - Commands: `stories [all]`, `press`, `read <#>`, `history <name>`.
 
+## A living world
+
+- **Rival promotions**, each with its own role, money and schedule:
+  - *Monarch Fighting Championship (MFC)*: the giant. Best roster, biggest cards, deepest pockets, a card every 2 to 3 weeks.
+  - *Bastion Fight League (BFL)*: the established number two.
+  - *Zenith Championship (ZEN)*: Asia's powerhouse, based in Thailand.
+  - *Liga Guerreiro (LGR)*: a tough regional league whose best fighters get bought by bigger ones.
+- **The sport moves without you.** Rivals book and run their own cards, crown and lose champions,
+  and fill vacant belts. `world <class>` shows rankings across every promotion, and `p4p` shows
+  the pound-for-pound list. Fans care more about world top-5 fighters.
+- **Contract watch and bidding wars.** When a deal runs out there are 6 weeks of bidding. The home
+  promotion may try to keep them, and anyone who needs them bids. Good free agents get a 2-week
+  bidding window. Agents weigh the money against the promotion's name, so a small promotion has
+  to pay more. Loyal fighters lean toward staying, mercenaries follow the money, and contenders
+  want to be where the best fights are. `market` shows who's available, the best bid, and when
+  bidding closes. Bid with `sign`.
+- **They come for yours too.** If your fighter's deal ends and you don't re-sign them, the
+  best rival bid takes them.
+- **Buyouts.** `buyout <name>` prices a fighter still under contract with a rival. You pay the
+  fee and their agent still has to accept your terms. Champions aren't for sale, and the giant
+  won't sell its top 5.
+- `world-demo --years 3` fast-forwards the sport so you can watch it move.
+
 ## Roadmap
 
 1. ~~Fight engine, live feed, tale of the tape~~
@@ -190,3 +216,4 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 3. ~~Training camps, scouts with fuzzy reports, recruiting kids~~
 4. ~~Promotion: booking cards, rankings, money, contracts, negotiations, fan demand~~
 5. ~~Story arcs, rivalries and generated press~~
+6. ~~A living world: rival promotions, world rankings, bidding wars, buyouts~~

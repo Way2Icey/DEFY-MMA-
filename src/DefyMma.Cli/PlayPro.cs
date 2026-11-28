@@ -298,6 +298,8 @@ namespace DefyMma.Cli
             Cmd("status");
             Cmd("roster lightweight");
             Cmd("venues");
+            Cmd("promotions");
+            Cmd("world lightweight");
 
             for (int ev = 0; ev < 4; ev++)
             {
@@ -355,6 +357,17 @@ namespace DefyMma.Cli
                 }
                 Cmd("week 2");
             }
+            Cmd("market");
+            // Try to steal someone from a rival: bid for the best fighter whose deal is ending, then price a buyout.
+            var target = w.Market.Where(m => m.FromId != "" && m.FromId != w.Player.Id).Select(m => w.FighterById(m.FighterId)!)
+                .Where(f => Agents.AskingShow(f, false) < 40_000).OrderByDescending(f => f.Elo).FirstOrDefault();
+            if (target != null)
+            {
+                Cmd($"sign {target.FullName} {Agents.AskingShow(target, false)} {Agents.AskingWin(target, false)} {GameWorld.PreferredLength(target)}");
+                if (play._counter != null && play._counter.Value.show < 50_000) Cmd("accept");
+            }
+            var buy = w.Rankings(w.PromotionById("guerreiro"), WeightClass.Lightweight).FirstOrDefault(f => w.BuyoutFee(f, out _) != null);
+            if (buy != null) Cmd($"buyout {buy.FullName}");
             Cmd("stories all");
             Cmd("status");
         }

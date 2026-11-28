@@ -30,6 +30,19 @@ namespace DefyMma.Core.Game
         /// <summary>Belt holders by division. Missing means vacant.</summary>
         public Dictionary<WeightClass, string> Champions { get; set; } = new Dictionary<WeightClass, string>();
         public int EventsHeld { get; set; }
+        /// <summary>Short name for tables, like "MFC".</summary>
+        public string Short { get; set; } = "";
+        /// <summary>One line on who they are.</summary>
+        public string Tagline { get; set; } = "";
+        /// <summary>AI only: fighters they like to carry per division.</summary>
+        public int RosterTarget { get; set; } = 5;
+        /// <summary>AI only: how much they pay relative to an agent's asking price.</summary>
+        public double Spend { get; set; } = 1.0;
+        /// <summary>AI only: chance they move to keep a good fighter whose deal is ending.</summary>
+        public double KeepRate { get; set; } = 0.7;
+        /// <summary>AI only: weeks between their cards.</summary>
+        public int EventGapMin { get; set; } = 4;
+        public int EventGapMax { get; set; } = 6;
         /// <summary>AI only: week of their next event.</summary>
         public int NextEventWeek { get; set; }
         /// <summary>Prospects who aged out of camp under contract. Pro careers start in milestone 4.</summary>

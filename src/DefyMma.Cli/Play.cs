@@ -78,6 +78,11 @@ namespace DefyMma.Cli
                 case "accept": AcceptCmd(); break;
                 case "wants": WantsCmd(rest); break;
                 case "stories": StoriesCmd(rest); break;
+                case "promotions": PromotionsCmd(); break;
+                case "world": WorldCmd(rest); break;
+                case "p4p": P4PCmd(); break;
+                case "market": MarketCmd(); break;
+                case "buyout": BuyoutCmd(parts.Skip(1).ToArray()); break;
                 case "press": PressCmd(rest); break;
                 case "read": ReadCmd(rest); break;
                 case "history": HistoryCmd(rest); break;
@@ -119,6 +124,11 @@ namespace DefyMma.Cli
   bout <a> vs <b> [title]    offer a bout; each fighter accepts, asks for more money, or ducks it
   pay [<$a> <$b>]            meet (or haggle) their purse demands to close the bout
   drop                       walk away from a bout waiting on money
+  promotions                 you and the rival promotions
+  world <class>              world rankings across every promotion
+  p4p                        pound-for-pound list
+  market                     contract watch: deals ending, free agents, rival bids
+  buyout <name> [terms]      buy a fighter out of a rival contract (quote first, then terms)
   stories [all]              storylines on your roster (or around the sport)
   press [n]                  latest headlines: previews, press conferences, recaps, callouts
   read [#]                   read a press story in full

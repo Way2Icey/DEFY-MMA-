@@ -17,7 +17,7 @@ using DefyMma.Core.Fighters;
 
 var opts = Args.Parse(args);
 
-if (opts.Command == "play" || opts.Command == "scout-demo" || opts.Command == "season-demo")
+if (opts.Command == "play" || opts.Command == "scout-demo" || opts.Command == "season-demo" || opts.Command == "world-demo")
 {
     var regions = World.LoadRegions(FindData("regions.json"));
     ulong seed = opts.SeedGiven ? opts.Seed : (ulong)Environment.TickCount64;
@@ -25,6 +25,7 @@ if (opts.Command == "play" || opts.Command == "scout-demo" || opts.Command == "s
     var ui = new Ui(opts.Color);
     if (opts.Command == "play") new Play(world, ui, opts.Debug).Loop();
     else if (opts.Command == "season-demo") Play.SeasonDemo(world, ui);
+    else if (opts.Command == "world-demo") Play.WorldDemo(world, ui, opts.YearsGiven ? opts.Years : 3);
     else Play.Demo(world, ui);
     return 0;
 }
@@ -72,6 +73,7 @@ switch (opts.Command)
         Console.WriteLine("          play [--seed N] [--debug]       scout camps and recruit kids");
         Console.WriteLine("          scout-demo [--seed N]           the opening months on autopilot");
         Console.WriteLine("          season-demo [--seed N]          four fight nights on autopilot, with the money");
+        Console.WriteLine("          world-demo [--seed N] [--years N]  watch rival promotions run the sport for a few years");
         return 1;
 }
 
@@ -129,6 +131,7 @@ namespace DefyMma.Cli
         public int Count = 1000;
         public bool CountGiven;
         public int Years = 22;
+        public bool YearsGiven;
         public bool Debug;
         public string? DataPath;
         public bool Color = !Console.IsOutputRedirected;
@@ -147,7 +150,7 @@ namespace DefyMma.Cli
                     case "--seed": a.Seed = ulong.Parse(Next()); a.SeedGiven = true; break;
                     case "--rounds": a.Rounds = int.Parse(Next()); break;
                     case "--count": a.Count = int.Parse(Next()); a.CountGiven = true; break;
-                    case "--years": a.Years = int.Parse(Next()); break;
+                    case "--years": a.Years = int.Parse(Next()); a.YearsGiven = true; break;
                     case "--data": a.DataPath = Next(); break;
                     case "--no-color": a.Color = false; break;
                     case "--debug": a.Debug = true; break;

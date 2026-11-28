@@ -88,6 +88,11 @@ namespace DefyMma.Core.Game
             if (heat > 0) { s += heat * 0.4; fi.Reasons.Add(heat >= 25 ? "Bad blood: rematch" : "History between them"); }
 
             s += StoryInterest(a, b, fi.Reasons);
+            foreach (var f in new[] { a, b })
+            {
+                int wr = WorldRank(f);
+                if (wr > 0 && wr <= 5) { s += 6 - wr; fi.Reasons.Add($"{f.LastName} is world #{wr}"); }
+            }
 
             if (a.Hometown == b.Hometown) { s += 8; fi.Reasons.Add("Hometown rivals"); }
             else if (a.Country != b.Country && a.Hype >= 40 && b.Hype >= 40) { s += 3; fi.Reasons.Add($"{a.Country} vs {b.Country}"); }
@@ -295,10 +300,17 @@ namespace DefyMma.Core.Game
             // Agents meet you partway the longer you talk; the wrong length costs a little.
             double give = Math.Max(0, round) * 0.05;
             double lengthPenalty = round < 0 ? 0 : Math.Abs(fights - PreferredLength(f)) * 0.03;
+            var rivals = AgainstRivals(f, show, win, fights);
+            if (rivals != null) return rivals;
             var answer = Agents.Answer(f, IsChampion(f), show, win, fights, Player, give - lengthPenalty);
             if (answer.Answer == AgentAnswer.Accepted)
             {
+                var from = EmployerOf(f);
+                bool poached = from != null && !from.IsPlayer;
+                if (poached) LeaveFor(f, Player);
+                Market.RemoveAll(m => m.FighterId == f.Id);
                 SignContract(f, Player, show, win, fights);
+                if (poached) Say($"POACHED: you sign {f.FullName} away from {from!.Name}.", true);
                 Say($"SIGNED: {f.FullName} ({f.Record}, {f.WeightClass}) for {fights} fights at ${show:N0} + ${win:N0}.", true);
             }
             return answer;

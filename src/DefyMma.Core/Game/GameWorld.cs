@@ -69,10 +69,32 @@ namespace DefyMma.Core.Game
             var rng = new Rng(seed);
             var w = new GameWorld(new FighterGenerator(regions, rng), rng);
             w.BuildCamps();
-            w.Promotions.Add(new Promotion { Id = "defy", Name = playerName, HomeRegionId = playerRegion, Reputation = 30, Money = 400_000, IsPlayer = true });
-            w.Promotions.Add(new Promotion { Id = "crown", Name = "Iron Crown FC", HomeRegionId = "uk_ireland", Reputation = 62, ScoutingQuality = 0.65, ProspectCap = 14 });
-            w.Promotions.Add(new Promotion { Id = "pcl", Name = "Pacific Combat League", HomeRegionId = "japan", Reputation = 46, ScoutingQuality = 0.5, ProspectCap = 10 });
-            w.Promotions.Add(new Promotion { Id = "guerreiro", Name = "Liga Guerreiro", HomeRegionId = "brazil", Reputation = 40, ScoutingQuality = 0.55, ProspectCap = 10 });
+            w.Promotions.Add(new Promotion { Id = "defy", Name = playerName, Short = "YOU", HomeRegionId = playerRegion, Reputation = 30, Money = 400_000, IsPlayer = true });
+            // The rivals. Original names; each plays a familiar role in the sport.
+            w.Promotions.Add(new Promotion
+            {
+                Id = "monarch", Name = "Monarch Fighting Championship", Short = "MFC", HomeRegionId = "usa", Reputation = 80,
+                Tagline = "The giant. The best roster, the biggest cards, the deepest pockets.",
+                ScoutingQuality = 0.7, ProspectCap = 16, RosterTarget = 8, Spend = 1.25, KeepRate = 0.9, EventGapMin = 2, EventGapMax = 3,
+            });
+            w.Promotions.Add(new Promotion
+            {
+                Id = "bastion", Name = "Bastion Fight League", Short = "BFL", HomeRegionId = "usa", Reputation = 56,
+                Tagline = "The established number two. Signs veterans the giant lets go and builds its own stars.",
+                ScoutingQuality = 0.55, ProspectCap = 10, RosterTarget = 5, Spend = 1.05, KeepRate = 0.7, EventGapMin = 3, EventGapMax = 5,
+            });
+            w.Promotions.Add(new Promotion
+            {
+                Id = "zenith", Name = "Zenith Championship", Short = "ZEN", HomeRegionId = "thailand", Reputation = 58,
+                Tagline = "Asia's powerhouse. Spectacle, big TV money, and strikers from across the region.",
+                ScoutingQuality = 0.6, ProspectCap = 12, RosterTarget = 5, Spend = 1.1, KeepRate = 0.75, EventGapMin = 3, EventGapMax = 4,
+            });
+            w.Promotions.Add(new Promotion
+            {
+                Id = "guerreiro", Name = "Liga Guerreiro", Short = "LGR", HomeRegionId = "brazil", Reputation = 38,
+                Tagline = "A tough regional league. Its best fighters tend to get bought by someone bigger.",
+                ScoutingQuality = 0.55, ProspectCap = 10, RosterTarget = 4, Spend = 0.9, KeepRate = 0.5, EventGapMin = 4, EventGapMax = 6,
+            });
             foreach (var p in w.Promotions) if (!w.Regions.Any(r => r.Id == p.HomeRegionId)) p.HomeRegionId = w.Regions[0].Id;
 
             w.Scouts.Add(w.NewScout(playerRegion, 0.5, null));

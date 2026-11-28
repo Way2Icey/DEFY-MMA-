@@ -26,7 +26,7 @@ namespace DefyMma.Tests
             var w = NewWorld();
             Assert.Equal(16, w.Player.Contracts.Count);
             Assert.Empty(w.Player.Champions);
-            var crown = w.PromotionById("crown");
+            var crown = w.PromotionById("monarch");
             Assert.Equal(8, crown.Champions.Count);
             Assert.True(w.Roster(crown).Average(f => f.Attributes.Overall) > w.Roster(w.Player).Average(f => f.Attributes.Overall) + 10);
             Assert.True(w.FreeAgents.Count() > 50);
@@ -57,7 +57,7 @@ namespace DefyMma.Tests
             var e = w.NewEvent(4, Venue.All[0], 30, false);
             var (a, b) = Pair(w, w.Player);
             var other = w.Roster(w.Player).First(f => f.WeightClass != a.WeightClass);
-            var rival = w.Roster(w.PromotionById("crown")).First();
+            var rival = w.Roster(w.PromotionById("monarch")).First();
             Assert.NotNull(w.AddBout(e, a, other, false));
             Assert.NotNull(w.AddBout(e, a, rival, false));
             Assert.Null(w.AddBout(e, a, b, false));
@@ -175,8 +175,10 @@ namespace DefyMma.Tests
             w.AdvanceWeek();
             Assert.Contains(w.News, n => n.Text.Contains("contract is up"));
             for (int i = 0; i < GameWorld.ContractGraceWeeks; i++) w.AdvanceWeek();
-            Assert.Null(w.ContractOf(f.Id));
-            Assert.Contains(f, w.FreeAgents);
+            // Gone: into free agency, or to a rival that outbid nobody.
+            var now = w.EmployerOf(f);
+            Assert.NotEqual(w.Player, now);
+            if (now != null) Assert.Contains(w.News, n => n.Text.Contains("POACHED") || n.Text.Contains("wins the bidding"));
         }
 
         [Fact]

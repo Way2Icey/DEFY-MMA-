@@ -35,7 +35,7 @@ namespace DefyMma.Core.Game
 
         private void InitPros()
         {
-            const int perClass = 30;
+            const int perClass = 36;
             var buckets = Enum.GetValues(typeof(WeightClass)).Cast<WeightClass>().ToDictionary(c => c, c => new List<Fighter>());
             for (int guard = 0; guard < 20000 && buckets.Values.Any(b => b.Count < perClass); guard++)
             {
@@ -43,8 +43,9 @@ namespace DefyMma.Core.Game
                 if (buckets[f.WeightClass].Count < perClass) buckets[f.WeightClass].Add(f);
             }
 
-            var crown = PromotionById("crown");
-            var pcl = PromotionById("pcl");
+            var monarch = PromotionById("monarch");
+            var zenith = PromotionById("zenith");
+            var bastion = PromotionById("bastion");
             var guerreiro = PromotionById("guerreiro");
             foreach (var (wc, list) in buckets)
             {
@@ -53,8 +54,9 @@ namespace DefyMma.Core.Game
                 var pool = new List<Fighter>(byOvr);
 
                 // The big promotion gets most of the elite; the others split the next tier.
-                foreach (var f in byOvr.Take(12).OrderBy(_ => _rng.NextDouble()).Take(7).ToList()) { SignAtAsking(f, crown); pool.Remove(f); }
-                foreach (var f in pool.Take(10).OrderBy(_ => _rng.NextDouble()).Take(4).ToList()) { SignAtAsking(f, pcl); pool.Remove(f); }
+                foreach (var f in byOvr.Take(13).OrderBy(_ => _rng.NextDouble()).Take(8).ToList()) { SignAtAsking(f, monarch); pool.Remove(f); }
+                foreach (var f in pool.Take(11).OrderBy(_ => _rng.NextDouble()).Take(5).ToList()) { SignAtAsking(f, zenith); pool.Remove(f); }
+                foreach (var f in pool.Take(10).OrderBy(_ => _rng.NextDouble()).Take(5).ToList()) { SignAtAsking(f, bastion); pool.Remove(f); }
                 foreach (var f in pool.Take(10).OrderBy(_ => _rng.NextDouble()).Take(4).ToList()) { SignAtAsking(f, guerreiro); pool.Remove(f); }
                 // You start small: two mid-level fighters per division.
                 foreach (var f in pool.Where(f => f.Attributes.Overall >= 45 && f.Attributes.Overall <= 62).OrderBy(_ => _rng.NextDouble()).Take(2).ToList())
@@ -280,7 +282,7 @@ namespace DefyMma.Core.Game
                 if (Week >= p.NextEventWeek - 2 && !Events.Any(x => !x.Done && x.PromotionId == p.Id))
                 {
                     var e = AiCard(p, Math.Max(Week + 1, p.NextEventWeek));
-                    p.NextEventWeek = e == null ? Week + 1 : e.Week + _rng.Range(4, 7);
+                    p.NextEventWeek = e == null ? Week + 1 : e.Week + _rng.Range(p.EventGapMin, p.EventGapMax + 1);
                 }
 
             Contracts();
@@ -289,40 +291,30 @@ namespace DefyMma.Core.Game
         private void Contracts()
         {
             foreach (var p in Promotions)
-            {
-                foreach (var c in p.Contracts.Where(c => c.FightsLeft <= 0).ToList())
+                foreach (var c in p.Contracts.Where(c => c.FightsLeft <= 0 && c.ExpiresWeek == int.MaxValue).ToList())
                 {
                     var f = FighterById(c.FighterId)!;
-                    if (c.ExpiresWeek == int.MaxValue)
-                    {
-                        c.ExpiresWeek = Week + ContractGraceWeeks;
-                        if (p.IsPlayer)
-                            Say($"{f.FullName}'s contract is up. You have {ContractGraceWeeks} weeks to re-sign them before they hit free agency. Their agent wants ${Agents.AskingShow(f, IsChampion(f)):N0} to show.", true);
-                        else if (Rankings(p, f.WeightClass).IndexOf(f) < 6 || IsChampion(f))
-                        {
-                            c.FightsLeft = _rng.Range(3, 6);
-                            c.ShowPurse = Agents.AskingShow(f, IsChampion(f));
-                            c.WinBonus = Agents.AskingWin(f, IsChampion(f));
-                            c.ExpiresWeek = int.MaxValue;
-                        }
-                    }
-                    else if (Week >= c.ExpiresWeek)
-                    {
-                        p.Contracts.Remove(c);
-                        foreach (var wc in p.Champions.Where(x => x.Value == f.Id).Select(x => x.Key).ToList()) p.Champions.Remove(wc);
-                        Say($"{f.FullName} is now a free agent{(p.IsPlayer ? $", after leaving {p.Name}" : "")}.", p.IsPlayer || f.Hype >= 50);
-                    }
+                    c.ExpiresWeek = Week + ContractGraceWeeks;
+                    if (p.IsPlayer)
+                        Say($"{f.FullName}'s contract is up. You have {ContractGraceWeeks} weeks to re-sign them before they hit free agency. Their agent wants ${Agents.AskingShow(f, IsChampion(f)):N0} to show.", true);
+                    OpenEndingDeal(f, p, c);
                 }
-            }
 
-            // AI promotions fill holes from free agency.
+            CloseMarket();
+            foreach (var p in Promotions)
+                foreach (var c in p.Contracts.Where(c => c.FightsLeft <= 0 && Week >= c.ExpiresWeek).ToList())
+                    LeaveFor(FighterById(c.FighterId)!, null);
+
+            OpenFreeAgents();
+
+            // AI promotions fill holes from whoever is left in free agency.
             foreach (var p in Promotions.Where(p => !p.IsPlayer))
             {
                 if (!_rng.Chance(0.25)) continue;
                 var wc = (WeightClass)_rng.Range(0, 8);
-                if (Rankings(p, wc).Count >= (p.Id == "crown" ? 7 : 4)) continue;
-                var fa = FreeAgents.Where(f => f.WeightClass == wc).OrderByDescending(f => f.Elo).FirstOrDefault();
-                if (fa != null && fa.Attributes.Overall >= 55)
+                if (Rankings(p, wc).Count >= p.RosterTarget) continue;
+                var fa = FreeAgents.Where(f => f.WeightClass == wc && MarketFor(f) == null).OrderByDescending(f => f.Elo).FirstOrDefault();
+                if (fa != null && fa.Attributes.Overall >= 50)
                 {
                     SignAtAsking(fa, p);
                     if (fa.Hype >= 40) Say($"{p.Name} signed free agent {fa.FullName}.", false);
@@ -344,7 +336,12 @@ namespace DefyMma.Core.Game
                 var champ = avail.FirstOrDefault(f => f.Id == champId);
                 Fighter a, b;
                 bool title = false;
-                if (champ != null && e.Bouts.Count < 2 && _rng.Chance(0.6))
+                if (champId == null && avail.Count >= 2 && Rankings(p, wc).Count >= 3 && e.Bouts.Count < 3)
+                {
+                    // Vacant belt: the top two available fight for it.
+                    a = avail[0]; b = avail[1]; title = true;
+                }
+                else if (champ != null && e.Bouts.Count < 2 && _rng.Chance(0.6))
                 {
                     // The top contender who hasn't just lost to the champ, unless there's a grudge to settle.
                     a = champ;
