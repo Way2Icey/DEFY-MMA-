@@ -27,6 +27,7 @@ namespace DefyMma.Core.Game
         public Fighter A { get; set; } = null!;
         public Fighter B { get; set; } = null!;
         public bool Title { get; set; }
+        public CardSegment Segment { get; set; }
         public BoutAnswer AnswerA { get; set; } = null!;
         public BoutAnswer AnswerB { get; set; } = null!;
         public FanInterest Fans { get; set; } = null!;
@@ -143,7 +144,7 @@ namespace DefyMma.Core.Game
         }
 
         /// <summary>Asks one fighter about a bout. Answers are stable for the same bout in the same week.</summary>
-        public BoutAnswer AskFighter(Fighter me, Fighter opp, FightNight e, bool title, bool mainEvent)
+        public BoutAnswer AskFighter(Fighter me, Fighter opp, FightNight e, bool title, bool mainEvent, CardSegment segment = CardSegment.MainCard)
         {
             var rng = new Rng(Hash(me.Id, opp.Id, Week));
             var p = PromotionById(e.PromotionId);
@@ -174,6 +175,16 @@ namespace DefyMma.Core.Game
                 return new BoutAnswer { Fighter = me, Stance = BoutStance.Accept, Line = line, Wanted = true };
             }
 
+            // Stars don't fight on the prelims without a reason.
+            if (segment != CardSegment.MainCard && (me.Hype >= 50 || champ) && !title)
+            {
+                bool proud = me.Has(Trait.Showman) || champ || segment == CardSegment.EarlyPrelims;
+                if (proud && rng.Chance(0.6))
+                    return new BoutAnswer { Fighter = me, Stance = BoutStance.Decline, Line = $"\"The {(segment == CardSegment.Prelims ? "prelims" : "early prelims")}? Do you know who I am? Put me on the main card.\"" };
+                int extra = Agents.RoundMoney(Math.Max(1000, contract.ShowPurse * 0.3));
+                return new BoutAnswer { Fighter = me, Stance = BoutStance.Demand, ExtraPurse = extra, Line = $"\"I'm a main card fighter. If you want me on the prelims, it's ${extra:N0} extra.\"" };
+            }
+
             // Ducking: how dangerous is this for them, and are they the type to avoid it?
             double danger = (opp.Elo - me.Elo) / 100.0 + (oppRank == 0 || oppChamp ? 0.5 : 0);
             if (champ) danger += 0.3; // champions protect the belt
@@ -196,7 +207,7 @@ namespace DefyMma.Core.Game
             if (e.Week - Week < 4) { bump += 0.2; why.Add("short notice"); }
             if (danger > 0.5) { bump += 0.2; why.Add($"a dangerous fight with {O}"); }
             if (contract.ShowPurse < Agents.AskingShow(me, champ) * 0.65) { bump += 0.2; why.Add("being underpaid"); }
-            double pDemand = 0.15 + bump + (me.Has(Trait.Mercenary) ? 0.5 : 0);
+            double pDemand = 0.15 + bump + (me.Has(Trait.Mercenary) ? 0.5 : 0) - (GenerousBonuses(e) ? 0.15 : 0);
             if (bump > 0 && rng.Chance(Math.Min(0.95, pDemand)))
             {
                 int extra = Agents.RoundMoney(contract.ShowPurse * bump * (me.Has(Trait.Mercenary) ? 1.5 : 1));
@@ -215,15 +226,19 @@ namespace DefyMma.Core.Game
         }
 
         /// <summary>Offers a bout to both fighters. Nothing is booked until you confirm.</summary>
-        public BoutProposal ProposeBout(FightNight e, Fighter a, Fighter b, bool title, out string? error)
+        public BoutProposal ProposeBout(FightNight e, Fighter a, Fighter b, bool title, out string? error, CardSegment? segment = null)
         {
             error = CheckBout(e, a, b, title);
-            bool main = e.Bouts.Count == 0;
+            var seg = title ? CardSegment.MainCard : segment ?? (e.Bouts.Count(x => x.Segment == CardSegment.MainCard) < MaxMainCard ? CardSegment.MainCard : CardSegment.Prelims);
+            if (error == null && seg == CardSegment.MainCard && e.Bouts.Count(x => x.Segment == CardSegment.MainCard) >= MaxMainCard)
+                error = $"The main card is full ({MaxMainCard} bouts). Put this one on the prelims.";
+            bool main = seg == CardSegment.MainCard && !e.Bouts.Any(x => x.Segment == CardSegment.MainCard);
             return new BoutProposal
             {
                 Event = e, A = a, B = b, Title = title,
-                AnswerA = error == null ? AskFighter(a, b, e, title, main) : new BoutAnswer { Fighter = a },
-                AnswerB = error == null ? AskFighter(b, a, e, title, main) : new BoutAnswer { Fighter = b },
+                Segment = seg,
+                AnswerA = error == null ? AskFighter(a, b, e, title, main, seg) : new BoutAnswer { Fighter = a },
+                AnswerB = error == null ? AskFighter(b, a, e, title, main, seg) : new BoutAnswer { Fighter = b },
                 Fans = Fans(a, b, title),
             };
         }
@@ -243,9 +258,9 @@ namespace DefyMma.Core.Game
                 if (pay < ans.ExtraPurse * need)
                     return $"{ans.Fighter.FullName}: \"${pay:N0}? I said ${ans.ExtraPurse:N0}. No deal.\"";
             }
-            var err = AddBout(pr.Event, pr.A, pr.B, pr.Title);
+            var err = AddBout(pr.Event, pr.A, pr.B, pr.Title, pr.Segment);
             if (err != null) return err;
-            var bout = pr.Event.Bouts.Last();
+            var bout = pr.Event.Bouts.First(x => x.AId == pr.A.Id && x.BId == pr.B.Id);
             bout.ExtraA = pr.AnswerA.Stance == BoutStance.Demand ? payA : 0;
             bout.ExtraB = pr.AnswerB.Stance == BoutStance.Demand ? payB : 0;
             return null;

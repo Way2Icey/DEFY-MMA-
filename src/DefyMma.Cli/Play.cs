@@ -73,6 +73,11 @@ namespace DefyMma.Cli
                 case "book": BookCmd(parts.Skip(1).ToArray()); break;
                 case "bout": BoutCmd(rest); break;
                 case "card": CardCmd(); break;
+                case "events": EventsCmd(); break;
+                case "event": EventCmd(rest); break;
+                case "name": case "date": case "venue": case "bonuses": case "move": case "segment":
+                case "rounds": case "purse": case "remove": case "cancel":
+                    EditCmd(cmd, parts.Skip(1).ToArray()); break;
                 case "pay": PayCmd(parts.Skip(1).ToArray()); break;
                 case "drop": _pending = null; Console.WriteLine("Dropped."); break;
                 case "accept": AcceptCmd(); break;
@@ -119,9 +124,20 @@ namespace DefyMma.Cli
   accept                     take the agent's last counter-offer
   release <name>             cut a fighter
   venues                     where you can hold events
-  book <weeks out> <venue #> <ticket $> [ppv <price>]   announce a fight night
+  book <weeks out | Y2W10> <venue #> <ticket $> [ppv <price>]   announce a fight night on a date
   wants [class]              the fights fans want most, and what your fighters are asking for
-  bout <a> vs <b> [title]    offer a bout; each fighter accepts, asks for more money, or ducks it
+  events / event <#>         your booked events; pick which one you're working on
+  name <text>                name the event
+  date <weeks out | Y2W10> [drop]   move the event (drop bouts whose fighters can't make it)
+  venue <#>                  change venue
+  bonuses <fotn$> <potn$> [count]   night bonuses: Fight of the Night (each fighter), Performance of the Night
+  bout <a> vs <b> [title] [prelims|early]   offer a bout; each fighter accepts, asks for more money, or ducks it
+  move <bout #> <position #> reorder the card (top is the main event)
+  segment <bout #> main|prelims|early   move a bout between main card and prelims
+  rounds <bout #> 3|5        set the rounds for a non-title bout
+  purse <bout #> a|b <show$> <win$>   pay a fighter more than their contract for this bout
+  remove <bout #>            take a bout off the card
+  cancel                     cancel the event (costs you inside 3 weeks)
   pay [<$a> <$b>]            meet (or haggle) their purse demands to close the bout
   drop                       walk away from a bout waiting on money
   promotions                 you and the rival promotions

@@ -152,22 +152,28 @@ namespace DefyMma.Cli
             Console.WriteLine(_ui.Dim($"  TV rights pay ${_w.TvRightsPerEvent(_w.Player):N0} per event at your reputation. PPV needs reputation 45."));
         }
 
-        private FightNight? Next => _w.Upcoming.OrderBy(e => e.Week).FirstOrDefault();
+        private int _selected;
+        /// <summary>The event you're working on: the one picked with `event`, or the next one.</summary>
+        private FightNight? Next => _w.Upcoming.FirstOrDefault(e => e.Id == _selected) ?? _w.Upcoming.OrderBy(e => e.Week).FirstOrDefault();
 
         private void BookCmd(string[] args)
         {
-            if (args.Length < 3) { Console.WriteLine("Usage: book <weeks out> <venue #> <ticket $> [ppv <price>]"); return; }
-            int weeks = int.Parse(args[0]), venue = int.Parse(args[1]), price = int.Parse(args[2].TrimStart('$'));
+            if (args.Length < 3) { Console.WriteLine("Usage: book <weeks out | Y2W10> <venue #> <ticket $> [ppv <price>]"); return; }
+            int week = ParseWhen(args[0]), venue = int.Parse(args[1]), price = int.Parse(args[2].TrimStart('$'));
             bool ppv = args.Length >= 4 && args[3] == "ppv";
             int ppvPrice = ppv && args.Length >= 5 ? int.Parse(args[4].TrimStart('$')) : 50;
-            var e = _w.NewEvent(weeks, Venue.All[venue - 1], price, ppv, ppvPrice);
-            Console.WriteLine($"{e.Name} is set for week {e.Week % 52 + 1} at a {e.Venue.Name}. Add bouts with `bout <a> vs <b>`.");
+            var e = _w.NewEventOn(week, Venue.All[venue - 1], price, ppv, ppvPrice);
+            _selected = e.Id;
+            Console.WriteLine($"{e.Name} is set for {WhenText(e.Week)} at a {e.Venue.Name.ToLowerInvariant()}. Add bouts with `bout <a> vs <b>`; name it with `name`.");
         }
 
         private void BoutCmd(string arg)
         {
             var e = Next;
             if (e == null) { Console.WriteLine("Book an event first."); return; }
+            CardSegment? seg = null;
+            if (arg.EndsWith(" early")) { seg = CardSegment.EarlyPrelims; arg = arg[..^6]; }
+            else if (arg.EndsWith(" prelims") || arg.EndsWith(" prelim")) { seg = CardSegment.Prelims; arg = arg[..arg.LastIndexOf(' ')]; }
             bool title = arg.EndsWith(" title");
             if (title) arg = arg[..^6];
             var sides = arg.Split(" vs ", StringSplitOptions.TrimEntries);
@@ -175,7 +181,7 @@ namespace DefyMma.Cli
             var a = Pro(sides[0]);
             var b = Pro(sides[1]);
             if (a == null || b == null) return;
-            var pr = _w.ProposeBout(e, a, b, title, out var err);
+            var pr = _w.ProposeBout(e, a, b, title, out var err, seg);
             if (err != null) { Console.WriteLine(err); return; }
             Console.WriteLine($"  {FanLine(pr.Fans)}");
             foreach (var ans in new[] { pr.AnswerA, pr.AnswerB })
@@ -200,7 +206,8 @@ namespace DefyMma.Cli
             if (err != null) { Console.WriteLine("  " + err); return; }
             _pending = null;
             var e = pr.Event;
-            Console.WriteLine($"Booked {pr.A.FullName} vs {pr.B.FullName}{(pr.Title ? " for the title" : "")}{(e.Bouts.Count == 1 ? " as the main event" : "")}. Draw {_w.BoutDraw(pr.A, pr.B, pr.Title):0}{(payA + payB > 0 ? $", ${payA + payB:N0} extra in purses" : "")}.");
+            var booked = e.Bouts.First(x => x.AId == pr.A.Id && x.BId == pr.B.Id);
+            Console.WriteLine($"Booked {pr.A.FullName} vs {pr.B.FullName}{(pr.Title ? " for the title" : "")}{(booked.IsMainEvent ? " as the main event" : $" on the {SegName(booked.Segment).ToLowerInvariant()}")}. Draw {_w.BoutDraw(pr.A, pr.B, pr.Title):0}{(payA + payB > 0 ? $", ${payA + payB:N0} extra in purses" : "")}.");
         }
 
         private void PayCmd(string[] args)
@@ -214,20 +221,129 @@ namespace DefyMma.Cli
             if (_pending != null) { Console.WriteLine(_ui.Dim("  They walked. The bout is off.")); _pending = null; }
         }
 
+        private static string SegName(CardSegment s) => s == CardSegment.MainCard ? "Main card" : s == CardSegment.Prelims ? "Prelims" : "Early prelims";
+
         private void CardCmd()
         {
             var e = Next;
             if (e == null) { Console.WriteLine("Nothing booked. Try `venues` then `book`."); return; }
-            Console.WriteLine(_ui.Bold($"{e.Name}, week {e.Week % 52 + 1} ({e.Week - _w.Week} weeks out), {e.Venue.Name}, tickets ${e.TicketPrice}{(e.Ppv ? $", PPV ${e.PpvPrice}" : "")}"));
+            Console.WriteLine(_ui.Bold($"{e.Name}, {WhenText(e.Week)} ({e.Week - _w.Week} weeks out), {e.Venue.Name}, tickets ${e.TicketPrice}{(e.Ppv ? $", PPV ${e.PpvPrice}" : "")}"));
+            Console.WriteLine(_ui.Dim($"  Bonuses: Fight of the Night ${e.FotnBonus:N0} each, {e.PotnCount} x Performance of the Night ${e.PotnBonus:N0}{(_w.GenerousBonuses(e) ? " (generous: fighters will chase finishes)" : "")}"));
+            CardSegment? seg = null;
             for (int i = 0; i < e.Bouts.Count; i++)
             {
                 var b = e.Bouts[i];
+                if (b.Segment != seg) { seg = b.Segment; Console.WriteLine(_ui.Bold($"  {SegName(b.Segment)}")); }
                 var a = _w.FighterById(b.AId)!; var c = _w.FighterById(b.BId)!;
-                string label = i == 0 ? "Main event" : i == 1 ? "Co-main" : $"Bout {i + 1}";
-                Console.WriteLine($"  {label,-10} {a.FullName} ({a.Record}) vs {c.FullName} ({c.Record}), {b.WeightClass}{(b.TitleFight ? ", TITLE" : "")}");
-                Console.WriteLine($"             {FanLine(_w.Fans(a, c, b.TitleFight))}{(b.ExtraA + b.ExtraB > 0 ? _ui.Dim($"  (+${b.ExtraA + b.ExtraB:N0} negotiated)") : "")}");
+                var (sa, wa) = _w.PurseFor(b, 0); var (sc, wc) = _w.PurseFor(b, 1);
+                string label = b.IsMainEvent ? "Main event" : i == 1 && b.Segment == CardSegment.MainCard ? "Co-main" : "";
+                Console.WriteLine($"  {i + 1,2}. {label,-10} {a.FullName} ({a.Record}) vs {c.FullName} ({c.Record}), {b.WeightClass}, {b.Rounds} rounds{(b.TitleFight ? ", TITLE" : "")}");
+                Console.WriteLine($"                 {FanLine(_w.Fans(a, c, b.TitleFight))}");
+                Console.WriteLine(_ui.Dim($"                 Purses: {a.LastName} ${sa:N0} + ${wa:N0} to win, {c.LastName} ${sc:N0} + ${wc:N0} to win"));
             }
             PrintMoney(_w.Project(e), "Projected", e);
+        }
+
+        private string WhenText(int week) => $"year {week / 52 + 1}, week {week % 52 + 1}";
+
+        /// <summary>Parses "6" (weeks out) or "Y2W10" / "w10" (a date) into an absolute week.</summary>
+        private int ParseWhen(string s)
+        {
+            s = s.Trim().ToLowerInvariant();
+            if (s.StartsWith("+")) s = s[1..];
+            if (int.TryParse(s, out int weeksOut)) return _w.Week + weeksOut;
+            int year = _w.Year, wk;
+            var parts = s.Split('w', StringSplitOptions.RemoveEmptyEntries);
+            if (s.StartsWith("y")) { year = int.Parse(parts[0].TrimStart('y')); wk = int.Parse(parts[1]); }
+            else wk = int.Parse(parts[0]);
+            int abs = (year - 1) * 52 + (wk - 1);
+            if (abs <= _w.Week && !s.StartsWith("y")) abs += 52; // "w10" means the next week 10
+            return abs;
+        }
+
+        private void EventsCmd()
+        {
+            var list = _w.Upcoming.OrderBy(e => e.Week).ToList();
+            if (list.Count == 0) { Console.WriteLine("No events booked. Try `book`."); return; }
+            foreach (var e in list)
+                Console.WriteLine($"  #{e.Id,-3} {e.Name,-24} {WhenText(e.Week)} ({e.Week - _w.Week} weeks out)  {e.Venue.Name,-15} {e.Bouts.Count,2} bouts{(e == Next ? "  <- working on this one" : "")}");
+            Console.WriteLine(_ui.Dim("  Switch with `event <#>`."));
+        }
+
+        private void EventCmd(string arg)
+        {
+            var e = int.TryParse(arg.TrimStart('#'), out int id) ? _w.Upcoming.FirstOrDefault(x => x.Id == id) : null;
+            if (e == null) { Console.WriteLine("Usage: event <# from events>"); return; }
+            _selected = e.Id;
+            CardCmd();
+        }
+
+        private void Done(string? err, string ok) => Console.WriteLine(err ?? ok);
+
+        private bool BoutIndex(string s, out int i) { i = (int.TryParse(s.TrimStart('#'), out int n) ? n : 0) - 1; return i >= 0; }
+
+        private void EditCmd(string cmd, string[] args)
+        {
+            var e = Next;
+            if (e == null) { Console.WriteLine("Book an event first."); return; }
+            try
+            {
+                switch (cmd)
+                {
+                    case "name": Done(_w.Rename(e, string.Join(' ', args)), $"The event is now called {e.Name}."); break;
+                    case "date":
+                        int week = ParseWhen(args[0]);
+                        Done(_w.Reschedule(e, week, args.Length > 1 && args[1] == "drop"), $"{e.Name} is now {WhenText(e.Week)}.");
+                        break;
+                    case "venue": Done(_w.SetVenue(e, Venue.All[int.Parse(args[0]) - 1]), $"{e.Name} is now at a {e.Venue.Name.ToLowerInvariant()}."); break;
+                    case "bonuses":
+                        int count = args.Length > 2 ? int.Parse(args[2]) : e.PotnCount;
+                        Done(_w.SetBonuses(e, Money(args[0]), Money(args[1]), count), $"Bonuses set: ${e.FotnBonus:N0} Fight of the Night each, {e.PotnCount} x ${e.PotnBonus:N0} Performance of the Night.");
+                        break;
+                    case "move":
+                        if (!BoutIndex(args[0], out int from) || !BoutIndex(args[1], out int to)) { Console.WriteLine("Usage: move <bout #> <new position #>"); return; }
+                        Done(_w.MoveBout(e, from, to), "Moved."); CardOrder(e);
+                        break;
+                    case "segment":
+                        if (!BoutIndex(args[0], out int si)) { Console.WriteLine("Usage: segment <bout #> main|prelims|early"); return; }
+                        var seg = args[1].StartsWith("m") ? CardSegment.MainCard : args[1].StartsWith("e") ? CardSegment.EarlyPrelims : CardSegment.Prelims;
+                        Done(_w.SetSegment(e, si, seg), $"Moved to the {SegName(seg).ToLowerInvariant()}."); CardOrder(e);
+                        break;
+                    case "rounds":
+                        if (!BoutIndex(args[0], out int ri)) { Console.WriteLine("Usage: rounds <bout #> 3|5"); return; }
+                        Done(_w.SetRounds(e, ri, int.Parse(args[1])), $"That bout is now {args[1]} rounds.");
+                        break;
+                    case "purse":
+                        // purse <bout #> <a|b> <show> <win>
+                        if (args.Length < 4 || !BoutIndex(args[0], out int pi)) { Console.WriteLine("Usage: purse <bout #> a|b <show$> <win$>"); return; }
+                        int side = args[1].ToLowerInvariant() == "b" ? 1 : 0;
+                        Done(_w.SetPurse(e, pi, side, Money(args[2]), Money(args[3])), "Purse set.");
+                        break;
+                    case "remove":
+                        if (!BoutIndex(args[0], out int di)) { Console.WriteLine("Usage: remove <bout #>"); return; }
+                        Done(_w.RemoveBout(e, di), "Bout removed."); CardOrder(e);
+                        break;
+                    case "cancel":
+                        string name = e.Name;
+                        Done(_w.CancelEvent(e), $"{name} is cancelled.");
+                        break;
+                }
+            }
+            catch (Exception ex) when (ex is FormatException || ex is IndexOutOfRangeException || ex is ArgumentException)
+            {
+                Console.WriteLine("That didn't work. Type help for the command format.");
+            }
+        }
+
+        private static int Money(string s) => int.Parse(s.TrimStart('$').Replace(",", "").Replace("k", "000"));
+
+        private void CardOrder(FightNight e)
+        {
+            for (int i = 0; i < e.Bouts.Count; i++)
+            {
+                var b = e.Bouts[i];
+                Console.WriteLine($"  {i + 1,2}. {SegName(b.Segment),-13} {_w.FighterById(b.AId)!.LastName} vs {_w.FighterById(b.BId)!.LastName}{(b.IsMainEvent ? "  (main event)" : "")}");
+            }
         }
 
         private void PriceCmd(string[] args)
@@ -305,7 +421,10 @@ namespace DefyMma.Cli
             {
                 int price = 35 + ev * 5;
                 int venue = w.Player.Reputation >= 30 ? 2 : 1;
-                Cmd($"book 4 {venue} {price}");
+                // Book on a date, give it a name; the first card gets generous bonuses to see what they do.
+                Cmd(ev == 0 ? $"book Y{w.Year}W{(w.Week + 4) % 52 + 1} {venue} {price}" : $"book 4 {venue} {price}");
+                Cmd($"name {new[] { "DEFY 1: Genesis", "DEFY 2: Bad Blood", "DEFY 3: Rising", "DEFY 4: Reckoning" }[ev]}");
+                if (ev == 0) Cmd($"bonuses {w.PerformanceBonus(w.Player) * 3} {w.PerformanceBonus(w.Player) * 2} 2");
                 // Auto matchmaking: best available pair per division, main event the biggest draw.
                 var e = play.Next!;
                 var pairs = new List<(Fighter, Fighter, bool)>();
@@ -315,15 +434,25 @@ namespace DefyMma.Cli
                     if (avail.Count >= 2) pairs.Add((avail[0], avail[1], !w.Player.Champions.ContainsKey(wc) && w.Rankings(w.Player, wc).Count >= 3));
                 }
                 if (ev == 0) Cmd("wants");
-                foreach (var (a, b, title) in pairs.OrderByDescending(p => w.BoutDraw(p.Item1, p.Item2, p.Item3)).Take(6))
+                int n = 0;
+                foreach (var (a, b, title) in pairs.OrderByDescending(p => w.BoutDraw(p.Item1, p.Item2, p.Item3)).Take(7))
                 {
-                    Cmd($"bout {a.FullName} vs {b.FullName}{(title ? " title" : "")}");
+                    // Biggest draws on the main card, the rest on the prelims.
+                    Cmd($"bout {a.FullName} vs {b.FullName}{(title ? " title" : "")}{(n++ >= 4 && !title ? " prelims" : "")}");
                     if (play._pending != null)
                     {
                         // Haggle a little on the first demand of the season, pay in full after that.
                         var pr = play._pending;
                         Cmd(ev == 0 ? $"pay {Agents.RoundMoney(pr.AnswerA.ExtraPurse * 0.85)} {Agents.RoundMoney(pr.AnswerB.ExtraPurse * 0.85)}" : "pay");
                     }
+                }
+                if (ev == 1 && e.Bouts.Count >= 3)
+                {
+                    // Swap the co-main and the third bout, give the main event a raise, make bout 3 a five-rounder.
+                    Cmd("move 3 2");
+                    var (show, win) = w.PurseFor(e.Bouts[0], 0);
+                    Cmd($"purse 1 a {show + 2000} {win + 2000}");
+                    Cmd("rounds 3 5");
                 }
                 Cmd("card");
                 if (ev >= 1) Cmd("stories");

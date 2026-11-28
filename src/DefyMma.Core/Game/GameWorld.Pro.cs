@@ -151,17 +151,24 @@ namespace DefyMma.Core.Game
                 TicketPrice = ticketPrice,
                 Ppv = ppv,
                 PpvPrice = ppvPrice,
+                Id = ++_eventIds,
+                FotnBonus = PerformanceBonus(Player),
+                PotnBonus = PerformanceBonus(Player),
             };
             Events.Add(e);
             return e;
         }
 
         /// <summary>Adds a bout to a card. The first bout added is the main event. Returns an error, or null.</summary>
-        public string? AddBout(FightNight e, Fighter a, Fighter b, bool title)
+        public string? AddBout(FightNight e, Fighter a, Fighter b, bool title, CardSegment? segment = null)
         {
             var err = CheckBout(e, a, b, title);
             if (err != null) return err;
-            e.Bouts.Add(new Bout { AId = a.Id, BId = b.Id, WeightClass = a.WeightClass, TitleFight = title, IsMainEvent = e.Bouts.Count == 0 });
+            // Unless told otherwise, fill the main card first, then the prelims.
+            var seg = segment ?? (e.Bouts.Count(x => x.Segment == CardSegment.MainCard) < MaxMainCard ? CardSegment.MainCard : CardSegment.Prelims);
+            e.Bouts.Add(new Bout { AId = a.Id, BId = b.Id, WeightClass = a.WeightClass, TitleFight = title, Segment = seg });
+            if (title) e.Bouts.Last().Segment = CardSegment.MainCard;
+            Reorder(e);
             return null;
         }
 
@@ -169,6 +176,8 @@ namespace DefyMma.Core.Game
         public string? CheckBout(FightNight e, Fighter a, Fighter b, bool title)
         {
             if (a == b) return "A fighter can't fight themselves.";
+            if (e.Done) return "That event has already happened.";
+            if (e.Bouts.Count >= MaxBouts) return $"The card is full: {MaxBouts} bouts.";
             foreach (var f in new[] { a, b })
             {
                 var c = ContractOf(f.Id);
@@ -208,7 +217,8 @@ namespace DefyMma.Core.Game
             var live = e.Bouts.Where(b => !b.Cancelled).ToList();
             for (int i = 0; i < live.Count; i++)
             {
-                double weight = i == 0 ? 1.0 : i == 1 ? 0.6 : 0.25;
+                double weight = live[i].Segment == CardSegment.MainCard ? (i == 0 ? 1.0 : i == 1 ? 0.6 : 0.3)
+                              : live[i].Segment == CardSegment.Prelims ? 0.12 : 0.05;
                 total += BoutDraw(FighterById(live[i].AId)!, FighterById(live[i].BId)!, live[i].TitleFight) * weight;
             }
             return total;
@@ -239,8 +249,10 @@ namespace DefyMma.Core.Game
                 f.PpvBuys = (long)((mainDraw * mainDraw * 6 + draw * 150) * (0.4 + p.Reputation / 100.0) * Math.Exp(-(e.PpvPrice - 50) / 40.0));
                 f.PpvRevenue = (long)(f.PpvBuys * e.PpvPrice * 0.5);
             }
-            f.TvRights = TvRightsPerEvent(p);
-            f.Sponsors = 5_000 + (long)(draw * 400);
+            // Prelims fill broadcast hours: a little more TV and sponsor money for each.
+            int prelims = Math.Min(6, live.Count(b => b.Segment != CardSegment.MainCard));
+            f.TvRights = TvRightsPerEvent(p) + prelims * TvRightsPerEvent(p) / 25;
+            f.Sponsors = 5_000 + (long)(draw * 400) + prelims * 1_000;
             f.Merch = f.Attendance * 6L + f.PpvBuys / 2;
 
             foreach (var b in live)
@@ -248,13 +260,18 @@ namespace DefyMma.Core.Game
                 var ca = ContractOf(b.AId);
                 var cb = ContractOf(b.BId);
                 f.Purses += (ca?.ShowPurse ?? 0) + (cb?.ShowPurse ?? 0) + b.ExtraA + b.ExtraB;
+                int winA = (ca?.WinBonus ?? 0) + b.ExtraWinA, winB = (cb?.WinBonus ?? 0) + b.ExtraWinB;
                 int w = winnerOf == null ? -2 : winnerOf(b);
-                if (w == -2) f.WinBonuses += ((ca?.WinBonus ?? 0) + (cb?.WinBonus ?? 0)) / 2;
-                else if (w == 0) f.WinBonuses += ca?.WinBonus ?? 0;
-                else if (w == 1) f.WinBonuses += cb?.WinBonus ?? 0;
+                if (w == -2) f.WinBonuses += (winA + winB) / 2;
+                else if (w == 0) f.WinBonuses += winA;
+                else if (w == 1) f.WinBonuses += winB;
             }
-            int bonus = PerformanceBonus(p);
-            f.PerformanceBonuses = live.Count >= 2 ? bonus * 3 : 0; // fight of the night (both fighters) + performance of the night
+            // Night bonuses: Fight of the Night pays both fighters; each Performance of the Night pays one.
+            if (live.Count >= 2)
+            {
+                int potn = winnerOf == null ? Math.Min(e.PotnCount, live.Count - 1) : AwardsAll(e).potn.Count;
+                f.PerformanceBonuses = e.FotnBonus * 2L + (long)e.PotnBonus * potn;
+            }
             f.VenueRent = e.Venue.Rent;
             f.Production = e.Venue.Production;
             f.Travel = (long)live.Count * 2 * e.Venue.TravelPerFighter;
@@ -324,7 +341,7 @@ namespace DefyMma.Core.Game
 
         private FightNight? AiCard(Promotion p, int week)
         {
-            var e = new FightNight { Name = $"{p.Name} {p.EventsHeld + 1}", PromotionId = p.Id, Week = week, Venue = Venue.All[Math.Min(3, p.Reputation / 30)], TicketPrice = 60 + p.Reputation, Ppv = p.Reputation >= 45 };
+            var e = new FightNight { Id = ++_eventIds, FotnBonus = PerformanceBonus(p), PotnBonus = PerformanceBonus(p), Name = $"{p.Name} {p.EventsHeld + 1}", PromotionId = p.Id, Week = week, Venue = Venue.All[Math.Min(3, p.Reputation / 30)], TicketPrice = 60 + p.Reputation, Ppv = p.Reputation >= 45 };
             Events.Add(e);
             var used = new HashSet<string>();
             var classes = Enum.GetValues(typeof(WeightClass)).Cast<WeightClass>().OrderBy(_ => _rng.NextDouble()).ToList();
@@ -356,13 +373,13 @@ namespace DefyMma.Core.Game
                     if (champ == a || champ == b) continue;
                 }
                 used.Add(a.Id); used.Add(b.Id);
-                e.Bouts.Add(new Bout { AId = a.Id, BId = b.Id, WeightClass = wc, TitleFight = title, IsMainEvent = e.Bouts.Count == 0 });
+                e.Bouts.Add(new Bout { AId = a.Id, BId = b.Id, WeightClass = wc, TitleFight = title, Segment = e.Bouts.Count < 5 || title ? CardSegment.MainCard : CardSegment.Prelims });
                 if (e.Bouts.Count >= 8) break;
             }
             if (e.Bouts.Count == 0) { Events.Remove(e); return null; }
             // Title fights headline.
             e.Bouts = e.Bouts.OrderByDescending(b => b.TitleFight).ToList();
-            for (int i = 0; i < e.Bouts.Count; i++) e.Bouts[i].IsMainEvent = i == 0;
+            Reorder(e);
             return e;
         }
 
@@ -395,7 +412,11 @@ namespace DefyMma.Core.Game
             {
                 var a = FighterById(b.AId)!;
                 var c = FighterById(b.BId)!;
-                var engine = new FightEngine(a, c, new FightOptions { Seed = _rng.NextUInt(), Rounds = b.Rounds, TitleFight = b.TitleFight });
+                var engine = new FightEngine(a, c, new FightOptions
+                {
+                    Seed = _rng.NextUInt(), Rounds = b.Rounds, TitleFight = b.TitleFight,
+                    PlanA = BonusPlan(e, b, a, 0), PlanB = BonusPlan(e, b, c, 1),
+                });
                 b.Result = engine.RunToEnd();
                 b.Log = engine.Log.ToList();
                 AfterFight(p, e, b, a, c, engine);
@@ -404,7 +425,7 @@ namespace DefyMma.Core.Game
             Recap(p, e);
             e.Finances = Money(e, _rng.Range(0.9, 1.1), b => b.Result?.Winner ?? -1);
             if (e.Bouts.Count > 0 && e.Bouts[0].Cancelled) e.Finances.Refunds = e.Finances.Gate / 6;
-            if (live.Count < 2) e.Finances.PerformanceBonuses = 0;
+
 
             if (p.IsPlayer)
             {
@@ -493,6 +514,13 @@ namespace DefyMma.Core.Game
         /// <summary>Fight of the night and performance of the night, for the report.</summary>
         public (Bout? fotn, Bout? potn) Awards(FightNight e)
         {
+            var (fotn, potn) = AwardsAll(e);
+            return (fotn, potn.FirstOrDefault());
+        }
+
+        /// <summary>Fight of the Night, and up to the event's number of Performance of the Night awards (finishes, fastest first).</summary>
+        public (Bout? fotn, List<Bout> potn) AwardsAll(FightNight e)
+        {
             var live = e.Bouts.Where(b => b.Result != null).ToList();
             var fotn = live.OrderByDescending(b =>
             {
@@ -501,7 +529,7 @@ namespace DefyMma.Core.Game
                        + (b.Result.Decision == DecisionType.Split ? 15 : 0);
             }).FirstOrDefault();
             var potn = live.Where(b => b.Result!.IsFinish && b != fotn)
-                .OrderBy(b => (b.Result!.Round - 1) * 300 + b.Result.TimeInRound).FirstOrDefault();
+                .OrderBy(b => (b.Result!.Round - 1) * 300 + b.Result.TimeInRound).Take(e.PotnCount).ToList();
             return (fotn, potn);
         }
     }

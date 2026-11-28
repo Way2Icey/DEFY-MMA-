@@ -347,22 +347,98 @@ namespace DefyMma.Web
             index = i, v.Name, v.Capacity, v.Rent, v.Production, v.MinReputation, unlocked = v.MinReputation <= W.Player.Reputation,
         }).ToList());
 
-        private static FightNight? Next => W.Upcoming.OrderBy(e => e.Week).FirstOrDefault();
+        private static int _selected;
+        /// <summary>The event the UI is working on: the one picked with SelectEvent, or the next one.</summary>
+        private static FightNight? Next => W.Upcoming.FirstOrDefault(e => e.Id == _selected) ?? W.Upcoming.OrderBy(e => e.Week).FirstOrDefault();
+        private static FightNight Sel => Next ?? throw new InvalidOperationException("Book an event first.");
+        private static string Label(int week) => $"Y{week / 52 + 1} W{week % 52 + 1}";
+        private static object Edit(string? err) => err != null ? throw new InvalidOperationException(err) : Card();
+
+        /// <summary>Your booked events, soonest first.</summary>
+        [JSExport]
+        public static string ListEvents() => Guard(() => W.Upcoming.OrderBy(e => e.Week).Select(e => new
+        {
+            e.Id, e.Name, week = e.Week, label = Label(e.Week), weeksOut = e.Week - W.Week, venue = e.Venue.Name, bouts = e.Bouts.Count, selected = e == Next,
+        }).ToList());
+
+        [JSExport]
+        public static string SelectEvent(int id) => Guard(() =>
+        {
+            if (W.EventById(id) is not FightNight e || e.Done) throw new InvalidOperationException("No upcoming event with that id.");
+            _selected = id;
+            return Card();
+        });
+
+        /// <summary>Books an event on an exact week (absolute: current week + weeks out). Name is optional.</summary>
+        [JSExport]
+        public static string BookOn(int week, int venue, int ticket, bool ppv, int ppvPrice, string name) => Guard(() =>
+        {
+            var e = W.NewEventOn(week, Venue.All[venue], ticket, ppv, ppvPrice, string.IsNullOrWhiteSpace(name) ? null : name);
+            _selected = e.Id;
+            return Card();
+        });
+
+        [JSExport]
+        public static string RenameEvent(string name) => Guard(() => Edit(W.Rename(Sel, name)));
+
+        /// <summary>Moves the selected event. With dropConflicts false, bouts that can't make the date come back as an error.</summary>
+        [JSExport]
+        public static string RescheduleEvent(int week, bool dropConflicts) => Guard(() => Edit(W.Reschedule(Sel, week, dropConflicts)));
+
+        [JSExport]
+        public static string SetEventVenue(int venue) => Guard(() => Edit(W.SetVenue(Sel, Venue.All[venue])));
+
+        [JSExport]
+        public static string SetBonuses(int fotn, int potn, int potnCount) => Guard(() => Edit(W.SetBonuses(Sel, fotn, potn, potnCount)));
+
+        /// <summary>Moves a bout to a new position on the card (0 is the main event).</summary>
+        [JSExport]
+        public static string MoveBout(int from, int to) => Guard(() => Edit(W.MoveBout(Sel, from, to)));
+
+        /// <summary>segment: MainCard, Prelims or EarlyPrelims.</summary>
+        [JSExport]
+        public static string SetBoutSegment(int index, string segment) => Guard(() =>
+            Edit(Enum.TryParse<CardSegment>(segment, true, out var seg) ? W.SetSegment(Sel, index, seg) : "Segment is MainCard, Prelims or EarlyPrelims."));
+
+        [JSExport]
+        public static string SetBoutRounds(int index, int rounds) => Guard(() => Edit(W.SetRounds(Sel, index, rounds)));
+
+        /// <summary>side 0 is fighter A, 1 is fighter B. Can't go below the contract.</summary>
+        [JSExport]
+        public static string SetBoutPurse(int index, int side, int show, int win) => Guard(() => Edit(W.SetPurse(Sel, index, side, show, win)));
+
+        [JSExport]
+        public static string RemoveBout(int index) => Guard(() => Edit(W.RemoveBout(Sel, index)));
+
+        [JSExport]
+        public static string CancelEvent() => Guard(() =>
+        {
+            var e = Sel;
+            var err = W.CancelEvent(e);
+            if (err != null) throw new InvalidOperationException(err);
+            _selected = 0;
+            return new { message = $"{e.Name} is cancelled.", state = State() };
+        });
+
+        /// <summary>Like ProposeBout, but you choose where it goes: MainCard, Prelims or EarlyPrelims.</summary>
+        [JSExport]
+        public static string ProposeBoutOn(string aId, string bId, bool title, string segment) => Guard(() =>
+            Propose(aId, bId, title, Enum.TryParse<CardSegment>(segment, true, out var seg) ? seg : (CardSegment?)null));
 
         [JSExport]
         public static string Book(int weeksOut, int venue, int ticket, bool ppv, int ppvPrice) => Guard(() =>
         {
-            var e = W.NewEvent(weeksOut, Venue.All[venue], ticket, ppv, ppvPrice);
+            var e = W.NewEventOn(W.Week + weeksOut, Venue.All[venue], ticket, ppv, ppvPrice);
+            _selected = e.Id;
             return new { message = $"{e.Name} is set for week {e.Week % 52 + 1} at the {e.Venue.Name.ToLowerInvariant()}." };
         });
 
         [JSExport]
         public static string Price(int ticket, bool ppv, int ppvPrice) => Guard(() =>
         {
-            var e = Next ?? throw new InvalidOperationException("Book an event first.");
-            e.TicketPrice = ticket;
-            e.Ppv = ppv && W.Player.Reputation >= 45;
-            e.PpvPrice = ppvPrice;
+            var e = Sel;
+            var err = W.SetPrices(e, ticket, ppv && W.Player.Reputation >= 45, ppvPrice);
+            if (err != null) throw new InvalidOperationException(err);
             return Card();
         });
 
@@ -379,10 +455,12 @@ namespace DefyMma.Web
         private static object AnswerOut(BoutAnswer a) => new { a.Fighter.Id, name = a.Fighter.FullName, stance = a.Stance.ToString(), extra = a.ExtraPurse, line = a.Line, wanted = a.Wanted, mercenary = a.Fighter.Has(Trait.Mercenary) };
 
         [JSExport]
-        public static string ProposeBout(string aId, string bId, bool title) => Guard(() =>
+        public static string ProposeBout(string aId, string bId, bool title) => Guard(() => Propose(aId, bId, title, null));
+
+        private static object Propose(string aId, string bId, bool title, CardSegment? segment)
         {
-            var e = Next ?? throw new InvalidOperationException("Book an event first.");
-            var pr = W.ProposeBout(e, W.FighterById(aId)!, W.FighterById(bId)!, title, out var err);
+            var e = Sel;
+            var pr = W.ProposeBout(e, W.FighterById(aId)!, W.FighterById(bId)!, title, out var err, segment);
             if (err != null) throw new InvalidOperationException(err);
             _pending = null;
             object? booked = null;
@@ -391,8 +469,8 @@ namespace DefyMma.Web
                 if (pr.ExtraTotal > 0) _pending = pr;
                 else { var e2 = W.ConfirmBout(pr, 0, 0); booked = e2 == null ? (object)true : e2; }
             }
-            return new { fans = Fans(pr.Fans), a = AnswerOut(pr.AnswerA), b = AnswerOut(pr.AnswerB), declined = pr.Declined, pending = _pending != null, booked };
-        });
+            return new { fans = Fans(pr.Fans), a = AnswerOut(pr.AnswerA), b = AnswerOut(pr.AnswerB), declined = pr.Declined, pending = _pending != null, booked, segment = pr.Segment.ToString() };
+        }
 
         [JSExport]
         public static string PayDemands(int payA, int payB) => Guard(() =>
@@ -422,13 +500,26 @@ namespace DefyMma.Web
             if (e == null) return new { none = true };
             return new
             {
-                none = false, e.Name, week = e.Week % 52 + 1, weeksOut = e.Week - W.Week, venue = e.Venue.Name, capacity = e.Venue.Capacity,
+                none = false, e.Id, e.Name, week = e.Week % 52 + 1, absoluteWeek = e.Week, label = Label(e.Week), weeksOut = e.Week - W.Week, venue = e.Venue.Name, capacity = e.Venue.Capacity,
+                venueIndex = Array.IndexOf(Venue.All, e.Venue),
                 ticket = e.TicketPrice, ppv = e.Ppv, ppvPrice = e.PpvPrice, draw = Math.Round(W.CardDraw(e)),
+                fotnBonus = e.FotnBonus, potnBonus = e.PotnBonus, potnCount = e.PotnCount, generousBonuses = W.GenerousBonuses(e),
+                normalBonus = W.PerformanceBonus(W.Player), maxBouts = GameWorld.MaxBouts, maxMainCard = GameWorld.MaxMainCard,
                 bouts = e.Bouts.Select((b, i) =>
                 {
                     var a = W.FighterById(b.AId)!; var c = W.FighterById(b.BId)!;
                     var odds = W.Odds(a, c);
-                    return new { a = ProRow(a), b = ProRow(c), oddsA = odds.a, oddsB = odds.b, weightClass = b.WeightClass.ToString(), title = b.TitleFight, rounds = b.Rounds, extra = b.ExtraA + b.ExtraB, fans = Fans(W.Fans(a, c, b.TitleFight)) };
+                    var (sa, wa) = W.PurseFor(b, 0); var (sc, wc) = W.PurseFor(b, 1);
+                    var ca = W.ContractOf(a.Id); var cc = W.ContractOf(c.Id);
+                    return new
+                    {
+                        index = i, a = ProRow(a), b = ProRow(c), oddsA = odds.a, oddsB = odds.b, weightClass = b.WeightClass.ToString(), title = b.TitleFight,
+                        rounds = b.Rounds, roundsLocked = b.TitleFight, segment = b.Segment.ToString(), mainEvent = b.IsMainEvent,
+                        extra = b.ExtraA + b.ExtraB,
+                        purseA = new { show = sa, win = wa, minShow = ca?.ShowPurse ?? 0, minWin = ca?.WinBonus ?? 0 },
+                        purseB = new { show = sc, win = wc, minShow = cc?.ShowPurse ?? 0, minWin = cc?.WinBonus ?? 0 },
+                        fans = Fans(W.Fans(a, c, b.TitleFight)),
+                    };
                 }).ToList(),
                 money = Money(W.Project(e)),
             };
@@ -439,10 +530,11 @@ namespace DefyMma.Web
         {
             var e = W.LastPlayerEvent;
             if (e == null) return new { none = true };
-            var (fotn, potn) = W.Awards(e);
+            var (fotn, potn) = W.AwardsAll(e);
             return new
             {
-                none = false, e.Name, week = e.Week % 52 + 1, venue = e.Venue.Name,
+                none = false, e.Id, e.Name, week = e.Week % 52 + 1, venue = e.Venue.Name,
+                fotnBonus = e.FotnBonus, potnBonus = e.PotnBonus,
                 bouts = e.Bouts.Select((b, i) =>
                 {
                     var a = W.FighterById(b.AId)!; var c = W.FighterById(b.BId)!;
@@ -452,7 +544,8 @@ namespace DefyMma.Web
                         index = i, a = new { a.Id, name = a.FullName, a.LastName }, b = new { c.Id, name = c.FullName, c.LastName }, title = b.TitleFight,
                         cancelled = b.Cancelled, reason = b.CancelReason,
                         winner = r?.Winner, method = r?.MethodText, round = r?.Round, time = r?.Time,
-                        award = b == fotn ? "Fight of the Night" : b == potn ? "Performance of the Night" : null,
+                        award = b == fotn ? "Fight of the Night" : potn.Contains(b) ? "Performance of the Night" : null,
+                        segment = b.Segment.ToString(),
                     };
                 }).ToList(),
                 money = e.Finances == null ? null : Money(e.Finances),

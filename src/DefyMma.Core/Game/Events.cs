@@ -22,17 +22,27 @@ namespace DefyMma.Core.Game
         };
     }
 
+    /// <summary>Where a bout sits on the card. The main card sells the event; prelims fill the broadcast.</summary>
+    public enum CardSegment { MainCard, Prelims, EarlyPrelims }
+
     public sealed class Bout
     {
         public string AId { get; set; } = "";
         public string BId { get; set; } = "";
         public WeightClass WeightClass { get; set; }
         public bool TitleFight { get; set; }
-        public int Rounds => TitleFight || IsMainEvent ? 5 : 3;
+        /// <summary>Title fights and main events go five rounds unless you set otherwise.</summary>
+        public int Rounds => TitleFight ? 5 : RoundsOverride ?? (IsMainEvent ? 5 : 3);
+        /// <summary>3 or 5, set by the matchmaker. Ignored for title fights.</summary>
+        public int? RoundsOverride { get; set; }
         public bool IsMainEvent { get; set; }
-        /// <summary>Extra show money promised to each fighter in bout talks.</summary>
+        public CardSegment Segment { get; set; } = CardSegment.MainCard;
+        /// <summary>Extra show money on top of each fighter's contract, from bout talks or set by you.</summary>
         public int ExtraA { get; set; }
         public int ExtraB { get; set; }
+        /// <summary>Extra win bonus on top of each fighter's contract.</summary>
+        public int ExtraWinA { get; set; }
+        public int ExtraWinB { get; set; }
         // Filled in when the event runs.
         public FightResult? Result { get; set; }
         public bool Cancelled { get; set; }
@@ -42,6 +52,8 @@ namespace DefyMma.Core.Game
 
     public sealed class FightNight
     {
+        /// <summary>Unique within a game.</summary>
+        public int Id { get; set; }
         public string Name { get; set; } = "";
         public string PromotionId { get; set; } = "";
         public int Week { get; set; }
@@ -49,7 +61,13 @@ namespace DefyMma.Core.Game
         public int TicketPrice { get; set; } = 40;
         public bool Ppv { get; set; }
         public int PpvPrice { get; set; } = 50;
-        /// <summary>Main event first.</summary>
+        /// <summary>Paid to each fighter in the Fight of the Night.</summary>
+        public int FotnBonus { get; set; }
+        /// <summary>Paid to each Performance of the Night winner.</summary>
+        public int PotnBonus { get; set; }
+        /// <summary>How many Performance of the Night awards to hand out, 0 to 4.</summary>
+        public int PotnCount { get; set; } = 1;
+        /// <summary>Top of the card first: main card, then prelims, then early prelims.</summary>
         public List<Bout> Bouts { get; set; } = new List<Bout>();
         public bool Done { get; set; }
         public Finances? Finances { get; set; }

@@ -186,6 +186,25 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
   rating, which raises the gate and PPV.
 - Commands: `stories [all]`, `press`, `read <#>`, `history <name>`.
 
+## Building a card
+
+- **Dates and names.** Book an event on an exact date (`book Y1W14 2 40`, or a number of weeks
+  out) and name it (`name DEFY 3: Bad Blood`). You can move it later (`date`), but bouts whose
+  fighters can't make the new date get flagged, and moving inside the last 3 weeks annoys fans.
+  Change the venue or prices, or cancel it (late cancellations cost reputation and the deposit).
+  `events` lists your booked cards and `event <#>` picks which one you're working on.
+- **The card.** Up to 14 bouts: a main card of up to 6, then prelims and early prelims. The top bout
+  is the main event. Reorder with `move`, shift between sections with `segment`, and set 3 or 5
+  rounds with `rounds` (title fights are always 5). The main card sells the tickets and PPV;
+  prelims add a little TV and sponsor money. Stars don't like being put on the prelims: they ask
+  for more money or turn it down.
+- **Purses.** Each fighter's contract is the floor. `purse <bout #> a|b <show> <win>` pays more
+  for a particular fight.
+- **Night bonuses.** Set the Fight of the Night bonus (paid to both fighters) and the
+  Performance of the Night bonus and how many to award, 0 to 4 (`bonuses 20000 10000 2`).
+  Bonuses that are big next to a fighter's purse make them push the pace and chase the finish,
+  and generous bonuses make fighters less likely to demand extra money.
+
 ## A living world
 
 - **Rival promotions**, each with its own role, money and schedule:
@@ -217,3 +236,4 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 4. ~~Promotion: booking cards, rankings, money, contracts, negotiations, fan demand~~
 5. ~~Story arcs, rivalries and generated press~~
 6. ~~A living world: rival promotions, world rankings, bidding wars, buyouts~~
+7. ~~Card building: dates, main card and prelims, bout order, purses, night bonuses~~
