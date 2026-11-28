@@ -7,7 +7,7 @@ namespace DefyMma.Cli
     /// A playable console mode for camps, scouts and recruiting. Type `help` for commands.
     /// Also drives the scripted demo used for the sample output.
     /// </summary>
-    public sealed class Play
+    public sealed partial class Play
     {
         private readonly GameWorld _w;
         private readonly Ui _ui;
@@ -63,6 +63,23 @@ namespace DefyMma.Cli
                 case "offer-preview": OfferCmd(parts.Skip(1).ToArray(), confirm: false, send: false); break;
                 case "prospects": Prospects(); break;
                 case "news": AllNews(parts.Length > 1 ? int.Parse(parts[1]) : 15); break;
+                case "roster": RosterCmd(rest); break;
+                case "rankings": RankingsCmd(rest); break;
+                case "fa": FreeAgentsCmd(rest); break;
+                case "fighter": FighterCmd(rest); break;
+                case "sign": SignCmd(parts.Skip(1).ToArray()); break;
+                case "release": ReleaseCmd(rest); break;
+                case "venues": VenuesCmd(); break;
+                case "book": BookCmd(parts.Skip(1).ToArray()); break;
+                case "bout": BoutCmd(rest); break;
+                case "card": CardCmd(); break;
+                case "pay": PayCmd(parts.Skip(1).ToArray()); break;
+                case "drop": _pending = null; Console.WriteLine("Dropped."); break;
+                case "accept": AcceptCmd(); break;
+                case "wants": WantsCmd(rest); break;
+                case "price": PriceCmd(parts.Skip(1).ToArray()); break;
+                case "results": ResultsCmd(); break;
+                case "watch": WatchCmd(rest); break;
                 default: Console.WriteLine("Unknown command. Type help."); break;
             }
         }
@@ -84,6 +101,24 @@ namespace DefyMma.Cli
                              preview a development deal, then send it
   prospects                  kids signed to you
   news [n]                   recent news
+
+  roster [class]             your pro fighters
+  rankings <class> [promo]   division rankings and champion
+  fa [class]                 free agents
+  fighter <name>             a pro's profile, contract and asking price
+  sign <name> <show$> <win$> <fights>   offer a pro contract (agents counter; lowball too often and they hang up)
+  accept                     take the agent's last counter-offer
+  release <name>             cut a fighter
+  venues                     where you can hold events
+  book <weeks out> <venue #> <ticket $> [ppv <price>]   announce a fight night
+  wants [class]              the fights fans want most, and what your fighters are asking for
+  bout <a> vs <b> [title]    offer a bout; each fighter accepts, asks for more money, or ducks it
+  pay [<$a> <$b>]            meet (or haggle) their purse demands to close the bout
+  drop                       walk away from a bout waiting on money
+  card                       the upcoming card and projected money
+  price <ticket $> [ppv <price>]   change prices for the upcoming card
+  results                    last fight night: results, awards, money
+  watch <bout #>             replay a bout from the last fight night
   quit");
         }
 
@@ -95,7 +130,9 @@ namespace DefyMma.Cli
             Console.WriteLine(_ui.Bold($"\n{p.Name}  Year {_w.Year}, week {_w.WeekOfYear}"));
             Console.WriteLine($"  Bank ${p.Money:N0}   costs ${_w.WeeklyCosts:N0}/week   reputation {p.Reputation}");
             Console.WriteLine($"  Scouts: {string.Join("; ", _w.Scouts.Select((s, i) => $"{i + 1}. {s.Name} at {CampName(s.CampId)}"))}");
-            Console.WriteLine($"  Prospects signed: {p.Deals.Count}   graduates ready to turn pro: {p.Graduates.Count}");
+            Console.WriteLine($"  Prospects signed: {p.Deals.Count}   pro roster: {p.Contracts.Count}   champions: {p.Champions.Count} of 8   events held: {p.EventsHeld}");
+            var next = _w.Upcoming.OrderBy(e => e.Week).FirstOrDefault();
+            if (next != null) Console.WriteLine($"  Next event: {next.Name} in {next.Week - _w.Week} weeks, {next.Bouts.Count} bouts booked");
         }
 
         private string CampName(string? id) => id == null ? "home (unassigned)" : _w.Camps.First(c => c.Id == id).Name;

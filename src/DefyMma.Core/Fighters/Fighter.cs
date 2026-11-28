@@ -194,6 +194,16 @@ namespace DefyMma.Core.Fighters
         /// <summary>Amateur record for prospects who are not pro yet.</summary>
         public Record AmateurRecord { get; set; } = new Record();
 
+        // ---- Pro career
+
+        /// <summary>Skill rating from results, used for rankings. Starts from ability, moves with wins and losses.</summary>
+        public double Elo { get; set; } = 1500;
+        /// <summary>Absolute game week of the last fight, or -1.</summary>
+        public int LastFightWeek { get; set; } = -1;
+        /// <summary>Can't fight before this week: medical suspension or injury.</summary>
+        public int UnavailableUntilWeek { get; set; }
+        public int TitleFights { get; set; }
+
         public bool Has(Trait t) => Traits.Contains(t);
 
         public string FullName => $"{FirstName} {LastName}";

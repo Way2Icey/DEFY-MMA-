@@ -29,7 +29,7 @@ namespace DefyMma.Core.Game
     /// The living world, one week at a time: camps full of kids who train and fight amateur bouts,
     /// your scouts filing reports, rival promotions recruiting, and kids deciding between offers.
     /// </summary>
-    public sealed class GameWorld
+    public sealed partial class GameWorld
     {
         private static readonly string[] CampSuffixAllRound = { "Top Team", "Fight Academy", "MMA", "Combat Club", "Fight Factory" };
 
@@ -48,7 +48,9 @@ namespace DefyMma.Core.Game
         public List<Scout> ScoutMarket { get; } = new List<Scout>();
         public Dictionary<string, FighterIntel> Intel { get; } = new Dictionary<string, FighterIntel>();
         public List<Offer> Offers { get; } = new List<Offer>();
-        public List<Fighter> FreeAgents { get; } = new List<Fighter>();
+        /// <summary>Every professional fighter in the world, signed or not.</summary>
+        public List<Fighter> Pros { get; } = new List<Fighter>();
+        public IEnumerable<Fighter> FreeAgents => Pros.Where(f => ContractOf(f.Id) == null);
         public List<NewsItem> News { get; } = new List<NewsItem>();
         /// <summary>Kids the player offered and lost to a rival. Seeds for future grudges.</summary>
         public List<(string fighterId, string promotionId, int week)> LostProspects { get; } = new List<(string, string, int)>();
@@ -76,6 +78,7 @@ namespace DefyMma.Core.Game
             w.Scouts.Add(w.NewScout(playerRegion, 0.5, null));
             w.Scouts.Add(w.NewScout(w.RandomRegion(), rng.Range(0.35, 0.6), w.RandomSpecialty()));
             for (int i = 0; i < 6; i++) w.ScoutMarket.Add(w.NewScout(w.RandomRegion(), rng.Range(0.3, 0.9), w.RandomSpecialty()));
+            w.InitPros();
             w.Say($"Welcome to {playerName}. You have two scouts and $400,000. Find the next champion.", true);
             return w;
         }
@@ -169,7 +172,7 @@ namespace DefyMma.Core.Game
 
         public Camp? CampOf(Fighter f) => Camps.FirstOrDefault(c => c.Kids.Contains(f));
 
-        public Fighter? FighterById(string id) => AllKids.FirstOrDefault(f => f.Id == id);
+        public Fighter? FighterById(string id) => AllKids.FirstOrDefault(f => f.Id == id) ?? Pros.FirstOrDefault(f => f.Id == id);
 
         /// <summary>Finds kids by id or part of their name.</summary>
         public List<Fighter> Find(string query)
@@ -277,6 +280,7 @@ namespace DefyMma.Core.Game
                 Say("You're in the red. Let a scout go or drop a prospect before the bank does it for you.", true);
             RivalsRecruit();
             ResolveOffers();
+            ProWeek();
             if (Week % 52 == 0) NewYear();
         }
 
@@ -444,14 +448,16 @@ namespace DefyMma.Core.Game
                 {
                     camp.Kids.Remove(kid);
                     var deal = DealFor(kid.Id);
+                    TurnPro(kid);
                     if (deal != null)
                     {
                         var p = PromotionOf(deal);
                         p.Deals.Remove(deal);
                         p.Graduates.Add(kid);
-                        if (p.IsPlayer) Say($"{kid.FullName} has aged out of camp and is ready to turn pro with you.", true);
+                        // First rights: the development deal becomes a rookie contract.
+                        SignContract(kid, p, Agents.RoundMoney(Agents.AskingShow(kid, false) * 0.8), Agents.AskingWin(kid, false), 4);
+                        if (p.IsPlayer) Say($"{kid.FullName} has aged out of camp and signed a rookie contract with you. Time to book their debut.", true);
                     }
-                    else FreeAgents.Add(kid);
                 }
                 int intake = _rng.Range(3, 8);
                 for (int i = 0; i < intake; i++) camp.Kids.Add(NewKid(camp, _rng.Range(13, 15)));

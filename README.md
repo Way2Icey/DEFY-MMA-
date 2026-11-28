@@ -37,6 +37,9 @@ dotnet run --project src/DefyMma.Cli -- career --seed 3
 dotnet run --project src/DefyMma.Cli -- play
 dotnet run --project src/DefyMma.Cli -- play --debug    # also shows hidden truth, for testing
 
+# Watch a first pro season on autopilot: negotiating, booking, fight nights, money
+dotnet run --project src/DefyMma.Cli -- season-demo
+
 # Watch the opening months played on autopilot
 dotnet run --project src/DefyMma.Cli -- scout-demo --seed 4
 
@@ -118,10 +121,35 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 - **Rivals.** Three AI promotions scout and sign the best kids they can find. When you lose a
   bidding war, the game remembers who took them.
 
+## Running a promotion
+
+- **Contracts and agents.** Pros sign per-fight deals: show money, a win bonus, and a number of
+  fights. Agents price their fighter from ability, hype, record and belts, and give a discount to
+  big-name promotions. Talks go back and forth: they counter, come down a little each round, and
+  have a preferred deal length (rising young fighters want short deals, veterans want security).
+  Lowball them twice and they stop taking your calls for a month.
+- **Booking.** Pick a venue (community hall up to stadium, unlocked by reputation), a date and a
+  ticket price, then offer bouts. Rankings are Elo-based per division; belts start vacant.
+- **What the fans want.** Every matchup gets a fan rating from 0 to 100, shown as bars, with the
+  reasons: stars, title stakes, evenly matched, striker vs grappler, two big punchers, unbeaten
+  records, bad blood from a close or controversial fight, hometown rivals. `wants` lists the
+  fights fans most want from your roster.
+- **Fighters have their own ideas.** Offer a bout and each fighter answers in their own words:
+  they're in, they want more money (headlining, title fights, short notice, a dangerous opponent,
+  or feeling underpaid), or they duck it. Front-runners protect their record and dodge the
+  dangerous contender; champions make challengers earn it; clutch fighters and showmen take the
+  big fights. Title shots, grudge rematches and big-money fights against stars are fights they
+  ask for. Pay their demand (or most of it; mercenaries want every dollar) to close the bout.
+- **Fight night money.** Gate (demand falls with ticket price, rises with the card's draw), PPV
+  once your reputation reaches 45, TV rights, sponsors and merch, against purses, bonuses,
+  venue, production and travel. Injuries can wreck a card, and a cancelled main event means
+  refunds. Close and controversial fights build rivalries that sell the rematch.
+- **Rivals.** Three AI promotions run their own cards, crown champions and sign free agents.
+
 ## Roadmap
 
 1. ~~Fight engine, live feed, tale of the tape~~
 2. ~~Fighter generation, attributes and growth over a career~~
 3. ~~Training camps, scouts with fuzzy reports, recruiting kids~~
-4. Promotion: booking cards, rankings, money, contracts
+4. ~~Promotion: booking cards, rankings, money, contracts, negotiations, fan demand~~
 5. Story arcs, rivalries and generated press

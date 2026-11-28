@@ -178,7 +178,7 @@ namespace DefyMma.Tests
             Assert.All(w.AllKids, k => Assert.InRange(k.Age, 13, 18));
             Assert.Contains(w.AllKids, k => k.Age <= 14);
             if (w.Player.Graduates.Contains(kid)) Assert.Null(w.DealFor(kid.Id));
-            Assert.True(w.FreeAgents.Count > 0);
+            Assert.True(w.FreeAgents.Any());
         }
 
         [Fact]

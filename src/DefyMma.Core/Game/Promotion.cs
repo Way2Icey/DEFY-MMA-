@@ -26,6 +26,12 @@ namespace DefyMma.Core.Game
         /// <summary>AI only: how many prospects they'll carry.</summary>
         public int ProspectCap { get; set; } = 12;
         public List<DevelopmentDeal> Deals { get; set; } = new List<DevelopmentDeal>();
+        public List<Contract> Contracts { get; set; } = new List<Contract>();
+        /// <summary>Belt holders by division. Missing means vacant.</summary>
+        public Dictionary<WeightClass, string> Champions { get; set; } = new Dictionary<WeightClass, string>();
+        public int EventsHeld { get; set; }
+        /// <summary>AI only: week of their next event.</summary>
+        public int NextEventWeek { get; set; }
         /// <summary>Prospects who aged out of camp under contract. Pro careers start in milestone 4.</summary>
         public List<Fighter> Graduates { get; set; } = new List<Fighter>();
     }

@@ -17,13 +17,14 @@ using DefyMma.Core.Fighters;
 
 var opts = Args.Parse(args);
 
-if (opts.Command == "play" || opts.Command == "scout-demo")
+if (opts.Command == "play" || opts.Command == "scout-demo" || opts.Command == "season-demo")
 {
     var regions = World.LoadRegions(FindData("regions.json"));
     ulong seed = opts.SeedGiven ? opts.Seed : (ulong)Environment.TickCount64;
     var world = DefyMma.Core.Game.GameWorld.Create(regions, seed);
     var ui = new Ui(opts.Color);
     if (opts.Command == "play") new Play(world, ui, opts.Debug).Loop();
+    else if (opts.Command == "season-demo") Play.SeasonDemo(world, ui);
     else Play.Demo(world, ui);
     return 0;
 }
@@ -70,6 +71,7 @@ switch (opts.Command)
         Console.WriteLine("          career [--seed N] [--years N]   fast-forward a gem and an ordinary kid");
         Console.WriteLine("          play [--seed N] [--debug]       scout camps and recruit kids");
         Console.WriteLine("          scout-demo [--seed N]           the opening months on autopilot");
+        Console.WriteLine("          season-demo [--seed N]          four fight nights on autopilot, with the money");
         return 1;
 }
 
