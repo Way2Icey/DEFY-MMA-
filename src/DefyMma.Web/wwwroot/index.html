@@ -1,0 +1,756 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>DEFY MMA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* LAYOUT: management-game shell, sidebar of screens, status strip with money and the calendar.
+   Single deliberate dark look: arena charcoal, red corner, blue corner, chalk white, gold for wins and gems. */
+:root{color-scheme:dark;
+  --bg:#111316;--panel:#1a1d22;--panel2:#20242a;--line:#2b3038;--ink:#f2efe8;--mute:#9aa1ab;
+  --red:#e0313f;--blue:#2f7cf0;--gold:#f0c040;--good:#56c271;--warn:#f08a3c;--track:#262a31;--side:#0c0e10;
+  --display:Anton,Impact,'Arial Narrow',sans-serif;--body:Barlow,system-ui,sans-serif;--cond:'Barlow Condensed','Arial Narrow',sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 var(--body);overflow-x:clip}
+h1,h2,h3{font-family:var(--display);font-weight:400;letter-spacing:.02em;margin:0;text-wrap:balance}
+h2{font-size:22px}h3{font-size:18px}
+button,select,input[type=range]{font:600 15px var(--body);color:var(--ink)}
+button,select{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
+button:hover,select:hover{border-color:#4a515c}
+button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.primary{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.link{background:none;border:0;padding:0;min-height:0;color:var(--ink);text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;font-weight:600}
+button.link:hover{text-decoration-color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--red)}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+/* management-game shell: sidebar + status strip */
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:env(safe-area-inset-top,0px);height:100vh;align-self:start;border-right:1px solid var(--line);background:var(--side);padding:20px 14px 18px max(14px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:18px;overflow-y:auto}
+.brand{font:400 30px/1 var(--display);letter-spacing:.02em;padding-left:8px}.brand span{color:var(--red)}
+.brand small{display:block;font:600 11px var(--body);color:var(--mute);letter-spacing:.1em;text-transform:uppercase;margin-top:6px}
+nav.tabs{display:grid;gap:2px}
+nav.tabs .grp{font:600 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding:14px 10px 4px}
+nav.tabs a{display:flex;justify-content:space-between;align-items:center;color:var(--mute);text-decoration:none;font:600 15px var(--body);padding:8px 10px;border-radius:8px;border-left:3px solid transparent}
+nav.tabs a:hover{color:var(--ink);background:var(--panel)}
+nav.tabs a.on{color:var(--ink);background:var(--panel);border-left-color:var(--red)}
+nav.tabs a em{font-style:normal;font-size:11px;color:var(--warn)}
+.side .toggle{margin-top:auto;padding:0 8px}
+.toggle{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;color:var(--mute);cursor:pointer}
+.toggle input{width:18px;height:18px;accent-color:var(--gold);flex:none}
+.status{position:sticky;top:env(safe-area-inset-top,0px);z-index:4;background:var(--bg);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 28px;align-items:center;padding-block:12px}
+.status .s{display:grid;gap:0}
+.status .s b{font:400 22px/1.1 var(--display);letter-spacing:.02em;font-variant-numeric:tabular-nums}
+.status .s span{font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.status .cta{margin-left:auto}
+.pos-n{color:var(--good)!important}.neg-n{color:#ff6b75!important}
+@media(max-width:900px){
+  .shell{display:block}
+  .side{position:sticky;height:auto;z-index:6;border-right:0;border-bottom:1px solid var(--line);padding:12px max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));gap:8px;overflow:visible}
+  .brand{font-size:24px;padding:0}.brand small{display:inline;margin-left:8px}
+  nav.tabs{display:flex;overflow-x:auto;scrollbar-width:none;gap:2px}
+  nav.tabs .grp{display:none}
+  nav.tabs a{flex:none;border-left:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 10px}
+  nav.tabs a.on{background:none;border-bottom-color:var(--red)}
+  .side .toggle{position:absolute;top:14px;right:max(16px,env(safe-area-inset-right,0px));margin:0;padding:0}
+  .status{position:static;gap:6px 18px}.status .s b{font-size:19px}
+}
+@media(max-width:520px){.side .toggle span{display:none}}
+/* inbox, roster cards */
+.inbox .msg{display:grid;grid-template-columns:36px minmax(0,1fr);gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.inbox .msg:first-child{border-top:0}
+.av{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font:700 13px var(--body);background:var(--panel2);border:1px solid var(--line);color:var(--ink)}
+.av.red{background:var(--red);border-color:var(--red);color:#fff}.av.blue{background:var(--blue);border-color:var(--blue);color:#fff}.av.gold{background:var(--gold);border-color:var(--gold);color:#111316}
+.msg .from{font-weight:700}.msg .from span{color:var(--mute);font-weight:500;font-size:13px;margin-left:6px}
+.msg p{margin:2px 0 6px}
+.msg .row button{min-height:34px;padding:0 12px;font-size:14px}
+.rcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.rc{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:8px;cursor:pointer;text-align:left}
+.rc:hover{border-color:#4a515c}
+.rc .nmr{font:400 22px/1 var(--display);text-transform:uppercase}
+.money{font-variant-numeric:tabular-nums}
+.pl td:first-child{text-align:left}
+.pl tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+.bout{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center}
+.bout .slot{font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);width:70px}
+.bout select{width:100%}
+.odds{display:flex;height:8px;border-radius:4px;overflow:hidden;gap:2px}
+.odds i{display:block;height:100%}
+@media(max-width:560px){.bout{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)}.bout .slot{grid-column:1/-1;width:auto}.bout .rm{grid-column:1/-1;justify-self:start}}
+main{padding-block:20px 40px;display:grid;gap:20px}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 16px}
+.head h1{font-size:clamp(30px,4vw,44px);line-height:1;text-transform:uppercase}
+.head p{margin:6px 0 0;color:var(--mute);max-width:65ch}
+.src{font:600 12px var(--body);letter-spacing:.06em;text-transform:uppercase;padding:4px 9px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
+.src.eng{color:var(--good);border-color:#2f5e3c}
+.src.mock{color:var(--warn);border-color:#6b4422}
+.grid{display:grid;gap:20px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g21{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+@media(max-width:900px){.g2,.g3,.g21{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:grid;gap:12px;align-content:start}
+.card.flat{background:none}
+.muted{color:var(--mute)}
+.small{font-size:14px}
+.k{font:600 12px var(--body);text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
+.big{font:400 40px/1 var(--display)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px}
+.stat{display:grid;gap:4px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+td,th{padding:8px 10px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mute);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em;border-top:0}
+td.l,th.l{text-align:left}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}
+.pill{display:inline-block;font:600 12px var(--body);padding:2px 8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);margin:2px 4px 2px 0;white-space:nowrap}
+.pill.gold{color:var(--gold);border-color:#6a5420}
+.pill.bad{color:#ff8a92;border-color:#6b2a30}
+.pill.hid{color:var(--mute);border-style:dashed}
+.meter{height:10px;border-radius:5px;background:var(--track);position:relative;overflow:hidden}
+.meter>i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--ink)}
+.meter.red>i{background:var(--red)}.meter.blue>i{background:var(--blue)}.meter.gold>i{background:var(--gold)}.meter.good>i{background:var(--good)}
+.range{height:14px;border-radius:7px;background:var(--track);position:relative}
+.range .span{position:absolute;top:0;bottom:0;border-radius:7px;background:rgba(240,192,64,.35);border:1px solid var(--gold)}
+.range .now{position:absolute;top:-3px;bottom:-3px;width:3px;background:var(--ink);border-radius:2px}
+.range .tru{position:absolute;top:-5px;bottom:-5px;width:3px;background:var(--red);border-radius:2px}
+.attrs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
+@media(max-width:560px){.attrs{grid-template-columns:minmax(0,1fr)}}
+.arow{display:grid;grid-template-columns:120px minmax(0,1fr) 30px;gap:10px;align-items:center;font-size:14px;font-variant-numeric:tabular-nums}
+.arow b{text-align:right}
+.seg{justify-self:start;display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex-wrap:wrap}
+.seg button{border:0;border-radius:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.list{display:grid;gap:0}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line);align-items:center}
+.item:first-child{border-top:0}
+.item .t{font-weight:700}
+.nm{font:400 clamp(26px,3.4vw,40px)/1 var(--display);text-transform:uppercase}
+.tiers{display:flex;height:22px;border-radius:6px;overflow:hidden;gap:2px}
+.tiers>div{height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c)}
+.report{font-family:var(--cond);font-size:17px;line-height:1.45;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.report p{margin:0 0 8px}.report p:last-child{margin:0}
+.toast{color:var(--good);font-weight:600;min-height:24px}
+.toast.no{color:#ff8a92}
+svg text{font-family:var(--body)}
+.note{color:var(--mute);font-size:13px}
+/* fight viewer */
+.fv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:stretch}
+@media(max-width:900px){.fv{grid-template-columns:minmax(0,1fr)}}
+.names{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:10px}
+.names small{display:block;font:600 15px var(--body);text-transform:none;color:var(--mute);margin-top:6px}
+.cr .nm{color:var(--red)}.cb{text-align:right}.cb .nm{color:var(--blue)}
+.vs{font:400 20px var(--display);color:var(--mute);padding-bottom:22px}
+.tape{display:grid;gap:2px}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr);align-items:center;gap:10px;padding:5px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.trow span:first-child{text-align:right}
+.trow em{font-style:normal;text-align:center;color:var(--mute);font-size:13px;font-weight:600}
+.bl>i{left:auto;right:0;background:var(--red)}.br>i{background:var(--blue)}
+.hud{display:grid;grid-template-columns:minmax(0,1fr) 150px minmax(0,1fr);gap:12px;align-items:center}
+.clock{font:400 30px/1 var(--display);text-align:center}
+.clock small{display:block;font:600 13px var(--body);color:var(--mute);margin-top:4px}
+.oct{width:150px;height:150px;display:block}
+.hm{font-size:13px;color:var(--mute);font-weight:600}
+.hm .meter{margin:3px 0 9px}.hm.right{text-align:right}
+.gas>i{background:var(--good)!important}.dmg>i{background:var(--warn)!important}
+.pos{text-align:center;font-weight:600;color:var(--mute);font-size:14px;margin-top:6px;min-height:21px}
+.feedcard{padding:0;gap:0;overflow:hidden;display:flex;flex-direction:column}
+.feedhead{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line)}
+.feed{flex:1;overflow-y:auto;padding:8px 20px 16px;min-height:420px;max-height:620px}
+.ln{display:grid;grid-template-columns:62px minmax(0,1fr);gap:10px;padding:5px 0;animation:in .25s ease-out}
+.ln time{color:var(--mute);font:600 14px var(--cond);white-space:nowrap;padding-top:1px}
+.ln.i1 p{font-weight:600}.ln.i2 p{font-weight:700;color:#ff6b75}
+.ln p{margin:0}
+.ln.ra p::before,.ln.ba p::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.ln.ra p::before{background:var(--red)}.ln.ba p::before{background:var(--blue)}
+.rnd{margin:14px 0 6px;font:400 18px var(--display);letter-spacing:.03em;border-top:1px solid var(--line);padding-top:12px}
+.adv{color:var(--mute);font-style:italic;padding:2px 0 2px 72px;font-size:15px}
+.sum{font-size:14px;color:var(--mute);padding:4px 0 4px 72px;font-variant-numeric:tabular-nums}
+.result{border-top:3px solid var(--gold);margin-top:14px;padding-top:14px}
+.result h3{font-size:30px;line-height:1.05;color:var(--gold);text-transform:uppercase}
+.result p{margin:6px 0 10px;font-weight:600}
+.matchups{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding-bottom:4px}
+.matchups button{flex:none}
+.matchups b{color:var(--red)}.matchups i{font-style:normal;color:var(--blue)}
+@keyframes in{from{opacity:0;transform:translateY(4px)}}
+@media(prefers-reduced-motion:reduce){.ln{animation:none}#dots *{transition:none!important}}
+@media(max-width:480px){.hud{grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr)}.oct{width:110px;height:110px}.trow{grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);font-size:14px}.adv,.sum{padding-left:0}.ln{grid-template-columns:52px minmax(0,1fr)}.arow{grid-template-columns:100px minmax(0,1fr) 28px}}
+</style>
+<style>
+.boot{min-height:70vh;display:grid;place-items:center;text-align:center}
+.boot .big{font-size:56px}
+.form{display:grid;gap:12px;max-width:520px}
+.form label{display:grid;gap:4px}
+input[type=text],input[type=number]{font:600 15px var(--body);color:var(--ink);background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px}
+.news .n{display:grid;grid-template-columns:72px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.news .n:first-child{border-top:0}
+.news .n time{color:var(--mute);font:600 13px var(--cond);padding-top:2px}
+.news .n.imp p{font-weight:700}
+.news .n p{margin:0}
+.fresh{border-left:3px solid var(--gold);padding-left:8px}
+.adv-btns{display:flex;gap:8px;flex-wrap:wrap}
+.spin{opacity:.6;pointer-events:none}
+.answer{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel2)}
+.answer q{font-family:var(--cond);font-size:17px;quotes:none}
+.fanbar{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;align-items:center}
+.reasons{color:var(--mute);font-size:13px}
+td .link{font-weight:700}
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.arow.wide{grid-template-columns:100px minmax(0,1fr) 56px}
+.err{color:#ff8a92;font-weight:600}
+</style>
+</head>
+<body>
+<div class="shell">
+<aside class="side">
+  <div class="brand">DEFY <span>MMA</span><small>Playable build</small></div>
+  <nav class="tabs" id="tabs" aria-label="Screens">
+    <span class="grp">Promotion</span>
+    <a href="#hq" data-v="hq">HQ</a>
+    <a href="#event" data-v="event">Fight night</a>
+    <a href="#roster" data-v="roster">Roster</a>
+    <a href="#fa" data-v="fa">Free agents</a>
+    <a href="#rankings" data-v="rankings">Rankings</a>
+    <span class="grp">Talent</span>
+    <a href="#scouts" data-v="scouts">Scouts</a>
+    <a href="#camps" data-v="camps">Camps</a>
+    <a href="#prospects" data-v="prospects">Prospects</a>
+    <span class="grp">Game</span>
+    <a href="#stories" data-v="stories">Stories and press</a>
+    <a href="#news" data-v="news">News</a>
+    <a href="#save" data-v="save">Save and new game</a>
+  </nav>
+  <label class="toggle" for="dev"><input type="checkbox" id="dev" aria-label="Show hidden values"> <span>Show hidden values</span></label>
+</aside>
+<div>
+  <div class="status wrap" id="status"></div>
+  <main class="wrap" id="app"><div class="boot"><div><div class="big">DEFY MMA</div><p class="muted" id="bootmsg">Loading the engine...</p></div></div></main>
+</div>
+</div>
+
+<script type="module">
+const $=id=>document.getElementById(id);
+const app=$('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const money=n=>(n<0?'-$':'$')+Math.abs(Math.round(n)).toLocaleString();
+const k$=n=>(n<0?'-$':'$')+(Math.abs(n)>=1e6?(Math.abs(n)/1e6).toFixed(2)+'M':Math.abs(n)>=1e4?Math.round(Math.abs(n)/1000)+'k':Math.abs(n).toLocaleString());
+const clock=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+const ht=cm=>{const i=Math.round(cm/2.54);return Math.floor(i/12)+"'"+(i%12)+'"'};
+const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight','Middleweight','LightHeavyweight','Heavyweight'];
+const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
+const SAVE_KEY='defy-mma-save-v1';
+let A=null, S=null, DEV=false, SAVE=null, fresh=[], busy=false;
+try{DEV=localStorage.getItem('defy-dev')==='1'}catch(e){}
+$('dev').checked=DEV;
+$('dev').onchange=()=>{DEV=$('dev').checked;try{localStorage.setItem('defy-dev',DEV?'1':'0')}catch(e){}route()};
+
+/* ---------- engine bridge ---------- */
+async function boot(){
+  let mod=null;
+  for(const p of ['./engine/dotnet.js','./_framework/dotnet.js']){try{mod=await import(p);break}catch(e){}}
+  if(!mod)throw new Error('Could not load the engine files.');
+  const rt=await mod.dotnet.create();
+  const ex=await rt.getAssemblyExports(rt.getConfig().mainAssemblyName);
+  A=ex.DefyMma.Web.Api;
+}
+const call=(fn,...args)=>{const r=JSON.parse(A[fn](...args));return r};
+// Calls that change the world are logged, so a save is the seed plus the list of calls.
+const MUT=new Set(['Advance','Send','Hire','Fire','Star','MakeOffer','Sign','AcceptCounter','Release','Book','Price','ProposeBout','PayDemands','DropBout']);
+function act(fn,...args){
+  const r=call(fn,...args);
+  if(MUT.has(fn)&&SAVE){SAVE.log.push([fn,args]);persist()}
+  return r;
+}
+function persist(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(SAVE))}catch(e){}}
+function refresh(){S=call('GetState');renderStatus()}
+
+/* ---------- shell ---------- */
+function renderStatus(){
+  if(!S){$('status').innerHTML='';return}
+  $('status').innerHTML=`
+    <div class="s"><span>Bank</span><b class="${S.money<50000?'neg-n':''}">${money(S.money)}</b></div>
+    <div class="s"><span>Weekly costs</span><b>${k$(S.weeklyCosts)}</b></div>
+    <div class="s"><span>Year ${S.year}</span><b>Week ${S.weekOfYear}</b></div>
+    <div class="s"><span>Reputation</span><b>${S.reputation}/100</b></div>
+    <div class="s"><span>Next event</span><b>${S.nextEvent?esc(S.nextEvent.name)+' &middot; '+(S.nextEvent.weeksOut<=0?'this week':S.nextEvent.weeksOut+' wk'):'None booked'}</b></div>
+    <div class="cta adv-btns"><button class="primary" data-adv="1">Next week</button><button data-adv="4">+4 weeks</button></div>`;
+  $('status').querySelectorAll('[data-adv]').forEach(b=>b.onclick=()=>advance(+b.dataset.adv));
+}
+function advance(n){
+  if(busy)return;busy=true;$('status').classList.add('spin');
+  setTimeout(()=>{
+    const r=act('Advance',n);busy=false;$('status').classList.remove('spin');
+    if(r.error){toast(r.error);return}
+    fresh=r.fresh;refresh();
+    const ran=fresh.some(x=>x.important&&/results|def\.|wins/i.test(x.text));
+    if(location.hash==='#hq'||!location.hash)route();else route();
+  },20);
+}
+function toast(msg){let box=$('toasts');if(!box){box=document.createElement('div');box.id='toasts';box.style.cssText='position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;display:grid;gap:8px;max-width:min(420px,calc(100vw - 32px))';document.body.appendChild(box)}const t=document.createElement('div');t.className='card';t.setAttribute('role','status');t.innerHTML=`<p style="margin:0">${esc(msg)}</p>`;box.appendChild(t);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>t.remove(),4200)}
+const head=(t,p,extra='')=>`<div class="head"><div><h1>${esc(t)}</h1>${p?`<p>${p}</p>`:''}</div>${extra}</div>`;
+app.addEventListener('click',e=>{
+  const f=e.target.closest('[data-pro]');if(f){location.hash='pro-'+f.dataset.pro;return}
+  const k=e.target.closest('[data-kid]');if(k){location.hash='kid-'+k.dataset.kid;return}
+  const c=e.target.closest('[data-camp]');if(c){location.hash='camp-'+c.dataset.camp;return}
+  const g=e.target.closest('[data-go]');if(g){location.hash=g.dataset.go}
+});
+
+/* ---------- HQ ---------- */
+function vHQ(){
+  const card=call('GetCard');
+  const res=S.hasResults?call('Results'):null;
+  const freshSet=new Set(fresh.map(x=>x.week+'|'+x.text));
+  app.innerHTML=head(S.name+' HQ',`Year ${S.year}, week ${S.weekOfYear}. Advance the calendar with the buttons up top. Everything runs on the real engine.`)+`
+  <div class="grid g21">
+    <section class="card news">
+      <div class="between"><h2>News</h2><button class="link" data-go="news">All news</button></div>
+      <div>${S.news.slice(0,14).map(n=>`<div class="n ${n.important?'imp':''} ${freshSet.has(n.week+'|'+n.text)?'fresh':''}"><time>${esc(n.label)}</time><p>${esc(n.text)}</p></div>`).join('')}</div>
+    </section>
+    <div class="grid" style="align-content:start">
+      <section class="card">
+        <div class="between"><h2>${card.none?'No event booked':esc(card.name)}</h2><button class="link" data-go="event">${card.none?'Book one':'Open card'}</button></div>
+        ${card.none?'<p class="muted" style="margin:0">Book a fight night to make money and build your fighters.</p>':`
+        <div class="muted small">${esc(card.venue)} &middot; week ${card.week} &middot; ${card.weeksOut} weeks out &middot; ${card.bouts.length} bouts</div>
+        <div class="list">${card.bouts.slice(0,4).map(b=>`<div class="item"><div class="t">${esc(b.a.lastName)} vs ${esc(b.b.lastName)}${b.title?' <span class="pill gold">Title</span>':''}</div><span class="muted small">Fans ${b.fans.score}</span></div>`).join('')}</div>
+        <div class="between"><span class="k">Projected profit</span><b class="big money ${card.money.profit>=0?'pos-n':'neg-n'}" style="font-size:30px">${money(card.money.profit)}</b></div>`}
+      </section>
+      ${res&&!res.none?`<section class="card"><div class="between"><h2>${esc(res.name)} results</h2><button class="link" data-go="results">Details</button></div>
+        <div class="list">${res.bouts.slice(0,4).map(b=>`<div class="item"><div class="small">${b.cancelled?esc(b.a.lastName+' vs '+b.b.lastName)+': cancelled':b.winner<0?'Draw':`<b>${esc((b.winner===0?b.a:b.b).lastName)}</b> def. ${esc((b.winner===0?b.b:b.a).lastName)}, ${esc(b.method)}`}</div></div>`).join('')}</div>
+        ${res.money?`<div class="between"><span class="k">Profit</span><b class="money ${res.money.profit>=0?'pos-n':'neg-n'}">${money(res.money.profit)}</b></div>`:''}</section>`:''}
+      <section class="card"><h2>The promotions</h2>
+        <div class="tbl"><table><thead><tr><th class="l">Promotion</th><th>Rep</th><th>Roster</th><th>Belts</th><th>Events</th></tr></thead><tbody>
+        ${S.promotions.slice().sort((a,b)=>b.reputation-a.reputation).map(p=>`<tr${p.isPlayer?' style="color:var(--gold)"':''}><td class="l">${esc(p.name)}</td><td>${p.reputation}</td><td>${p.roster}</td><td>${p.champions}</td><td>${p.eventsHeld}</td></tr>`).join('')}
+        </tbody></table></div></section>
+    </div>
+  </div>
+  <section class="card"><h2>Getting started</h2>
+    <div class="list">
+      <div class="item"><div>1. Send your two scouts to camps, then advance a few weeks to get reports.</div><button data-go="scouts">Scouts</button></div>
+      <div class="item"><div>2. Offer development deals to the best kids before the rival promotions do.</div><button data-go="prospects">Prospects</button></div>
+      <div class="item"><div>3. Book a fight night, offer bouts the fans want, and pay what fighters demand.</div><button data-go="event">Fight night</button></div>
+      <div class="item"><div>4. Re-sign fighters whose contracts run out, and sign free agents to fill divisions.</div><button data-go="fa">Free agents</button></div>
+    </div></section>`;
+}
+function vNews(){
+  app.innerHTML=head('News','The last 60 things that happened in the world.')+`<section class="card news">${S.news.map(n=>`<div class="n ${n.important?'imp':''}"><time>${esc(n.label)}</time><p>${esc(n.text)}</p></div>`).join('')}</section>`;
+}
+
+/* ---------- scouts ---------- */
+function vScouts(){
+  const sc=call('Scouts'),camps=call('Camps');
+  const opts=sel=>`<option value="">Home office</option>`+camps.map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.name)} (${esc(c.country)})</option>`).join('');
+  app.innerHTML=head('Scouts','Send scouts to camps. Each week they file reports on a few kids. Better scouts see more and read them more accurately, and each has a hidden lean.')+`
+  <section class="card"><h2>Your scouts</h2>
+    <div class="tbl"><table><thead><tr><th class="l">Scout</th><th class="l">Skill</th><th class="l">Reads best</th><th class="l">Knows</th><th>Kids/wk</th><th>Salary</th><th class="l">Assignment</th><th></th></tr></thead><tbody>
+    ${sc.mine.map(s=>`<tr><td class="l"><b>${esc(s.name)}</b></td><td class="l">${esc(s.skill)}</td><td class="l">${esc(s.specialty)}</td><td class="l">${esc(s.home)}</td><td>${s.kidsPerWeek}</td><td>${money(s.salary)}</td><td class="l"><select data-send="${s.index}" aria-label="Assign ${esc(s.name)}">${opts(s.campId)}</select>${s.campId?` <span class="muted small">${s.weeksAtCamp} wk</span>`:''}</td><td><button data-fire="${s.index}">Fire</button></td></tr>`).join('')}
+    </tbody></table></div></section>
+  <section class="card"><h2>Scouts for hire</h2>
+    <div class="tbl"><table><thead><tr><th class="l">Scout</th><th class="l">Skill</th><th class="l">Reads best</th><th class="l">Knows</th><th>Kids/wk</th><th>Salary</th><th></th></tr></thead><tbody>
+    ${sc.market.map(s=>`<tr><td class="l"><b>${esc(s.name)}</b></td><td class="l">${esc(s.skill)}</td><td class="l">${esc(s.specialty)}</td><td class="l">${esc(s.home)}</td><td>${s.kidsPerWeek}</td><td>${money(s.salary)}</td><td><button class="primary" data-hire="${s.index}">Hire</button></td></tr>`).join('')}
+    </tbody></table></div></section>`;
+  app.querySelectorAll('[data-send]').forEach(s=>s.onchange=()=>{if(!s.value)return;const r=act('Send',+s.dataset.send,s.value);toast(r.message||r.error);refresh();vScouts()});
+  app.querySelectorAll('[data-hire]').forEach(b=>b.onclick=()=>{const r=act('Hire',+b.dataset.hire);toast(r.message||r.error);refresh();vScouts()});
+  app.querySelectorAll('[data-fire]').forEach(b=>b.onclick=()=>{const r=act('Fire',+b.dataset.fire);toast(r.message||r.error);refresh();vScouts()});
+}
+
+/* ---------- camps ---------- */
+let campFilter='';
+function vCamps(){
+  const camps=call('Camps');
+  const countries=[...new Set(camps.map(c=>c.country))].sort();
+  const list=camps.filter(c=>!campFilter||c.country===campFilter);
+  app.innerHTML=head('Camps','Youth camps around the world. Kids aged 13 to 18 train here and fight amateur bouts.')+`
+  <div class="filters"><label class="k" for="cf">Country</label><select id="cf"><option value="">All</option>${countries.map(c=>`<option ${c===campFilter?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+  <section class="card"><div class="tbl"><table><thead><tr><th class="l">Camp</th><th class="l">Country</th><th class="l">Teaches</th><th class="l">Coaching</th><th>Kids</th><th>Seen</th><th class="l">Your scout</th></tr></thead><tbody>
+  ${list.map(c=>`<tr class="click" data-camp="${esc(c.id)}" tabindex="0"><td class="l"><b>${esc(c.name)}</b></td><td class="l">${esc(c.country)}</td><td class="l">${esc(c.style)}</td><td class="l">${esc(c.coaching)}</td><td>${c.kids}</td><td>${c.seen}</td><td class="l">${esc(c.scout||'')}</td></tr>`).join('')}
+  </tbody></table></div></section>`;
+  $('cf').onchange=e=>{campFilter=e.target.value;vCamps()};
+}
+function kidTable(rows){
+  return `<div class="tbl"><table><thead><tr><th class="l">Kid</th><th>Age</th><th class="l">Style</th><th class="l">Class</th><th>Amateur</th><th class="l">Potential</th><th class="l">Seen</th><th class="l">Status</th>${DEV?'<th>True POT</th>':''}</tr></thead><tbody>
+  ${rows.map(k=>`<tr class="click" data-kid="${esc(k.id)}" tabindex="0"><td class="l"><b>${k.starred?'&#9733; ':''}${esc(k.name)}</b><br><span class="muted small">${esc(k.camp||'')}</span></td><td>${k.age}</td><td class="l">${esc(k.style)}</td><td class="l">${esc(wcName(k.weightClass))}</td><td>${esc(k.amateur)}</td><td class="l">${k.potential?`<b style="color:var(--gold)">${esc(k.potential)}</b>`:'<span class="muted">?</span>'}</td><td class="l">${esc(k.confidence)}</td><td class="l">${k.mine?'<span class="pill gold">Yours</span>':k.signedWith?`<span class="pill bad">${esc(k.signedWith)}</span>`:k.offerPending?'<span class="pill">Offer sent</span>':k.rivalOffers?`<span class="pill bad">${k.rivalOffers} rival offer${k.rivalOffers>1?'s':''}</span>`:''}</td>${DEV?`<td>${k.truePotential}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
+}
+function vCamp(id){
+  const c=call('Camp',id,DEV);if(c.error){app.innerHTML=`<p class="err">${esc(c.error)}</p>`;return}
+  app.innerHTML=`<button class="link" data-go="camps" style="justify-self:start">Back to camps</button>`+head(c.name,`${esc(c.city)}, ${esc(c.country)}. Teaches ${esc(c.style)}. Coaching: ${esc(c.coaching)}.${c.scout?' Your scout here: '+esc(c.scout)+'.':' None of your scouts are here.'}`)+`<section class="card">${kidTable(c.kids)}</section>`;
+}
+function vProspects(){
+  const p=call('Prospects',DEV);
+  app.innerHTML=head('Prospects','The best kids your scouts have seen, and the ones you have signed.')+`
+  <section class="card"><h2>Signed to you</h2>${p.signed.length?kidTable(p.signed.map(x=>x.row)):'<p class="muted" style="margin:0">Nobody yet. Find a kid below and make an offer.</p>'}</section>
+  <section class="card"><h2>Best kids scouted</h2>${p.top.length?kidTable(p.top):'<p class="muted" style="margin:0">No reports yet. Send scouts to camps and advance a week.</p>'}</section>`;
+}
+let offerState={};
+function vKid(id){
+  const r=call('Report',id,DEV);if(r.error){app.innerHTML=`<p class="err">${esc(r.error)}</p>`;return}
+  const k=r.row,camps=call('Camps');
+  const o=offerState[id]||(offerState[id]={stipend:r.asking,move:'',promise:''});
+  const prev=k.signedWith?null:call('PreviewOffer',id,o.stipend,o.move,o.promise);
+  app.innerHTML=`<button class="link" data-go="prospects" style="justify-self:start">Back to prospects</button>`+head(k.name,`${k.age}, ${esc(k.style)}, ${esc(wcName(k.weightClass))}, ${esc(r.stance)}, ${ht(r.heightCm)}. ${esc(k.camp||'')}${r.campCity?' in '+esc(r.campCity):''}. Amateur record ${esc(k.amateur)}.`,`<button id="star">${k.starred?'&#9733; Watching':'&#9734; Watch'}</button>`)+`
+  <div class="grid g2">
+    <section class="card"><h2>Scouting report</h2>
+      ${k.looks?`<div class="stats"><div class="stat"><span class="k">Potential</span><span class="big" style="color:var(--gold)">${esc(k.potential)}</span></div><div class="stat"><span class="k">Confidence</span><span class="big" style="font-size:28px">${esc(k.confidence)}</span></div><div class="stat"><span class="k">Looks</span><span class="big" style="font-size:28px">${k.looks}</span></div></div>
+      ${k.potLo!=null?`<div class="range"><div class="span" style="left:${k.potLo}%;width:${Math.max(1,k.potHi-k.potLo)}%"></div>${DEV?`<div class="tru" style="left:${k.truePotential}%"></div>`:''}</div>`:''}
+      <div>${r.groups.map(g=>`<div class="arow wide"><span class="muted">${g.name}</span><div class="range" style="height:10px">${g.lo!=null?`<div class="span" style="left:${g.lo}%;width:${Math.max(1,g.hi-g.lo)}%"></div>`:''}${DEV&&g.truth!=null?`<div class="tru" style="left:${g.truth}%"></div>`:''}</div><b>${g.lo!=null?g.lo+'-'+g.hi:'?'}</b></div>`).join('')}</div>
+      <div>${r.traits.length?r.traits.map(t=>`<span class="pill gold" title="${esc(t.line)}">${esc(t.name)}</span>`).join(''):'<span class="pill hid">No traits spotted yet</span>'}${DEV&&k.trueTraits?`<div class="small" style="color:var(--gold);margin-top:6px">True traits: ${esc(k.trueTraits.join(', ')||'none')} &middot; true potential ${k.truePotential}</div>`:''}</div>
+      ${r.report?`<div class="report"><p>"${esc(r.report)}"</p><p class="muted small">${esc(r.lastScout)}, ${esc(r.lastSeen)}</p></div>`:''}`:'<p class="muted" style="margin:0">None of your scouts have seen this kid yet.</p>'}
+    </section>
+    <section class="card"><h2>Development deal</h2>
+      ${k.signedWith?`<p style="margin:0">Signed with <b>${esc(r.deal.promotion)}</b> at ${money(r.deal.weeklyStipend)} a week.</p>`:`
+      <p class="muted small" style="margin:0">The family is asking about ${money(r.asking)} a week. ${r.offers.length?'Offers on the table: '+r.offers.map(x=>esc(x.promotion)+(x.mine?' ('+money(x.stipend)+'/wk)':'')).join(', ')+'.':''}</p>
+      <div><label class="k" for="st">Weekly stipend: <b style="color:var(--ink)">${money(o.stipend)}</b></label><input type="range" id="st" min="${Math.round(r.asking*0.3/10)*10}" max="${Math.round(r.asking*3/10)*10}" step="10" value="${o.stipend}"></div>
+      <div class="row"><label class="k" for="mv">Train at</label><select id="mv"><option value="">Stay at ${esc(k.camp||'their camp')}</option>${camps.filter(c=>c.id!==k.campId).map(c=>`<option value="${esc(c.id)}" ${c.id===o.move?'selected':''}>${esc(c.name)} (${esc(c.coaching)})</option>`).join('')}</select></div>
+      <div class="row"><label class="k" for="pm">Promise</label><select id="pm"><option value="">None</option><option value="main" ${o.promise==='main'?'selected':''}>Main event by 23</option><option value="title" ${o.promise==='title'?'selected':''}>Title shot by 25</option></select></div>
+      ${prev&&!prev.error?`<div class="answer"><div class="between"><span class="k">They would be</span><b>${esc(prev.interest)}</b></div>${prev.reasons.map(x=>`<div class="small">${x.value>=0?'<span class="pos-n">+</span>':'<span class="neg-n">-</span>'} ${esc(x.reason)}</div>`).join('')}</div>`:prev?`<p class="err">${esc(prev.message||prev.error)}</p>`:''}
+      <div class="row"><button class="primary" id="send" ${prev&&prev.ok===false?'disabled':''}>Send offer</button><span class="muted small">They answer within two weeks.</span></div>`}
+    </section>
+  </div>`;
+  $('star').onclick=()=>{act('Star',id);vKid(id)};
+  if(!k.signedWith){
+    $('st').oninput=e=>{o.stipend=+e.target.value;vKid(id);$('st').focus()};
+    $('mv').onchange=e=>{o.move=e.target.value;vKid(id)};
+    $('pm').onchange=e=>{o.promise=e.target.value;vKid(id)};
+    $('send').onclick=()=>{const r2=act('MakeOffer',id,o.stipend,o.move,o.promise);toast(r2.message||r2.error);refresh();vKid(id)};
+  }
+}
+
+/* ---------- pros ---------- */
+function proTable(rows,opts={}){
+  return `<div class="tbl"><table><thead><tr><th class="l">Fighter</th><th>Age</th><th>Record</th><th class="l">Style</th>${opts.wc?'<th class="l">Class</th>':''}<th>OVR</th><th>Hype</th><th class="l">${opts.asking?'Asking':'Contract'}</th><th class="l">Status</th></tr></thead><tbody>
+  ${rows.map(f=>`<tr class="click" data-pro="${esc(f.id)}" tabindex="0"><td class="l"><b>${esc(f.name)}</b>${f.champion?' <span class="pill gold">Champ</span>':''}${opts.promo&&f.promotion?`<br><span class="muted small">${esc(f.promotion)}</span>`:''}</td><td>${f.age}</td><td>${esc(f.record)}</td><td class="l">${esc(f.style)}</td>${opts.wc?`<td class="l">${esc(wcName(f.weightClass))}</td>`:''}<td>${f.ovr}</td><td>${f.hype}</td><td class="l">${opts.asking?money(f.asking)+' to show':f.contract?`${f.contract.fightsLeft} left, ${k$(f.contract.show)}+${k$(f.contract.win)}`:'Free agent'}</td><td class="l">${f.contract&&f.contract.fightsLeft<=0?'<span class="pill bad">Contract up</span>':f.available?'<span class="pill">Ready</span>':`<span class="pill hid">Out ${f.outWeeks} wk</span>`}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function vRoster(){
+  const r=call('Roster');
+  const groups=WC.map(w=>[w,r.filter(f=>f.weightClass===w)]).filter(g=>g[1].length);
+  app.innerHTML=head('Roster',`${r.length} fighters under contract. Click a fighter for their profile, contract talks and an exhibition fight.`)+groups.map(([w,l])=>`<section class="card"><h2>${wcName(w)}</h2>${proTable(l)}</section>`).join('');
+}
+let faWc='';
+function vFA(){
+  const l=call('FreeAgents',faWc);
+  app.innerHTML=head('Free agents','Unsigned pros. Agents price their fighter from ability, hype and record.')+`
+  <div class="filters"><label class="k" for="fw">Class</label><select id="fw"><option value="">All</option>${WC.map(w=>`<option value="${w}" ${w===faWc?'selected':''}>${wcName(w)}</option>`).join('')}</select></div>
+  <section class="card">${proTable(l,{wc:true,asking:true})}</section>`;
+  $('fw').onchange=e=>{faWc=e.target.value;vFA()};
+}
+let rkWc='Lightweight';
+function vRankings(){
+  const l=call('Rankings',rkWc);
+  app.innerHTML=head('Rankings','Elo-based rankings per promotion. Belts start vacant.')+`
+  <div class="filters"><label class="k" for="rw">Class</label><select id="rw">${WC.map(w=>`<option value="${w}" ${w===rkWc?'selected':''}>${wcName(w)}</option>`).join('')}</select></div>
+  <div class="grid g2">${l.map(p=>`<section class="card"><div class="between"><h2 ${p.isPlayer?'style="color:var(--gold)"':''}>${esc(p.name)}</h2><span class="muted small">${p.champion?'':'Title vacant'}</span></div>
+    <div class="list">${p.fighters.map((f,i)=>`<div class="item"><div><button class="link" data-pro="${esc(f.id)}">${f.id===p.champion?'C':(i+1)+'.'} ${esc(f.name)}</button> <span class="muted small">${esc(f.record)}</span></div><span class="muted small">OVR ${f.ovr} &middot; Elo ${f.elo}</span></div>`).join('')||'<p class="muted">Nobody in this class.</p>'}</div></section>`).join('')}</div>`;
+  $('rw').onchange=e=>{rkWc=e.target.value;vRankings()};
+}
+let signState={},lastTalk={};
+function vPro(id){
+  const f=call('Fighter',id);if(f.error){app.innerHTML=`<p class="err">${esc(f.error)}</p>`;return}
+  const r=f.row;
+  const s=signState[id]||(signState[id]={show:r.asking,win:r.asking,fights:f.preferredLength});
+  const groups={Striking:[],Grappling:[],Physical:[],Mental:[]};f.attrs.forEach(a=>groups[a.group].push(a));
+  const lab=x=>x.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()).replace('Fight I Q','Fight IQ');
+  const roster=call('Roster').filter(x=>x.id!==id);
+  app.innerHTML=`<button class="link" data-go="roster" style="justify-self:start">Back to roster</button>`+head(f.display,`${r.age}, ${esc(f.hometown)}. ${esc(r.style)}, ${esc(wcName(r.weightClass))}, ${esc(f.stance)}, ${ht(f.heightCm)}, ${Math.round(f.reachCm/2.54)}" reach. ${r.promotion?esc(r.promotion):'Free agent'}.`)+`
+  <div class="stats card" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+    <div class="stat"><span class="k">Record</span><span class="big">${esc(r.record)}</span></div>
+    <div class="stat"><span class="k">Overall</span><span class="big">${r.ovr}</span></div>
+    <div class="stat"><span class="k">Hype</span><span class="big">${r.hype}</span></div>
+    <div class="stat"><span class="k">Elo</span><span class="big">${r.elo}</span></div>
+  </div>
+  <div class="grid g21">
+    <section class="card"><h2>Ratings</h2><div class="attrs">${Object.entries(groups).map(([g,l])=>`<div style="display:grid;gap:6px"><h3>${g}</h3>${l.map(a=>`<div class="arow"><span class="muted">${lab(a.id)}</span><div class="meter ${a.value>=80?'gold':''}"><i style="width:${a.value}%"></i></div><b>${a.value}</b></div>`).join('')}</div>`).join('')}</div></section>
+    <div class="grid" style="align-content:start">
+      <section class="card"><h2>Contract</h2>
+        ${r.contract?`<p style="margin:0">${r.contract.fightsLeft} fights left at ${money(r.contract.show)} to show, ${money(r.contract.win)} to win.</p>`:'<p style="margin:0">No contract.</p>'}
+        <p class="muted small" style="margin:0">Agent asks ${money(r.asking)} to show and to win. Prefers ${f.preferredLength}-fight deals. ${esc(f.attitude)}</p>
+        ${r.promotion&&!r.mine?`<p class="muted small" style="margin:0">Signed with ${esc(r.promotion)}.</p>`:`
+        <div><label class="k" for="ss">Show money: <b style="color:var(--ink)">${money(s.show)}</b></label><input type="range" id="ss" min="${Math.max(500,Math.round(r.asking*0.4/100)*100)}" max="${Math.round(r.asking*2/100)*100}" step="100" value="${s.show}"></div>
+        <div><label class="k" for="sw">Win bonus: <b style="color:var(--ink)">${money(s.win)}</b></label><input type="range" id="sw" min="0" max="${Math.round(r.asking*2/100)*100}" step="100" value="${s.win}"></div>
+        <div><label class="k" for="sf">Fights: <b style="color:var(--ink)">${s.fights}</b></label><input type="range" id="sf" min="1" max="8" value="${s.fights}"></div>
+        <div class="row"><button class="primary" id="sign">${r.mine?'Offer new deal':'Offer contract'}</button>${r.mine?'<button id="rel">Release</button>':''}</div>
+        ${lastTalk[id]?`<div class="answer"><q>${esc(lastTalk[id].message)}</q>${lastTalk[id].answer==='Counter'?'<button id="acc" style="justify-self:start">Accept their counter</button>':''}</div>`:''}`}
+      </section>
+      ${f.wants.length||f.rivals.length?`<section class="card"><h2>What they want</h2>${f.wants.map(w=>`<p style="margin:0">${esc(w)}</p>`).join('')}${f.rivals.length?`<div><span class="k">Rivalries</span><div>${f.rivals.map(x=>`<button class="link" data-pro="${esc(x.id)}">${esc(x.name)}</button> <span class="muted small">heat ${x.heat}</span>`).join('<br>')}</div></div>`:''}</section>`:''}
+      ${f.arcs.length||f.calledOut?`<section class="card"><h2>Storylines</h2>${f.calledOut?`<p style="margin:0">Has called out <b>${esc(f.calledOut)}</b>.</p>`:''}${f.arcs.map(a=>arcCard(a)).join('')}</section>`:''}
+      <section class="card"><h2>Fight history</h2>${f.fights.length?`<div class="tbl"><table><tbody>${f.fights.map(x=>`<tr><td class="l"><span class="pill ${x.result==='W'?'gold':x.result==='L'?'bad':''}">${esc(x.result)}</span></td><td class="l">${x.opponentId?`<button class="link" data-pro="${esc(x.opponentId)}">${esc(x.opponent)}</button>`:esc(x.opponent)}</td><td class="l" style="white-space:normal">${esc(x.method)}, R${x.round}${x.title?' · Title':''}${x.upset?' · Upset':''}</td><td class="l muted small">${esc(x.event)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small" style="margin:0">No fights in this save yet. The record above is from before the game started.</p>'}</section>
+      <section class="card"><h2>Exhibition</h2><p class="muted small" style="margin:0">Run a live fight against anyone on your roster. It doesn't count and changes nothing.</p>
+        <div class="row"><select id="exo" aria-label="Opponent">${roster.map(x=>`<option value="${esc(x.id)}" ${x.weightClass===r.weightClass?'':''}>${esc(x.name)} (${esc(wcName(x.weightClass))}, ${x.ovr})</option>`).sort((a,b)=>a.includes(wcName(r.weightClass))?-1:1).join('')}</select><button id="exb">Fight</button></div></section>
+    </div>
+  </div>`;
+  if($('ss')){
+    $('ss').oninput=e=>{s.show=+e.target.value;vPro(id);$('ss').focus()};
+    $('sw').oninput=e=>{s.win=+e.target.value;vPro(id);$('sw').focus()};
+    $('sf').oninput=e=>{s.fights=+e.target.value;vPro(id);$('sf').focus()};
+    $('sign').onclick=()=>{const t=act('Sign',id,s.show,s.win,s.fights);lastTalk[id]=t.error?{message:t.error}:t;if(t.answer==='Accepted'){toast(t.message);delete lastTalk[id]}refresh();vPro(id)};
+    if($('acc'))$('acc').onclick=()=>{const t=act('AcceptCounter');toast(t.message||t.error);delete lastTalk[id];refresh();vPro(id)};
+    if($('rel'))$('rel').onclick=()=>{if($('rel').dataset.sure){const t=act('Release',id);toast(t.message||t.error);refresh();location.hash='roster'}else{$('rel').dataset.sure=1;$('rel').textContent='Click again to release'}};
+  }
+  $('exb').onclick=()=>{const fx=call('Exhibition',id,$('exo').value,3,Math.floor(Math.random()*1e9));if(fx.error){toast(fx.error);return}FIGHT=fx;location.hash='fight'};
+}
+
+/* ---------- fight night ---------- */
+let pending=null,payState=null;
+function vEvent(){
+  const c=call('GetCard');
+  if(c.none){
+    const v=call('Venues');
+    app.innerHTML=head('Fight night','No event booked. Pick a date, a venue and a ticket price.')+`
+    <section class="card form">
+      <label><span class="k">Weeks from now</span><input type="number" id="bw" min="2" max="26" value="4"></label>
+      <label><span class="k">Venue</span><select id="bv">${v.map(x=>`<option value="${x.index}" ${x.unlocked?'':'disabled'}>${esc(x.name)}: ${x.capacity.toLocaleString()} seats, ${k$(x.rent)} rent, ${k$(x.production)} production${x.unlocked?'':' (needs reputation '+x.minReputation+')'}</option>`).join('')}</select></label>
+      <label><span class="k">Ticket price ($)</span><input type="number" id="bt" min="10" max="500" value="40"></label>
+      <label class="toggle" for="bp" style="color:var(--ink)"><input type="checkbox" id="bp" ${S.ppvUnlocked?'':'disabled'}> Sell on pay-per-view${S.ppvUnlocked?'':' (needs reputation 45)'}</label>
+      <button class="primary" id="book" style="justify-self:start">Book it</button>
+    </section>`;
+    $('book').onclick=()=>{const r=act('Book',+$('bw').value,+$('bv').value,+$('bt').value,$('bp').checked,50);toast(r.message||r.error);refresh();vEvent()};
+    return;
+  }
+  const wants=call('Wants','');
+  const m=c.money;
+  app.innerHTML=head(c.name,`${esc(c.venue)}, week ${c.week}, ${c.weeksOut} weeks out. The event runs when the calendar reaches it.`)+`
+  <div class="grid g21">
+    <div class="grid" style="align-content:start">
+      <section class="card"><h2>The card</h2>
+        ${c.bouts.length?`<div class="list">${c.bouts.map((b,i)=>`<div style="display:grid;gap:6px;padding:10px 0;border-top:${i?'1px solid var(--line)':'0'}"><div class="between"><div><span class="k">${i===0?'Main event':i===1?'Co-main':'Bout '+(i+1)}${b.title?' &middot; Title':''} &middot; ${wcName(b.weightClass)} &middot; ${b.rounds} rds</span><div class="t"><button class="link" data-pro="${esc(b.a.id)}">${esc(b.a.name)}</button> (${esc(b.a.record)}) vs <button class="link" data-pro="${esc(b.b.id)}">${esc(b.b.name)}</button> (${esc(b.b.record)})</div></div>${b.extra?`<span class="pill">+${k$(b.extra)}</span>`:''}</div><div class="muted small">Odds ${esc(b.a.lastName)} ${esc(b.oddsA)} / ${esc(b.b.lastName)} ${esc(b.oddsB)}</div>${fanBar(b.fans)}</div>`).join('')}</div>`:'<p class="muted" style="margin:0">No bouts yet. Offer one from the list of fights fans want, or build your own below.</p>'}
+      </section>
+      ${pending?pendingPanel():''}
+      <section class="card"><h2>Offer a bout</h2>
+        ${boutBuilder()}
+      </section>
+      <section class="card"><h2>Fights the fans want</h2>
+        <div class="list">${wants.fights.map((x,i)=>`<div style="display:grid;gap:4px;padding:8px 0;border-top:${i?'1px solid var(--line)':'0'}"><div class="between"><b>${esc(x.a.name)} vs ${esc(x.b.name)}</b><button data-offer="${esc(x.a.id)}|${esc(x.b.id)}">Offer</button></div>${fanBar(x.fans)}</div>`).join('')||'<p class="muted">Sign more fighters to get matchups.</p>'}</div>
+        ${wants.asks.length?`<h3>What your fighters are asking for</h3><div class="list">${wants.asks.map(a=>`<div class="item"><div><button class="link" data-pro="${esc(a.id)}">${esc(a.name)}</button><div class="muted small">${esc(a.wants.join('; '))}</div></div></div>`).join('')}</div>`:''}
+      </section>
+    </div>
+    <section class="card"><h2>Projected money</h2>
+      <div class="big money ${m.profit>=0?'pos-n':'neg-n'}">${money(m.profit)}</div>
+      <div><div class="between small"><span class="k">Seats sold</span><b>${m.attendance.toLocaleString()} of ${c.capacity.toLocaleString()}</b></div><div class="meter ${m.attendance/c.capacity>.85?'good':'gold'}"><i style="width:${Math.min(100,m.attendance/c.capacity*100)}%"></i></div></div>
+      <table class="pl"><tbody>
+        ${[['Gate',m.gate],['PPV ('+m.ppvBuys.toLocaleString()+' buys)',m.ppvRevenue],['TV rights',m.tvRights],['Sponsors',m.sponsors],['Merch',m.merch]].filter(x=>x[1]||x[0]==='Gate').map(x=>`<tr><td>${x[0]}</td><td class="money pos-n">${money(x[1])}</td></tr>`).join('')}
+        ${[['Purses',m.purses],['Win bonuses',m.winBonuses],['Night bonuses',m.performanceBonuses],['Venue rent',m.venueRent],['Production',m.production],['Travel',m.travel],['Refunds',m.refunds]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money neg-n">${money(-x[1])}</td></tr>`).join('')}
+        <tr class="tot"><td>Profit</td><td class="money">${money(m.profit)}</td></tr></tbody></table>
+      <div><label class="k" for="tp">Ticket price: <b style="color:var(--ink)">$${c.ticket}</b></label><input type="range" id="tp" min="10" max="250" step="5" value="${c.ticket}"></div>
+      <label class="toggle" for="pp" style="color:var(--ink)"><input type="checkbox" id="pp" ${c.ppv?'checked':''} ${S.ppvUnlocked?'':'disabled'}> Pay-per-view at $${c.ppvPrice}${S.ppvUnlocked?'':' (needs reputation 45)'}</label>
+      <button id="go" class="primary">Advance to fight night (${c.weeksOut} wk)</button>
+      ${S.hasResults?'<button data-go="results">Last results</button>':''}
+    </section>
+  </div>`;
+  let tpT=null;
+  $('tp').oninput=e=>{clearTimeout(tpT);const v=+e.target.value;tpT=setTimeout(()=>{act('Price',v,$('pp').checked,c.ppvPrice);vEvent();$('tp').focus()},150)};
+  $('pp').onchange=e=>{act('Price',c.ticket,e.target.checked,c.ppvPrice);vEvent()};
+  $('go').onclick=()=>{advance(Math.max(1,c.weeksOut));setTimeout(()=>{location.hash='results'},60)};
+  app.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.offer.split('|');propose(x,y,false)});
+  wireBuilder();wirePending();
+}
+function fanBar(fi){return `<div class="fanbar"><div class="meter ${fi.score>=80?'gold':fi.score>=60?'red':''}"><i style="width:${fi.score}%"></i></div><b class="money">${fi.score}</b></div><div class="reasons">${esc(fi.label)}${fi.reasons.length?' &middot; '+esc(fi.reasons.join(', ')):''}</div>`}
+let bb={a:'',b:'',title:false};
+function boutBuilder(){
+  const r=call('Roster').filter(f=>f.available&&(!f.contract||f.contract.fightsLeft>0));
+  if(!bb.a&&r[0])bb.a=r[0].id;
+  const A0=r.find(f=>f.id===bb.a);
+  const opp=r.filter(f=>A0&&f.weightClass===A0.weightClass&&f.id!==bb.a);
+  if(!opp.find(f=>f.id===bb.b))bb.b=opp[0]?.id||'';
+  return `<div class="row"><select id="ba" aria-label="Fighter">${r.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.a?'selected':''}>${esc(f.name)} (${esc(wcName(f.weightClass))}, ${esc(f.record)})</option>`).join('')}</select><span class="vs" style="padding:0">VS</span><select id="bo" aria-label="Opponent">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(f.name)} (${esc(f.record)}, OVR ${f.ovr})</option>`).join('')||'<option value="">Nobody available in this class</option>'}</select></div>
+  <div class="row"><label class="toggle" for="bt2" style="color:var(--ink)"><input type="checkbox" id="bt2" ${bb.title?'checked':''}> Title fight</label><button class="primary" id="bgo" ${bb.b?'':'disabled'}>Offer bout</button></div>
+  <p class="note" style="margin:0">Only fighters cleared to fight are listed.</p>`;
+}
+function wireBuilder(){
+  $('ba').onchange=e=>{bb.a=e.target.value;bb.b='';vEvent()};
+  $('bo').onchange=e=>{bb.b=e.target.value};
+  $('bt2').onchange=e=>{bb.title=e.target.checked};
+  $('bgo').onclick=()=>propose(bb.a,bb.b,bb.title);
+}
+function propose(a,b,title){
+  const r=act('ProposeBout',a,b,title);
+  if(r.error){toast(r.error);return}
+  pending=r;payState={a:r.a.extra,b:r.b.extra};
+  if(r.booked===true){toast('Booked. Both fighters are in.');pending=null}
+  refresh();vEvent();
+}
+function pendingPanel(){
+  const p=pending;
+  const ans=x=>`<div class="answer"><div class="between"><b>${esc(x.name)}</b><span class="pill ${x.stance==='Accept'?'gold':x.stance==='Decline'?'bad':''}">${x.stance==='Accept'?(x.wanted?'Wants it':'In'):x.stance==='Demand'?'Wants +'+money(x.extra):'Declines'}</span></div><q>${esc(x.line)}</q></div>`;
+  return `<section class="card"><h2>Their answers</h2>${fanBar(p.fans)}${ans(p.a)}${ans(p.b)}
+  ${p.declined?'<p class="muted" style="margin:0">Not booked. Try someone else, or ask again another week.</p><button id="pclose" style="justify-self:start">OK</button>':p.pending?`
+    ${[['a',p.a],['b',p.b]].filter(([,x])=>x.stance==='Demand').map(([k,x])=>`<div><label class="k" for="pay${k}">Pay ${esc(x.name.split(' ').slice(-1)[0])}: <b style="color:var(--ink)">${money(payState[k])}</b> of ${money(x.extra)} asked${x.mercenary?' (wants every dollar)':''}</label><input type="range" id="pay${k}" min="0" max="${x.extra}" step="100" value="${payState[k]}"></div>`).join('')}
+    <div class="row"><button class="primary" id="ppay">Pay and book</button><button id="pdrop">Walk away</button></div>`:''}</section>`;
+}
+function wirePending(){
+  if(!pending)return;
+  if($('pclose'))$('pclose').onclick=()=>{pending=null;vEvent()};
+  ['a','b'].forEach(k=>{if($('pay'+k))$('pay'+k).oninput=e=>{payState[k]=+e.target.value;e.target.previousElementSibling.querySelector('b').textContent=money(payState[k])}});
+  if($('ppay'))$('ppay').onclick=()=>{const r=act('PayDemands',pending.a.stance==='Demand'?payState.a:0,pending.b.stance==='Demand'?payState.b:0);toast(r.message||r.error);pending=null;refresh();vEvent()};
+  if($('pdrop'))$('pdrop').onclick=()=>{act('DropBout');pending=null;vEvent()};
+}
+function vResults(){
+  const r=call('Results');
+  if(r.none){app.innerHTML=head('Results','You haven\'t held an event yet.');return}
+  const m=r.money;
+  app.innerHTML=head(r.name+' results',`${esc(r.venue)}, week ${r.week}.`)+`
+  <div class="grid g21">
+    <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`${esc((b.winner===0?b.a:b.b).name)} def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div><div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}</div></div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
+    ${m?`<section class="card"><h2>Money</h2><div class="big money ${m.profit>=0?'pos-n':'neg-n'}">${money(m.profit)}</div><table class="pl"><tbody>
+      ${[['Gate ('+m.attendance.toLocaleString()+' fans)',m.gate],['PPV',m.ppvRevenue],['TV rights',m.tvRights],['Sponsors',m.sponsors],['Merch',m.merch]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money pos-n">${money(x[1])}</td></tr>`).join('')}
+      ${[['Purses',m.purses],['Win bonuses',m.winBonuses],['Night bonuses',m.performanceBonuses],['Venue rent',m.venueRent],['Production',m.production],['Travel',m.travel],['Refunds',m.refunds]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money neg-n">${money(-x[1])}</td></tr>`).join('')}
+      <tr class="tot"><td>Profit</td><td class="money">${money(m.profit)}</td></tr></tbody></table></section>`:''}
+  </div>`;
+  app.querySelectorAll('[data-watch]').forEach(b=>b.onclick=()=>{const fx=call('Watch',+b.dataset.watch);if(fx.error){toast(fx.error);return}FIGHT=fx;location.hash='fight'});
+}
+
+/* ---------- fight viewer ---------- */
+let FIGHT=null,fidx=0,ftimer=null,fpaused=false,fspeed=1,fpos='D',fdone=false;
+const gp={Guard:'guard',HalfGuard:'half guard',SideControl:'side control',Mount:'mount',BackControl:'back control'};
+function vFight(){
+  clearTimeout(ftimer);
+  if(!FIGHT){app.innerHTML=head('Fight','Pick a bout to watch from the results, or run an exhibition from a fighter profile.');return}
+  const F=FIGHT;
+  app.innerHTML=head(F.live?'Exhibition':'Replay',F.live?'Simulated live by the engine. Doesn\'t count.':'From the last fight night.',`<div class="row"><div class="seg" role="group" aria-label="Speed"><button id="sp1">Live</button><button id="sp4">Fast</button><button id="spx">Result</button></div><button id="play">Pause</button></div>`)+`
+  <div class="fv">
+    <section class="card">
+      <div class="names"><div class="cr"><div class="nm">${esc(F.a.first)}<br>${esc(F.a.last)}</div><small>${F.a.nick?'"'+esc(F.a.nick)+'" &middot; ':''}${esc(F.a.rec)}</small></div><div class="vs">VS</div><div class="cb"><div class="nm">${esc(F.b.first)}<br>${esc(F.b.last)}</div><small>${F.b.nick?'"'+esc(F.b.nick)+'" &middot; ':''}${esc(F.b.rec)}</small></div></div>
+      <div class="tape">${[['Age',F.a.age,F.b.age],['Height',ht(F.a.h),ht(F.b.h)],['Reach',Math.round(F.a.reach/2.54)+'"',Math.round(F.b.reach/2.54)+'"'],['Stance',F.a.stance,F.b.stance],['Style',F.a.style,F.b.style],['From',F.a.home,F.b.home]].map(r=>`<div class="trow"><span>${esc(r[1])}</span><em>${r[0]}</em><span>${esc(r[2])}</span></div>`).join('')}
+      ${['Striking','Grappling','Physical','Mental'].map((n,i)=>`<div class="trow"><div class="meter bl"><i style="width:${F.a.ovr[i]}%"></i></div><em>${n} ${F.a.ovr[i]}&middot;${F.b.ovr[i]}</em><div class="meter br"><i style="width:${F.b.ovr[i]}%"></i></div></div>`).join('')}
+      <div class="trow"><div class="meter bl"><i style="width:${F.a.hype}%"></i></div><em>Hype</em><div class="meter br"><i style="width:${F.b.hype}%"></i></div></div></div>
+      <div class="hud">
+        <div class="hm" id="mA"></div>
+        <div><svg class="oct" viewBox="0 0 150 150" aria-label="Octagon view"><polygon points="44,6 106,6 144,44 144,106 106,144 44,144 6,106 6,44" fill="var(--panel2)" stroke="#3a404a" stroke-width="3"/><circle cx="75" cy="75" r="22" fill="none" stroke="var(--line)" stroke-width="2"/><g id="dots"><circle id="dA" r="11" fill="var(--red)" stroke="var(--bg)" stroke-width="3" style="transition:cx .5s,cy .5s" cx="50" cy="75"/><circle id="dB" r="11" fill="var(--blue)" stroke="var(--bg)" stroke-width="3" style="transition:cx .5s,cy .5s" cx="100" cy="75"/></g></svg><div class="pos" id="pos">Standing</div></div>
+        <div class="hm right" id="mB"></div>
+      </div>
+      <div class="clock" id="clock">R1 5:00<small>Round 1 of ${F.rounds}</small></div>
+    </section>
+    <section class="card feedcard"><div class="feedhead"><h2>Live feed</h2><span class="hm">${F.live?'Exhibition':'Replay'}</span></div><div class="feed" id="feed"></div></section>
+  </div>`;
+  const setSpeed=(v,id)=>{fspeed=v;['sp1','sp4','spx'].forEach(x=>$(x).classList.toggle('on',x===id));if(v===0)fskip();else if(!fpaused&&!fdone)ftick()};
+  $('sp1').onclick=()=>setSpeed(1,'sp1');$('sp4').onclick=()=>setSpeed(4,'sp4');$('spx').onclick=()=>setSpeed(0,'spx');
+  $(fspeed===1?'sp1':fspeed===4?'sp4':'spx').classList.add('on');
+  $('play').onclick=()=>{if(fdone){fstart();return}fpaused=!fpaused;$('play').textContent=fpaused?'Play':'Pause';if(!fpaused)ftick()};
+  fstart();
+}
+function fstart(){clearTimeout(ftimer);fidx=0;fpaused=false;fdone=false;fpos='D';$('feed').innerHTML='';$('play').textContent='Pause';meters(FIGHT.live?[100,100,0,0]:null);oct('D');if(fspeed===0)fskip();else ftick()}
+function meters(s){
+  const L=FIGHT.a.last,R=FIGHT.b.last;
+  if(!s){$('mA').innerHTML=esc(L);$('mB').innerHTML=esc(R);return}
+  const m=(g,d,r)=>`Gas<div class="meter gas ${r?'br':'bl'}"><i style="width:${g}%"></i></div>Damage<div class="meter dmg ${r?'br':'bl'}"><i style="width:${Math.min(100,d)}%"></i></div>`;
+  $('mA').innerHTML=esc(L)+'<br>'+m(s[0],s[2],0);$('mB').innerHTML=esc(R)+'<br>'+m(s[1],s[3],1);
+}
+function inferPos(e){
+  if(e.p)return e.p;
+  const k=e.k;
+  if(k==='RoundStart'||k==='ClinchBroken'||k==='StoodUp'||k==='RefereeStandUp')fpos='D';
+  else if(k==='ClinchEntered')fpos='C';
+  else if(k==='TakedownLanded'||k==='Sweep')fpos='G'+e.a+'Guard';
+  else if(k==='PositionAdvanced'&&gp[e.d])fpos='G'+e.a+e.d;
+  else if(k==='SubmissionLocked'&&fpos==='D')fpos='G'+e.a+'Guard';
+  return fpos;
+}
+function oct(p){
+  let a=[50,75],b=[100,75],label='Standing';
+  if(p==='C'){a=[112,58];b=[124,74];label='Clinch, against the fence'}
+  else if(p&&p[0]==='G'){const top=p[1]==='0'?0:1,g=p.slice(2);const t=[78,72],u=[82,84];if(top===0){a=t;b=u}else{b=t;a=u}label=(top===0?FIGHT.a:FIGHT.b).last+' on top, '+(gp[g]||g)}
+  $('dA').setAttribute('cx',a[0]);$('dA').setAttribute('cy',a[1]);$('dB').setAttribute('cx',b[0]);$('dB').setAttribute('cy',b[1]);$('pos').textContent=label;
+}
+function fline(e){
+  const feed=$('feed');if(!feed)return;let h='';
+  if(e.k==='RoundStart')h=`<div class="rnd">${esc(e.x)}</div>`;
+  else if(e.k==='CornerAdvice')h=`<div class="adv">${esc(e.x)}</div>`;
+  else if(e.k==='FightStart'||e.k==='Scorecards')h=`<div class="ln i1"><time></time><p>${esc(e.x)}</p></div>`;
+  else{const side=e.a===0?'ra':e.a===1?'ba':'';h=`<div class="ln i${Math.min(2,e.i)} ${side}"><time>R${e.r} ${clock(e.t)}</time><p>${esc(e.x)}</p></div>`}
+  feed.insertAdjacentHTML('beforeend',h);
+  if(e.k==='RoundEnd'&&FIGHT.rs&&FIGHT.rs[e.r-1]){const r=FIGHT.rs[e.r-1];const f=(n,x)=>`${esc(n)}: ${x[0]}/${x[1]} strikes, ${x[2]}/${x[3]} TD, ${clock(x[4])} control`;feed.insertAdjacentHTML('beforeend',`<div class="sum">${f(FIGHT.a.last,r[0])}<br>${f(FIGHT.b.last,r[1])}</div>`)}
+  if(e.s)meters(e.s);oct(inferPos(e));
+  if(e.k!=='FightEnd'&&e.k!=='Scorecards'&&e.r>0)$('clock').innerHTML=`R${e.r} ${clock(e.t)}<small>Round ${e.r} of ${FIGHT.rounds}</small>`;
+  feed.scrollTop=feed.scrollHeight;
+}
+function fresult(){
+  const r=FIGHT.res,A=FIGHT.a,B=FIGHT.b,W=r.w<0?null:(r.w===0?A:B),t=r.tot;
+  const rows=[['Significant strikes',t[0][0]+'/'+t[0][1],t[1][0]+'/'+t[1][1]],['Head / body / legs',t[0][2]+'/'+t[0][3]+'/'+t[0][4],t[1][2]+'/'+t[1][3]+'/'+t[1][4]],['Knockdowns',t[0][5],t[1][5]],['Takedowns',t[0][6]+'/'+t[0][7],t[1][6]+'/'+t[1][7]],['Sub attempts',t[0][8],t[1][8]],['Control time',clock(t[0][9]),clock(t[1][9])]];
+  $('feed').insertAdjacentHTML('beforeend',`<div class="result"><h3>${W?esc(W.first+' '+W.last)+' wins':'Draw'}</h3><p>${esc(r.m)}, round ${r.rd}, ${esc(r.tm)}</p>${r.cards&&r.cards.length?`<p>${r.cards.map(c=>c.join('-')).join(' &middot; ')}</p>`:''}<div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(A.last)}</th><th>${esc(B.last)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="l">${x[0]}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table></div></div>`);
+  $('clock').innerHTML=`FINAL<small>${esc(r.m)}</small>`;$('feed').scrollTop=$('feed').scrollHeight;$('play').textContent='Replay';
+}
+const fdelay=e=>e.k==='RoundStart'||e.k==='RoundEnd'?1300:e.i>=2?1500:e.i===1?850:520;
+function ftick(){clearTimeout(ftimer);if(fpaused||!$('feed'))return;if(fidx>=FIGHT.ev.length){if(!fdone){fdone=true;fresult()}return}const e=FIGHT.ev[fidx++];fline(e);ftimer=setTimeout(ftick,fdelay(e)/fspeed)}
+function fskip(){while(fidx<FIGHT.ev.length)fline(FIGHT.ev[fidx++]);if(!fdone){fdone=true;fresult()}}
+
+/* ---------- stories ---------- */
+function arcCard(a){return `<div class="answer"><div class="between"><b>${esc(a.title)}</b><span class="pill ${a.active?'gold':''}">${esc(a.kind)}${a.active?'':' · over'}</span></div><div class="muted small">Since ${esc(a.since)}</div>${a.chapters.slice(-4).map(c=>`<div class="small">${esc(c)}</div>`).join('')}</div>`}
+let storyAll=false,pressAll=false,openPress=null;
+function vStories(){
+  const arcs=call('Stories',storyAll),press=call('PressList',pressAll);
+  app.innerHTML=head('Stories and press','Every pro fight is written into a fighter\'s history. Results start, continue and end storylines, and storylines make fans care more.')+`
+  <div class="grid g2">
+    <section class="card"><div class="between"><h2>Storylines</h2><label class="toggle" for="sa"><input type="checkbox" id="sa" ${storyAll?'checked':''}> Whole sport</label></div>
+      ${arcs.length?arcs.map(a=>`<div style="display:grid;gap:4px">${arcCard(a)}<div class="row small">${a.fighterId?`<button class="link" data-pro="${esc(a.fighterId)}">${esc(a.fighter)}</button>`:''}${a.otherId?` vs <button class="link" data-pro="${esc(a.otherId)}">${esc(a.other)}</button>`:''}</div></div>`).join(''):`<p class="muted" style="margin:0">${storyAll?'No stories yet. Run some fights.':'No stories on your roster yet. Run some fights, or look at the whole sport.'}</p>`}
+    </section>
+    <section class="card"><div class="between"><h2>The press</h2><label class="toggle" for="pa"><input type="checkbox" id="pa" ${pressAll?'checked':''}> Everything</label></div>
+      ${press.length?`<div class="list">${press.map(p=>`<div style="padding:10px 0;border-top:1px solid var(--line);display:grid;gap:6px"><div class="between"><button class="link" data-press="${p.id}" style="text-align:left">${esc(p.headline)}</button><span class="muted small">${esc(p.label)}</span></div><div><span class="pill">${esc(p.kind.replace('PressConference','Press conference'))}</span></div>${openPress===p.id?`<div class="report">${p.body.map(x=>`<p>${esc(x)}</p>`).join('')}</div>`:''}</div>`).join('')}</div>`:'<p class="muted" style="margin:0">Nothing in the press yet. Book a card; previews come out fight week.</p>'}
+    </section>
+  </div>`;
+  $('sa').onchange=e=>{storyAll=e.target.checked;vStories()};
+  $('pa').onchange=e=>{pressAll=e.target.checked;vStories()};
+  app.querySelectorAll('[data-press]').forEach(x=>x.onclick=()=>{openPress=openPress===+x.dataset.press?null:+x.dataset.press;vStories()});
+}
+
+/* ---------- save / new game ---------- */
+function vSave(){
+  const regions=call('RegionList');
+  app.innerHTML=head('Save and new game','Your game saves itself in this browser after every action. Starting a new game replaces it.')+`
+  <section class="card"><h2>Current game</h2><p style="margin:0">${esc(S.name)}, year ${S.year} week ${S.weekOfYear}. Seed ${SAVE?SAVE.seed:'?'}, ${SAVE?SAVE.log.length:0} actions saved.</p></section>
+  ${newGameForm(regions)}`;
+  wireNewGame();
+}
+function newGameForm(regions){
+  return `<section class="card form"><h2>New game</h2>
+    <label><span class="k">Promotion name</span><input type="text" id="ng" value="DEFY" maxlength="24"></label>
+    <label><span class="k">Home region</span><select id="nr">${regions.map(r=>`<option value="${esc(r.id)}" ${r.id==='usa'?'selected':''}>${esc(r.country)}</option>`).join('')}</select></label>
+    <label><span class="k">World seed</span><input type="number" id="ns" value="${Math.floor(Math.random()*99999)+1}"></label>
+    <button class="primary" id="nstart" style="justify-self:start">Start new game</button>
+  </section>`;
+}
+function wireNewGame(){
+  $('nstart').onclick=()=>{
+    const seed=+$('ns').value||1,name=$('ng').value||'DEFY',region=$('nr').value;
+    const r=call('NewGame',seed,name,region);if(r.error){toast(r.error);return}
+    SAVE={v:1,seed,name,region,log:[]};persist();fresh=[];pending=null;refresh();location.hash='hq';route();
+  };
+}
+
+/* ---------- router ---------- */
+const VIEWS={stories:vStories,hq:vHQ,news:vNews,scouts:vScouts,camps:vCamps,prospects:vProspects,roster:vRoster,fa:vFA,rankings:vRankings,event:vEvent,results:vResults,fight:vFight,save:vSave};
+function route(){
+  if(!A||!S)return;
+  clearTimeout(ftimer);
+  let h=location.hash.slice(1)||'hq',tab=h;
+  try{
+    if(h.startsWith('camp-')){tab='camps';vCamp(h.slice(5))}
+    else if(h.startsWith('kid-')){tab='prospects';vKid(h.slice(4))}
+    else if(h.startsWith('pro-')){tab='roster';vPro(h.slice(4))}
+    else{if(!VIEWS[h])h=tab='hq';if(h==='results'||h==='fight')tab='event';VIEWS[h]()}
+  }catch(e){app.innerHTML=`<p class="err">Something broke: ${esc(e.message)}</p>`;console.error(e)}
+  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===tab));
+  window.scrollTo(0,0);
+}
+window.addEventListener('hashchange',route);
+
+(async()=>{
+  try{await boot()}catch(e){app.innerHTML=`<div class="boot"><div><div class="big">DEFY MMA</div><p class="err">The game engine couldn't start in this browser: ${esc(e.message||e)}</p></div></div>`;return}
+  let saved=null;try{saved=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch(e){}
+  if(saved&&saved.v===1){
+    $('bootmsg').textContent=`Loading your save (${saved.log.length} actions)...`;
+    await new Promise(r=>setTimeout(r,30));
+    const r=call('NewGame',saved.seed,saved.name,saved.region);
+    if(!r.error){for(const [fn,args] of saved.log)call(fn,...args);SAVE=saved;refresh();route();return}
+  }
+  const regions=call('RegionList');
+  app.innerHTML=`<div class="head"><div><h1>DEFY MMA</h1><p>Run an MMA promotion. Scout kids at youth camps, sign pros, book fight nights and build champions. The world, the fights and the money all run on the real game engine, right here in your browser.</p></div></div>${newGameForm(regions)}`;
+  wireNewGame();
+})();
+</script>
+</body>
+</html>

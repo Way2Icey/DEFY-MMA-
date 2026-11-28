@@ -49,6 +49,21 @@ dotnet test
 
 Sample fighters live in `data/fighters.json`. Edit ratings there to see how fights change.
 
+## Play it in the browser
+
+`src/DefyMma.Web` compiles the sim core to WebAssembly, so the whole game runs in a web page with no
+server. `Api.cs` is a thin JSON layer over `GameWorld`; `wwwroot/index.html` is the UI (HQ, scouts,
+camps, prospects, roster, free agents, rankings, fight nights, live fight viewer, stories and press).
+Saves live in the browser's local storage as the world seed plus the list of actions taken, and
+load by replaying them, which works because the sim is deterministic.
+
+```bash
+dotnet publish src/DefyMma.Web -c Release -o dist/web
+cd dist/web/wwwroot && python3 -m http.server 8000   # then open http://localhost:8000
+```
+
+No extra workloads are needed: the plain .NET 8 SDK builds it.
+
 ## Package it as an app
 
 No game engine needed. One command builds a standalone app that runs without .NET installed:
@@ -65,6 +80,7 @@ dotnet publish src/DefyMma.Cli -c Release -r linux-x64 --self-contained -p:Publi
 | --- | --- |
 | `src/DefyMma.Core` | The simulation. No engine code, no file IO, no wall clock. Targets netstandard2.1 and C# 9 so it drops into Unity or Godot unchanged. |
 | `src/DefyMma.Cli` | Console frontend: tale of the tape, live feed, batch balance runs. |
+| `src/DefyMma.Web` | Browser build: the core compiled to WebAssembly, a JSON API over it, and the web UI. |
 | `tests/DefyMma.Tests` | Determinism, valid results, and balance checks. |
 | `data/` | Game content as JSON: sample fighters and the regions fighters are generated from. |
 
