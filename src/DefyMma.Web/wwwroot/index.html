@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
-/* LAYOUT: management-game shell, sidebar of screens, status strip with money and the calendar.
+/* LAYOUT: top status strip with money and the calendar, bottom dock of five screens with Next week in the middle.
    Single deliberate dark look: arena charcoal, red corner, blue corner, chalk white, gold for wins and gems. */
 :root{color-scheme:dark;
   --bg:#111316;--panel:#1a1d22;--panel2:#20242a;--line:#2b3038;--ink:#f2efe8;--mute:#9aa1ab;
@@ -206,34 +206,52 @@ td .link{font-weight:700}
 .filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .arow.wide{grid-template-columns:100px minmax(0,1fr) 56px}
 .err{color:#ff8a92;font-weight:600}
+[hidden]{display:none!important}
+/* shell v2: top status, bottom dock of five with Next week in the middle, menu sheet */
+.shell,.side{display:none}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px 28px;flex-wrap:wrap;padding-block:10px}
+.topbar .brand{padding:0;font-size:26px}
+.topbar .status{position:static;border:0;padding:0;background:none;flex:1}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:8;background:var(--side);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;max-width:640px;margin:0 auto;padding:6px max(8px,env(safe-area-inset-right,0px)) calc(6px + env(safe-area-inset-bottom,0px)) max(8px,env(safe-area-inset-left,0px));border-radius:14px 14px 0 0;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.dock a,.dock>button{display:grid;justify-items:center;gap:2px;color:var(--mute);text-decoration:none;font:600 12px var(--body);background:none;border:0;min-height:52px;padding:6px 2px;border-radius:10px;cursor:pointer}
+.dock a:hover,.dock>button:hover{color:var(--ink)}
+.dock .on{color:var(--ink)}
+.dock .on svg{color:var(--red)}
+.dock .next{color:#fff;background:var(--red);border:3px solid var(--side);border-radius:50%;width:74px;height:74px;justify-self:center;margin-top:-30px;align-content:center;box-shadow:0 6px 18px rgba(0,0,0,.45);font-size:11px;line-height:1.1}
+.dock .next:hover{color:#fff;filter:brightness(1.1)}
+.dock .next.spin{opacity:.6}
+.sheet-bg{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.55)}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;max-width:640px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:16px 16px 0 0;padding:18px max(18px,env(safe-area-inset-right,0px)) calc(18px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));display:grid;gap:14px;max-height:85vh;overflow-y:auto}
+.mgroup{display:grid;gap:8px}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.mgrid a,.mgrid button{display:flex;align-items:center;min-height:46px;padding:0 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);color:var(--ink);text-decoration:none;font:600 15px var(--body)}
+.mgrid a:hover,.mgrid button:hover{border-color:#4a515c}
+#toasts{bottom:calc(96px + env(safe-area-inset-bottom,0px))!important}
+@media(max-width:700px){.topbar{gap:6px 14px}.topbar .brand{font-size:20px}.topbar .status .s b{font-size:17px}.topbar .status{gap:4px 14px}}
 </style>
 </head>
 <body>
-<div class="shell">
-<aside class="side">
-  <div class="brand">DEFY <span>MMA</span><small>Playable build</small></div>
-  <nav class="tabs" id="tabs" aria-label="Screens">
-    <span class="grp">Promotion</span>
-    <a href="#hq" data-v="hq">HQ</a>
-    <a href="#event" data-v="event">Fight night</a>
-    <a href="#roster" data-v="roster">Roster</a>
-    <a href="#fa" data-v="fa">Free agents</a>
-    <a href="#rankings" data-v="rankings">Rankings</a>
-    <span class="grp">Talent</span>
-    <a href="#scouts" data-v="scouts">Scouts</a>
-    <a href="#camps" data-v="camps">Camps</a>
-    <a href="#prospects" data-v="prospects">Prospects</a>
-    <span class="grp">Game</span>
-    <a href="#stories" data-v="stories">Stories and press</a>
-    <a href="#news" data-v="news">News</a>
-    <a href="#save" data-v="save">Save and new game</a>
-  </nav>
-  <label class="toggle" for="dev"><input type="checkbox" id="dev" aria-label="Show hidden values"> <span>Show hidden values</span></label>
-</aside>
-<div>
-  <div class="status wrap" id="status"></div>
-  <main class="wrap" id="app"><div class="boot"><div><div class="big">DEFY MMA</div><p class="muted" id="bootmsg">Loading the engine...</p></div></div></main>
-</div>
+<header class="topbar wrap" id="topbar">
+  <div class="brand">DEFY <span>MMA</span></div>
+  <div class="status" id="status"></div>
+</header>
+<main class="wrap" id="app"><div class="boot"><div><div class="big">DEFY MMA</div><p class="muted" id="bootmsg">Loading the engine...</p></div></div></main>
+<nav class="dock" id="tabs" aria-label="Screens">
+  <a href="#hq" data-v="hq"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>HQ</span></a>
+  <a href="#event" data-v="event"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/></svg><span>Fight night</span></a>
+  <button class="next" id="nextwk" type="button" aria-label="Advance one week"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5l9 7-9 7z"/><rect x="16" y="5" width="2.6" height="14" rx="1"/></svg><span>Next week</span></button>
+  <a href="#roster" data-v="roster"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 1.6 5.5 5"/></svg><span>Roster</span></a>
+  <button type="button" id="menubtn" data-v="menu" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
+</nav>
+<div class="sheet-bg" id="sheetbg" hidden></div>
+<div class="sheet" id="sheet" role="dialog" aria-label="Menu" hidden>
+  <div class="between"><h2>Menu</h2><button type="button" id="sheetx" aria-label="Close menu">Close</button></div>
+  <div class="mgroup"><span class="k">Calendar</span><div class="mgrid"><button type="button" data-adv="1">Next week</button><button type="button" data-adv="4">Skip 4 weeks</button></div></div>
+  <div class="mgroup"><span class="k">Talent</span><div class="mgrid"><a href="#scouts">Scouts</a><a href="#camps">Camps</a><a href="#prospects">Prospects</a></div></div>
+  <div class="mgroup"><span class="k">Promotion</span><div class="mgrid"><a href="#fa">Free agents</a><a href="#rankings">Rankings</a><a href="#results">Last results</a></div></div>
+  <div class="mgroup"><span class="k">The world</span><div class="mgrid"><a href="#stories">Stories and press</a><a href="#news">News</a></div></div>
+  <div class="mgroup"><span class="k">Game</span><div class="mgrid"><a href="#save">Save and new game</a></div><label class="toggle" for="dev"><input type="checkbox" id="dev"> Show hidden values (for testing)</label></div>
 </div>
 
 <script type="module">
@@ -281,13 +299,12 @@ function renderStatus(){
     <div class="s"><span>Year ${S.year}</span><b>Week ${S.weekOfYear}</b></div>
     <div class="s"><span>Reputation</span><b>${S.reputation}/100</b></div>
     <div class="s"><span>Next event</span><b>${S.nextEvent?esc(S.nextEvent.name)+' &middot; '+(S.nextEvent.weeksOut<=0?'this week':S.nextEvent.weeksOut+' wk'):'None booked'}</b></div>
-    <div class="cta adv-btns"><button class="primary" data-adv="1">Next week</button><button data-adv="4">+4 weeks</button></div>`;
-  $('status').querySelectorAll('[data-adv]').forEach(b=>b.onclick=()=>advance(+b.dataset.adv));
+    `;
 }
 function advance(n){
-  if(busy)return;busy=true;$('status').classList.add('spin');
+  if(busy||!S)return;busy=true;$('status').classList.add('spin');$('nextwk').classList.add('spin');
   setTimeout(()=>{
-    const r=act('Advance',n);busy=false;$('status').classList.remove('spin');
+    const r=act('Advance',n);busy=false;$('status').classList.remove('spin');$('nextwk').classList.remove('spin');
     if(r.error){toast(r.error);return}
     fresh=r.fresh;refresh();
     const ran=fresh.some(x=>x.important&&/results|def\.|wins/i.test(x.text));
@@ -308,7 +325,7 @@ function vHQ(){
   const card=call('GetCard');
   const res=S.hasResults?call('Results'):null;
   const freshSet=new Set(fresh.map(x=>x.week+'|'+x.text));
-  app.innerHTML=head(S.name+' HQ',`Year ${S.year}, week ${S.weekOfYear}. Advance the calendar with the buttons up top. Everything runs on the real engine.`)+`
+  app.innerHTML=head(S.name+' HQ',`Year ${S.year}, week ${S.weekOfYear}. Advance the calendar with Next week at the bottom. Everything runs on the real engine.`)+`
   <div class="grid g21">
     <section class="card news">
       <div class="between"><h2>News</h2><button class="link" data-go="news">All news</button></div>
@@ -733,10 +750,20 @@ function route(){
     else if(h.startsWith('pro-')){tab='roster';vPro(h.slice(4))}
     else{if(!VIEWS[h])h=tab='hq';if(h==='results'||h==='fight')tab='event';VIEWS[h]()}
   }catch(e){app.innerHTML=`<p class="err">Something broke: ${esc(e.message)}</p>`;console.error(e)}
-  document.querySelectorAll('#tabs a').forEach(a=>a.classList.toggle('on',a.dataset.v===tab));
+  const dock=tab==='hq'||tab==='event'||tab==='roster'?tab:'menu';
+  document.querySelectorAll('#tabs [data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===dock));
+  closeSheet();
   window.scrollTo(0,0);
 }
 window.addEventListener('hashchange',route);
+function openSheet(){$('sheet').hidden=false;$('sheetbg').hidden=false;$('menubtn').setAttribute('aria-expanded','true');const f=$('sheet').querySelector('a,button');if(f)f.focus()}
+function closeSheet(){$('sheet').hidden=true;$('sheetbg').hidden=true;$('menubtn').setAttribute('aria-expanded','false')}
+$('menubtn').onclick=()=>$('sheet').hidden?openSheet():closeSheet();
+$('sheetx').onclick=closeSheet;$('sheetbg').onclick=closeSheet;
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+$('sheet').addEventListener('click',e=>{const a=e.target.closest('a');if(a&&a.getAttribute('href')===location.hash)closeSheet()});
+$('sheet').querySelectorAll('[data-adv]').forEach(x=>x.onclick=()=>{closeSheet();advance(+x.dataset.adv)});
+$('nextwk').onclick=()=>advance(1);
 
 (async()=>{
   try{await boot()}catch(e){app.innerHTML=`<div class="boot"><div><div class="big">DEFY MMA</div><p class="err">The game engine couldn't start in this browser: ${esc(e.message||e)}</p></div></div>`;return}
