@@ -186,6 +186,25 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
   rating, which raises the gate and PPV.
 - Commands: `stories [all]`, `press`, `read <#>`, `history <name>`.
 
+## Starting from nothing, belts and gyms
+
+- **A real start-up.** A new game gives you no fighters and no belts: just you, two scouts, and
+  $350,000 from your investor, Rubio. Build a roster from free agency (`fa`, `sign`), and
+  remember that a new promotion's name doesn't impress agents yet.
+- **Belts.** Title belts come from the World Combat Sanctioning Council (WCSC). Each division's
+  belt is bought once and is yours forever, priced from $40,000 (flyweight) to $90,000
+  (heavyweight). You can't book a title fight in a division until you own its belt. `belts`,
+  `buybelt <class>`.
+- **Gym sponsorships.** Put weekly money into a gym (`gyms`, `sponsor <gym> <$/week>`). Paying the
+  going rate builds the relationship toward "close"; paying more gets you to "family". It fades
+  if you stop.
+  - *Friendly*: the head coach tips you off about their best kid and gives you a free scouting look.
+  - Families of kids at sponsored gyms are more open to your offers.
+  - *Close*: at graduation the gym steers its best unsigned graduate to you on a rookie contract.
+  - *Family*: the gym sends you a pro-ready fighter every few months, who'll sign with you for
+    about 20% less than they'd ask anyone else (`referrals`).
+  - Rival promotions have gyms of their own, and you can see who's close to whom.
+
 ## Building a card
 
 - **Dates and names.** Book an event on an exact date (`book Y1W14 2 40`, or a number of weeks
@@ -237,3 +256,4 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 5. ~~Story arcs, rivalries and generated press~~
 6. ~~A living world: rival promotions, world rankings, bidding wars, buyouts~~
 7. ~~Card building: dates, main card and prelims, bout order, purses, night bonuses~~
+8. ~~Start from nothing, buy belts, sponsor gyms~~

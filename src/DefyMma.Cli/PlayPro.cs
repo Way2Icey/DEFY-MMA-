@@ -417,6 +417,25 @@ namespace DefyMma.Cli
             Cmd("promotions");
             Cmd("world lightweight");
 
+            // You start with nothing: sign a roster from free agency, buy a belt, sponsor a gym.
+            Cmd("fa lightweight");
+            foreach (WeightClass wc in Enum.GetValues(typeof(WeightClass)))
+            {
+                var picks = w.FreeAgents.Where(f => f.WeightClass == wc && f.Attributes.Overall >= 45 && Agents.AskingShow(f, false) <= 9_000)
+                    .OrderByDescending(f => f.Attributes.Overall).Take(wc == WeightClass.Lightweight ? 3 : 2).ToList();
+                foreach (var f in picks)
+                {
+                    Cmd($"sign {f.FullName} {Agents.RoundMoney(Agents.AskingShow(f, false) * 0.9)} {Agents.RoundMoney(Agents.AskingWin(f, false) * 0.9)} {GameWorld.PreferredLength(f)}");
+                    if (play._counter != null) Cmd("accept");
+                }
+            }
+            Cmd("belts");
+            Cmd("buybelt lightweight");
+            var gym = w.Camps.Where(c => c.RegionId == w.Player.HomeRegionId).OrderByDescending(c => c.Quality).First();
+            Cmd("gyms mine");
+            Cmd($"sponsor {gym.Name} {GameWorld.SponsorRate(gym)}");
+            Cmd("status");
+
             for (int ev = 0; ev < 4; ev++)
             {
                 int price = 35 + ev * 5;
@@ -431,7 +450,7 @@ namespace DefyMma.Cli
                 foreach (WeightClass wc in Enum.GetValues(typeof(WeightClass)))
                 {
                     var avail = w.Rankings(w.Player, wc).Where(f => w.Available(f, e.Week) && w.ContractOf(f.Id)!.FightsLeft > 0).ToList();
-                    if (avail.Count >= 2) pairs.Add((avail[0], avail[1], !w.Player.Champions.ContainsKey(wc) && w.Rankings(w.Player, wc).Count >= 3));
+                    if (avail.Count >= 2) pairs.Add((avail[0], avail[1], w.OwnsBelt(w.Player, wc) && !w.Player.Champions.ContainsKey(wc) && w.Rankings(w.Player, wc).Count >= 3));
                 }
                 if (ev == 0) Cmd("wants");
                 int n = 0;
@@ -497,6 +516,8 @@ namespace DefyMma.Cli
             }
             var buy = w.Rankings(w.PromotionById("guerreiro"), WeightClass.Lightweight).FirstOrDefault(f => w.BuyoutFee(f, out _) != null);
             if (buy != null) Cmd($"buyout {buy.FullName}");
+            Cmd("gyms mine");
+            Cmd("referrals");
             Cmd("stories all");
             Cmd("status");
         }

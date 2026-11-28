@@ -7,7 +7,7 @@ namespace DefyMma.Tests
 {
     public class NegotiationTests
     {
-        private static GameWorld NewWorld(ulong seed = 3) => GameWorld.Create(RecruitingTests.Regions(), seed);
+        private static GameWorld NewWorld(ulong seed = 3) => GameWorld.Create(RecruitingTests.Regions(), seed, starterRoster: true);
 
         private static (Fighter a, Fighter b) MyPair(GameWorld w)
         {

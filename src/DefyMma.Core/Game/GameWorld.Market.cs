@@ -149,7 +149,7 @@ namespace DefyMma.Core.Game
         /// <summary>Good free agents don't sit around: open a short bidding window for them.</summary>
         private void OpenFreeAgents()
         {
-            foreach (var f in FreeAgents.Where(f => (f.Attributes.Overall >= 60 || f.Hype >= 40) && f.Age < 37 && MarketFor(f) == null).ToList())
+            foreach (var f in FreeAgents.Where(f => (f.Attributes.Overall >= 60 || f.Hype >= 40) && f.Age < 37 && MarketFor(f) == null && !Referrals.Any(x => x.FighterId == f.Id)).ToList())
             {
                 var m = new MarketEntry { FighterId = f.Id, OpenedWeek = Week, DecideWeek = Week + FreeAgentWindowWeeks };
                 RivalBids(m, f);

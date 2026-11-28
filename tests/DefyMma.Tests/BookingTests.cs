@@ -7,7 +7,7 @@ namespace DefyMma.Tests
 {
     public class BookingTests
     {
-        private static GameWorld NewWorld(ulong seed = 31) => GameWorld.Create(RecruitingTests.Regions(), seed);
+        private static GameWorld NewWorld(ulong seed = 31) => GameWorld.Create(RecruitingTests.Regions(), seed, starterRoster: true);
 
         /// <summary>A card of up to n bouts from the player's roster, booked directly (no talks).</summary>
         private static FightNight Card(GameWorld w, int n, int weeksOut = 6)

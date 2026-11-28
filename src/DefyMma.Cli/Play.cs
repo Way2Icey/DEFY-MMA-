@@ -83,6 +83,11 @@ namespace DefyMma.Cli
                 case "accept": AcceptCmd(); break;
                 case "wants": WantsCmd(rest); break;
                 case "stories": StoriesCmd(rest); break;
+                case "belts": BeltsCmd(); break;
+                case "buybelt": BuyBeltCmd(rest); break;
+                case "gyms": GymsCmd(rest); break;
+                case "sponsor": SponsorCmd(parts.Skip(1).ToArray()); break;
+                case "referrals": ReferralsCmd(); break;
                 case "promotions": PromotionsCmd(); break;
                 case "world": WorldCmd(rest); break;
                 case "p4p": P4PCmd(); break;
@@ -140,6 +145,10 @@ namespace DefyMma.Cli
   cancel                     cancel the event (costs you inside 3 weeks)
   pay [<$a> <$b>]            meet (or haggle) their purse demands to close the bout
   drop                       walk away from a bout waiting on money
+  belts / buybelt <class>    title belts from the sanctioning body: buy one per division, yours forever
+  gyms [country|mine]        gyms, what sponsoring them costs, and how they feel about you
+  sponsor <gym> <$/week>     sponsor a gym (0 to stop)
+  referrals                  fighters gyms have sent you
   promotions                 you and the rival promotions
   world <class>              world rankings across every promotion
   p4p                        pound-for-pound list
@@ -162,7 +171,8 @@ namespace DefyMma.Cli
         {
             var p = _w.Player;
             Console.WriteLine(_ui.Bold($"\n{p.Name}  Year {_w.Year}, week {_w.WeekOfYear}"));
-            Console.WriteLine($"  Bank ${p.Money:N0}   costs ${_w.WeeklyCosts:N0}/week   reputation {p.Reputation}");
+            Console.WriteLine($"  Bank ${p.Money:N0} (backed by {GameWorld.InvestorName})   costs ${_w.WeeklyCosts:N0}/week   reputation {p.Reputation}");
+            Console.WriteLine($"  Belts owned: {(p.Belts.Count == 0 ? "none yet (see `belts`)" : string.Join(", ", p.Belts))}   gyms sponsored: {_w.Sponsorships.Count}");
             Console.WriteLine($"  Scouts: {string.Join("; ", _w.Scouts.Select((s, i) => $"{i + 1}. {s.Name} at {CampName(s.CampId)}"))}");
             Console.WriteLine($"  Prospects signed: {p.Deals.Count}   pro roster: {p.Contracts.Count}   champions: {p.Champions.Count} of 8   events held: {p.EventsHeld}");
             var next = _w.Upcoming.OrderBy(e => e.Week).FirstOrDefault();

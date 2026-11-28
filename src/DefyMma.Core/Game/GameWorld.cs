@@ -64,12 +64,16 @@ namespace DefyMma.Core.Game
 
         // ------------------------------------------------------------------ setup
 
-        public static GameWorld Create(IEnumerable<Region> regions, ulong seed, string playerName = "DEFY", string playerRegion = "usa")
+        /// <summary>
+        /// A new game. You start with nothing but the money your investor puts in; pass
+        /// starterRoster to begin with two signed fighters per division and every belt (handy for tests).
+        /// </summary>
+        public static GameWorld Create(IEnumerable<Region> regions, ulong seed, string playerName = "DEFY", string playerRegion = "usa", bool starterRoster = false)
         {
             var rng = new Rng(seed);
             var w = new GameWorld(new FighterGenerator(regions, rng), rng);
             w.BuildCamps();
-            w.Promotions.Add(new Promotion { Id = "defy", Name = playerName, Short = "YOU", HomeRegionId = playerRegion, Reputation = 30, Money = 400_000, IsPlayer = true });
+            w.Promotions.Add(new Promotion { Id = "defy", Name = playerName, Short = "YOU", HomeRegionId = playerRegion, Reputation = starterRoster ? 30 : 20, Money = StartingInvestment, IsPlayer = true });
             // The rivals. Original names; each plays a familiar role in the sport.
             w.Promotions.Add(new Promotion
             {
@@ -100,8 +104,11 @@ namespace DefyMma.Core.Game
             w.Scouts.Add(w.NewScout(playerRegion, 0.5, null));
             w.Scouts.Add(w.NewScout(w.RandomRegion(), rng.Range(0.35, 0.6), w.RandomSpecialty()));
             for (int i = 0; i < 6; i++) w.ScoutMarket.Add(w.NewScout(w.RandomRegion(), rng.Range(0.3, 0.9), w.RandomSpecialty()));
-            w.InitPros();
-            w.Say($"Welcome to {playerName}. You have two scouts and $400,000. Find the next champion.", true);
+            w.InitPros(starterRoster);
+            foreach (var p in w.Promotions.Where(p => !p.IsPlayer || starterRoster))
+                foreach (WeightClass wc in Enum.GetValues(typeof(WeightClass))) p.Belts.Add(wc);
+            w.SeedRivalGyms();
+            w.Say($"Welcome to {playerName}. {InvestorName}, your investor, has put in ${StartingInvestment:N0}. You have two scouts, no fighters and no belts. Sign some free agents, buy a belt from the {SanctioningShort}, and find the next champion.", true);
             return w;
         }
 
@@ -222,7 +229,7 @@ namespace DefyMma.Core.Game
             return intel;
         }
 
-        public int WeeklyCosts => Scouts.Sum(s => s.WeeklySalary) + Player.Deals.Sum(d => d.WeeklyStipend);
+        public int WeeklyCosts => Scouts.Sum(s => s.WeeklySalary) + Player.Deals.Sum(d => d.WeeklyStipend) + SponsorshipCosts;
 
         // ------------------------------------------------------------------ player actions
 
@@ -297,6 +304,7 @@ namespace DefyMma.Core.Game
 
             AmateurCards();
             ScoutsWork();
+            GymWeek();
             Player.Money -= WeeklyCosts;
             if (Player.Money < 0 && Player.Money + WeeklyCosts >= 0)
                 Say("You're in the red. Let a scout go or drop a prospect before the bank does it for you.", true);
@@ -466,7 +474,8 @@ namespace DefyMma.Core.Game
             Say($"Year {Year} begins. A new class of kids walks into the camps.", true);
             foreach (var camp in Camps)
             {
-                foreach (var kid in camp.Kids.Where(k => k.Age >= 19).ToList())
+                var leaving = camp.Kids.Where(k => k.Age >= 19).ToList();
+                foreach (var kid in leaving)
                 {
                     camp.Kids.Remove(kid);
                     var deal = DealFor(kid.Id);
@@ -482,6 +491,7 @@ namespace DefyMma.Core.Game
                         if (p.IsPlayer) Say($"{kid.FullName} has aged out of camp and signed a rookie contract with you. Time to book their debut.", true);
                     }
                 }
+                GymGraduates(camp, leaving);
                 int intake = _rng.Range(3, 8);
                 for (int i = 0; i < intake; i++) camp.Kids.Add(NewKid(camp, _rng.Range(13, 15)));
             }

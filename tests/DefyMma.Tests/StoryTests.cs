@@ -12,7 +12,7 @@ namespace DefyMma.Tests
         private static GameWorld TwoYears()
         {
             if (_two != null) return _two;
-            var w = GameWorld.Create(RecruitingTests.Regions(), 11);
+            var w = GameWorld.Create(RecruitingTests.Regions(), 11, starterRoster: true);
             for (int i = 0; i < 104; i++) w.AdvanceWeek();
             return _two = w;
         }
@@ -60,7 +60,7 @@ namespace DefyMma.Tests
         [Fact]
         public void GrudgesAndCalloutsMakeFansAndFightersWantIt()
         {
-            var w = GameWorld.Create(RecruitingTests.Regions(), 12);
+            var w = GameWorld.Create(RecruitingTests.Regions(), 12, starterRoster: true);
             for (int i = 0; i < 156 && !w.Arcs.Any(a => a.Active && a.Kind == ArcKind.Grudge); i++) w.AdvanceWeek();
             var g = w.Arcs.First(a => a.Active && a.Kind == ArcKind.Grudge);
             var a1 = w.FighterById(g.FighterId)!; var b1 = w.FighterById(g.OtherId)!;
@@ -79,7 +79,7 @@ namespace DefyMma.Tests
         [Fact]
         public void OddsFavorTheBetterFighter()
         {
-            var w = GameWorld.Create(RecruitingTests.Regions(), 3);
+            var w = GameWorld.Create(RecruitingTests.Regions(), 3, starterRoster: true);
             var a = w.Pros[0]; var b = w.Pros[1];
             a.Elo = 1600; b.Elo = 1400;
             var (oa, ob) = w.Odds(a, b);

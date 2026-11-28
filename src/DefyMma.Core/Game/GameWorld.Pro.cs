@@ -33,7 +33,7 @@ namespace DefyMma.Core.Game
 
         // ------------------------------------------------------------------ setup
 
-        private void InitPros()
+        private void InitPros(bool starterRoster)
         {
             const int perClass = 36;
             var buckets = Enum.GetValues(typeof(WeightClass)).Cast<WeightClass>().ToDictionary(c => c, c => new List<Fighter>());
@@ -58,8 +58,8 @@ namespace DefyMma.Core.Game
                 foreach (var f in pool.Take(11).OrderBy(_ => _rng.NextDouble()).Take(5).ToList()) { SignAtAsking(f, zenith); pool.Remove(f); }
                 foreach (var f in pool.Take(10).OrderBy(_ => _rng.NextDouble()).Take(5).ToList()) { SignAtAsking(f, bastion); pool.Remove(f); }
                 foreach (var f in pool.Take(10).OrderBy(_ => _rng.NextDouble()).Take(4).ToList()) { SignAtAsking(f, guerreiro); pool.Remove(f); }
-                // You start small: two mid-level fighters per division.
-                foreach (var f in pool.Where(f => f.Attributes.Overall >= 45 && f.Attributes.Overall <= 62).OrderBy(_ => _rng.NextDouble()).Take(2).ToList())
+                // Optionally start small: two mid-level fighters per division.
+                if (starterRoster) foreach (var f in pool.Where(f => f.Attributes.Overall >= 45 && f.Attributes.Overall <= 62).OrderBy(_ => _rng.NextDouble()).Take(2).ToList())
                 {
                     SignAtAsking(f, Player);
                     pool.Remove(f);
@@ -87,7 +87,7 @@ namespace DefyMma.Core.Game
         private void SignAtAsking(Fighter f, Promotion p) =>
             SignContract(f, p, Agents.AskingShow(f, false), Agents.AskingWin(f, false), _rng.Range(3, 7));
 
-        private Contract SignContract(Fighter f, Promotion p, int show, int win, int fights)
+        public Contract SignContract(Fighter f, Promotion p, int show, int win, int fights)
         {
             foreach (var other in Promotions) other.Contracts.RemoveAll(c => c.FighterId == f.Id);
             var c = new Contract { FighterId = f.Id, PromotionId = p.Id, ShowPurse = show, WinBonus = win, FightsLeft = fights, SignedWeek = Week };
@@ -194,6 +194,7 @@ namespace DefyMma.Core.Game
                 bool vacant = !p.Champions.ContainsKey(a.WeightClass);
                 bool champIn = !vacant && (p.Champions[a.WeightClass] == a.Id || p.Champions[a.WeightClass] == b.Id);
                 if (!vacant && !champIn) return "A title fight needs the champion in it.";
+                if (!p.Belts.Contains(a.WeightClass)) return $"You don't own a {a.WeightClass} belt yet. Buy it from the {SanctioningShort} for ${BeltPrice(a.WeightClass):N0}.";
                 if (vacant && Rankings(p, a.WeightClass).Count < 3) return "You need at least 3 fighters in a division to crown a champion.";
             }
             return null;
@@ -330,7 +331,7 @@ namespace DefyMma.Core.Game
                 if (!_rng.Chance(0.25)) continue;
                 var wc = (WeightClass)_rng.Range(0, 8);
                 if (Rankings(p, wc).Count >= p.RosterTarget) continue;
-                var fa = FreeAgents.Where(f => f.WeightClass == wc && MarketFor(f) == null).OrderByDescending(f => f.Elo).FirstOrDefault();
+                var fa = FreeAgents.Where(f => f.WeightClass == wc && MarketFor(f) == null && !Referrals.Any(x => x.FighterId == f.Id)).OrderByDescending(f => f.Elo).FirstOrDefault();
                 if (fa != null && fa.Attributes.Overall >= 50)
                 {
                     SignAtAsking(fa, p);

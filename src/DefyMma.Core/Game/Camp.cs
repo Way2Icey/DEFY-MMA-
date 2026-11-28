@@ -21,6 +21,8 @@ namespace DefyMma.Core.Game
         /// <summary>Hidden. How often the camp turns up real talent, 0 to 0.5.</summary>
         public double TalentDensity { get; set; }
         public List<Fighter> Kids { get; set; } = new List<Fighter>();
+        /// <summary>How each promotion stands with this gym, 0 to 100, by promotion id.</summary>
+        public Dictionary<string, double> Relationships { get; set; } = new Dictionary<string, double>();
 
         public string QualityLabel =>
             Quality >= 0.85 ? "World class" : Quality >= 0.7 ? "Strong" : Quality >= 0.5 ? "Decent" : Quality >= 0.35 ? "Basic" : "Garage gym";

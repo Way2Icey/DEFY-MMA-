@@ -7,7 +7,7 @@ namespace DefyMma.Tests
 {
     public class MarketTests
     {
-        private static GameWorld NewWorld(ulong seed = 21) => GameWorld.Create(RecruitingTests.Regions(), seed);
+        private static GameWorld NewWorld(ulong seed = 21) => GameWorld.Create(RecruitingTests.Regions(), seed, starterRoster: true);
 
         [Fact]
         public void RivalsHaveDistinctRoles()

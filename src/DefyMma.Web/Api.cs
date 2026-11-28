@@ -91,6 +91,9 @@ namespace DefyMma.Web
                 nextEvent = next == null ? null : new { next.Name, weeksOut = next.Week - w.Week, bouts = next.Bouts.Count },
                 hasResults = w.LastPlayerEvent != null,
                 news = w.News.Skip(Math.Max(0, w.News.Count - 60)).Reverse().Select(n => new { n.Week, n.Text, n.Important, label = $"Y{n.Week / 52 + 1} W{n.Week % 52 + 1}" }).ToList(),
+                investor = GameWorld.InvestorName, investment = GameWorld.StartingInvestment,
+                belts = p.Belts.Select(b => b.ToString()).ToList(),
+                sponsorships = w.Sponsorships.Count, sponsorshipCosts = w.SponsorshipCosts, referrals = w.Referrals.Count,
                 promotions = w.Promotions.Select(x => new { x.Id, x.Name, x.Short, x.Tagline, x.Reputation, x.IsPlayer, roster = x.Contracts.Count, prospects = x.Deals.Count, champions = x.Champions.Count, x.EventsHeld }).ToList(),
             };
         }
@@ -113,6 +116,8 @@ namespace DefyMma.Web
             c.Id, c.Name, c.City, c.Country, style = FighterGenerator.StyleName(c.Style), coaching = c.QualityLabel,
             kids = c.Kids.Count,
             scout = W.Scouts.FirstOrDefault(s => s.CampId == c.Id)?.Name,
+            relationship = Math.Round(W.Relationship(c, W.Player)), relationshipLabel = GameWorld.RelationshipLabel(W.Relationship(c, W.Player)),
+            sponsorRate = GameWorld.SponsorRate(c), sponsoring = W.SponsorshipOf(c)?.Weekly,
             seen = c.Kids.Count(k => W.Intel.TryGetValue(k.Id, out var i) && i.Looks > 0),
         }).ToList());
 
@@ -150,6 +155,8 @@ namespace DefyMma.Web
             {
                 c.Id, c.Name, c.City, c.Country, style = FighterGenerator.StyleName(c.Style), coaching = c.QualityLabel,
                 scout = W.Scouts.FirstOrDefault(s => s.CampId == c.Id)?.Name,
+            relationship = Math.Round(W.Relationship(c, W.Player)), relationshipLabel = GameWorld.RelationshipLabel(W.Relationship(c, W.Player)),
+            sponsorRate = GameWorld.SponsorRate(c), sponsoring = W.SponsorshipOf(c)?.Weekly,
                 kids = c.Kids.OrderByDescending(k => W.Intel.TryGetValue(k.Id, out var i) ? i.Potential.Mean : -1).ThenByDescending(k => k.Age).Select(k => KidRow(k, debug)).ToList(),
             };
         });
@@ -661,5 +668,53 @@ namespace DefyMma.Web
             var n = W.Buyout(W.FighterById(id)!, show, win, fights);
             return new { answer = n.Answer.ToString(), n.Message, counterShow = n.CounterShow, counterWin = n.CounterWin, money = W.Player.Money };
         });
+
+        // ------------------------------------------------------------------ belts and gyms
+
+        /// <summary>Every division's belt: owned or its price, and the champion if there is one.</summary>
+        [JSExport]
+        public static string Belts() => Guard(() => new
+        {
+            body = GameWorld.SanctioningBody, bodyShort = GameWorld.SanctioningShort, money = W.Player.Money,
+            belts = Enum.GetValues(typeof(WeightClass)).Cast<WeightClass>().Select(wc => new
+            {
+                weightClass = wc.ToString(), owned = W.OwnsBelt(W.Player, wc), price = GameWorld.BeltPrice(wc),
+                champion = W.Player.Champions.TryGetValue(wc, out var id) ? new { id, name = W.FighterById(id)?.FullName } : null,
+            }).ToList(),
+        });
+
+        [JSExport]
+        public static string BuyBelt(string weightClass) => Guard(() =>
+        {
+            var wc = Wc(weightClass) ?? throw new InvalidOperationException("Which weight class?");
+            var err = W.BuyBelt(wc);
+            if (err != null) throw new InvalidOperationException(err);
+            return new { message = $"The {wc} belt is yours. Book a title fight to crown your first champion.", money = W.Player.Money };
+        });
+
+        /// <summary>Gyms with their sponsorship rate and how they feel about you and the rivals. filter: "", a country, or "mine".</summary>
+        [JSExport]
+        public static string Gyms(string filter) => Guard(() => W.Camps
+            .Where(c => string.IsNullOrEmpty(filter) || c.Country.Contains(filter, StringComparison.OrdinalIgnoreCase) || (filter == "mine" && W.SponsorshipOf(c) != null))
+            .OrderByDescending(c => W.SponsorshipOf(c) != null).ThenByDescending(c => W.Relationship(c, W.Player)).ThenByDescending(c => c.Quality)
+            .Select(c => new
+            {
+                c.Id, c.Name, c.City, c.Country, coaching = c.QualityLabel, style = FighterGenerator.StyleName(c.Style), kids = c.Kids.Count,
+                rate = GameWorld.SponsorRate(c), sponsoring = W.SponsorshipOf(c)?.Weekly,
+                relationship = Math.Round(W.Relationship(c, W.Player)), label = GameWorld.RelationshipLabel(W.Relationship(c, W.Player)),
+                rivals = W.Promotions.Where(p => !p.IsPlayer && c.Relationships.TryGetValue(p.Id, out var r) && r >= 25).Select(p => p.Short).ToList(),
+            }).ToList());
+
+        /// <summary>Starts, changes or (weekly 0) ends a gym sponsorship.</summary>
+        [JSExport]
+        public static string Sponsor(string campId, int weekly) => Guard(() =>
+            new { message = W.Sponsor(W.Camps.First(c => c.Id == campId), weekly), weeklyCosts = W.WeeklyCosts });
+
+        /// <summary>Fighters gyms have sent you. Sign them with Sign; they take about 20% less from you.</summary>
+        [JSExport]
+        public static string Referrals() => Guard(() => W.Referrals.Select(x => new
+        {
+            fighter = ProRow(W.FighterById(x.FighterId)!), gym = W.Camps.First(c => c.Id == x.CampId).Name, weeksLeft = x.ExpiresWeek - W.Week,
+        }).ToList());
     }
 }

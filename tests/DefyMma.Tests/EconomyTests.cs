@@ -8,7 +8,7 @@ namespace DefyMma.Tests
 {
     public class EconomyTests
     {
-        private static GameWorld NewWorld(ulong seed = 1) => GameWorld.Create(RecruitingTests.Regions(), seed);
+        private static GameWorld NewWorld(ulong seed = 1) => GameWorld.Create(RecruitingTests.Regions(), seed, starterRoster: true);
 
         private static (Fighter a, Fighter b) Pair(GameWorld w, Promotion p)
         {

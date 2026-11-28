@@ -313,7 +313,7 @@ namespace DefyMma.Core.Game
             if (fights < 1 || fights > 8) return new Negotiation { Answer = AgentAnswer.Declined, Message = "Contracts run 1 to 8 fights." };
 
             // Agents meet you partway the longer you talk; the wrong length costs a little.
-            double give = Math.Max(0, round) * 0.05;
+            double give = Math.Max(0, round) * 0.05 + ReferralDiscount(f);
             double lengthPenalty = round < 0 ? 0 : Math.Abs(fights - PreferredLength(f)) * 0.03;
             var rivals = AgainstRivals(f, show, win, fights);
             if (rivals != null) return rivals;
@@ -324,6 +324,7 @@ namespace DefyMma.Core.Game
                 bool poached = from != null && !from.IsPlayer;
                 if (poached) LeaveFor(f, Player);
                 Market.RemoveAll(m => m.FighterId == f.Id);
+                Referrals.RemoveAll(x => x.FighterId == f.Id);
                 SignContract(f, Player, show, win, fights);
                 if (poached) Say($"POACHED: you sign {f.FullName} away from {from!.Name}.", true);
                 Say($"SIGNED: {f.FullName} ({f.Record}, {f.WeightClass}) for {fights} fights at ${show:N0} + ${win:N0}.", true);

@@ -50,6 +50,8 @@ namespace DefyMma.Core.Game
             else if (f.Has(Trait.Loyal)) list.Add(("Gets to stay with their coach", 8));
 
             if (p.HomeRegionId == f.RegionId) list.Add(("A promotion from home", 10));
+            if (current.Relationships.TryGetValue(p.Id, out var rel) && rel >= 8)
+                list.Add(($"{p.Name} sponsors their gym", rel * 0.3));
 
             if (o.Promise == Promise.TitleShotBy25) list.Add(("Promised a title shot by 25", 14));
             if (o.Promise == Promise.MainEventBy23) list.Add(("Promised a main event by 23", 9));

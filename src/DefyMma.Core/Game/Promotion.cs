@@ -30,6 +30,8 @@ namespace DefyMma.Core.Game
         /// <summary>Belt holders by division. Missing means vacant.</summary>
         public Dictionary<WeightClass, string> Champions { get; set; } = new Dictionary<WeightClass, string>();
         public int EventsHeld { get; set; }
+        /// <summary>Divisions whose title belt this promotion owns. Bought once from the sanctioning body.</summary>
+        public HashSet<WeightClass> Belts { get; set; } = new HashSet<WeightClass>();
         /// <summary>Short name for tables, like "MFC".</summary>
         public string Short { get; set; } = "";
         /// <summary>One line on who they are.</summary>
