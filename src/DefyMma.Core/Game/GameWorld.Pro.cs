@@ -272,14 +272,15 @@ namespace DefyMma.Core.Game
             }
             foreach (var h in Heat.Keys.ToList()) Heat[h] *= 0.99;
 
+            FightWeekPress();
             foreach (var e in Events.Where(x => !x.Done && x.Week <= Week).ToList()) RunEvent(e);
 
+            // Rival promotions announce their cards two weeks out, so the press can cover them.
             foreach (var p in Promotions.Where(p => !p.IsPlayer))
-                if (Week >= p.NextEventWeek)
+                if (Week >= p.NextEventWeek - 2 && !Events.Any(x => !x.Done && x.PromotionId == p.Id))
                 {
-                    var e = AiCard(p);
-                    if (e != null) RunEvent(e);
-                    p.NextEventWeek = Week + _rng.Range(4, 7);
+                    var e = AiCard(p, Math.Max(Week + 1, p.NextEventWeek));
+                    p.NextEventWeek = e == null ? Week + 1 : e.Week + _rng.Range(4, 7);
                 }
 
             Contracts();
@@ -329,15 +330,15 @@ namespace DefyMma.Core.Game
             }
         }
 
-        private FightNight? AiCard(Promotion p)
+        private FightNight? AiCard(Promotion p, int week)
         {
-            var e = new FightNight { Name = $"{p.Name} {p.EventsHeld + 1}", PromotionId = p.Id, Week = Week, Venue = Venue.All[Math.Min(3, p.Reputation / 30)], TicketPrice = 60 + p.Reputation, Ppv = p.Reputation >= 45 };
+            var e = new FightNight { Name = $"{p.Name} {p.EventsHeld + 1}", PromotionId = p.Id, Week = week, Venue = Venue.All[Math.Min(3, p.Reputation / 30)], TicketPrice = 60 + p.Reputation, Ppv = p.Reputation >= 45 };
             Events.Add(e);
             var used = new HashSet<string>();
             var classes = Enum.GetValues(typeof(WeightClass)).Cast<WeightClass>().OrderBy(_ => _rng.NextDouble()).ToList();
             foreach (var wc in classes)
             {
-                var avail = Rankings(p, wc).Where(f => Available(f, Week) && !used.Contains(f.Id) && ContractOf(f.Id)!.FightsLeft > 0).ToList();
+                var avail = Rankings(p, wc).Where(f => Available(f, week) && !used.Contains(f.Id) && ContractOf(f.Id)!.FightsLeft > 0).ToList();
                 if (avail.Count < 2) continue;
                 p.Champions.TryGetValue(wc, out var champId);
                 var champ = avail.FirstOrDefault(f => f.Id == champId);
@@ -345,7 +346,11 @@ namespace DefyMma.Core.Game
                 bool title = false;
                 if (champ != null && e.Bouts.Count < 2 && _rng.Chance(0.6))
                 {
-                    a = champ; b = avail.First(f => f != champ); title = true;
+                    // The top contender who hasn't just lost to the champ, unless there's a grudge to settle.
+                    a = champ;
+                    b = avail.FirstOrDefault(f => f != champ && !(f.Fights.LastOrDefault()?.OpponentId == champ.Id && f.Fights.Last().Result == "L" && HeatBetween(f, champ) < 30))
+                        ?? avail.First(f => f != champ);
+                    title = true;
                 }
                 else
                 {
@@ -396,9 +401,10 @@ namespace DefyMma.Core.Game
                 var engine = new FightEngine(a, c, new FightOptions { Seed = _rng.NextUInt(), Rounds = b.Rounds, TitleFight = b.TitleFight });
                 b.Result = engine.RunToEnd();
                 b.Log = engine.Log.ToList();
-                AfterFight(p, b, a, c, engine);
+                AfterFight(p, e, b, a, c, engine);
             }
 
+            Recap(p, e);
             e.Finances = Money(e, _rng.Range(0.9, 1.1), b => b.Result?.Winner ?? -1);
             if (e.Bouts.Count > 0 && e.Bouts[0].Cancelled) e.Finances.Refunds = e.Finances.Gate / 6;
             if (live.Count < 2) e.Finances.PerformanceBonuses = 0;
@@ -421,9 +427,11 @@ namespace DefyMma.Core.Game
             }
         }
 
-        private void AfterFight(Promotion p, Bout b, Fighter a, Fighter c, FightEngine engine)
+        private void AfterFight(Promotion p, FightNight e, Bout b, Fighter a, Fighter c, FightEngine engine)
         {
             var r = b.Result!;
+            bool wasChampA = p.Champions.TryGetValue(b.WeightClass, out var champBefore) && champBefore == a.Id;
+            bool wasChampC = champBefore == c.Id;
             Development.RecordFight(a, c, r, 0, engine.HeadDamage(0), _rng);
             Development.RecordFight(c, a, r, 1, engine.HeadDamage(1), _rng);
 
@@ -467,6 +475,8 @@ namespace DefyMma.Core.Game
                 var loser = r.Winner == 0 ? c : a;
                 if (loser.Hype >= 45) AddHeat(a, c, 15);
             }
+
+            TellStories(p, e, b, a, c, expA, wasChampA, wasChampC);
         }
 
         private void UpdateReputation(Promotion p, FightNight e, List<Bout> live)

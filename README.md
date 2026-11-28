@@ -146,10 +146,31 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
   refunds. Close and controversial fights build rivalries that sell the rematch.
 - **Rivals.** Three AI promotions run their own cards, crown champions and sign free agents.
 
+## Stories and the press
+
+- **Fight histories.** Every pro fight goes into both fighters' records: opponent, result,
+  method, round, event, title stakes, and whether it was an upset. `history <name>` shows it.
+- **Story arcs** start, grow and end from results, and each chapter moves hype:
+  - *Rising*: a young fighter finishing people on a win streak. A loss is a reality check.
+  - *Unbeaten*: a perfect record. Whoever ends it gets a big hype bump.
+  - *Comeback*: knocked out. Win the next one and they're back; lose it and people ask if it's over.
+  - *Reign*: a champion, with a chapter for every defense. Losing the belt starts *Redemption*.
+  - *Last ride*: a veteran's final run. Two straight losses brings retirement talk.
+  - *Grudge*: bad blood from a close or controversial fight, told over up to a trilogy.
+  - *Homegrown*: a kid you found in a camp, from their pro debut to a title.
+- **The press.** Fight week brings a preview with betting odds, the matchup, the history between
+  them and fan interest, plus a press conference where fighters talk in character (showmen trash
+  talk and can start a face-off scuffle that builds heat). After the fight there's a write-up
+  with the numbers. Winners call people out from the cage, and the fighter they called out
+  becomes the fight they want next.
+- **Stories sell.** Grudges, callouts, comebacks, reigns and homegrown stars all raise the fan
+  rating, which raises the gate and PPV.
+- Commands: `stories [all]`, `press`, `read <#>`, `history <name>`.
+
 ## Roadmap
 
 1. ~~Fight engine, live feed, tale of the tape~~
 2. ~~Fighter generation, attributes and growth over a career~~
 3. ~~Training camps, scouts with fuzzy reports, recruiting kids~~
 4. ~~Promotion: booking cards, rankings, money, contracts, negotiations, fan demand~~
-5. Story arcs, rivalries and generated press
+5. ~~Story arcs, rivalries and generated press~~

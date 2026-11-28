@@ -155,6 +155,23 @@ namespace DefyMma.Core.Fighters
         public override string ToString() => Draws > 0 ? $"{Wins}-{Losses}-{Draws}" : $"{Wins}-{Losses}";
     }
 
+    /// <summary>One line of a fighter's pro record.</summary>
+    public sealed class ProFight
+    {
+        public int Week { get; set; }
+        public string OpponentId { get; set; } = "";
+        public string OpponentName { get; set; } = "";
+        /// <summary>"W", "L" or "D".</summary>
+        public string Result { get; set; } = "";
+        public string Method { get; set; } = "";
+        public int Round { get; set; }
+        public string Event { get; set; } = "";
+        public bool Title { get; set; }
+        public bool Finish { get; set; }
+        /// <summary>True if this fighter was the big underdog going in.</summary>
+        public bool Upset { get; set; }
+    }
+
     public sealed class Fighter
     {
         public string Id { get; set; } = "";
@@ -203,6 +220,10 @@ namespace DefyMma.Core.Fighters
         /// <summary>Can't fight before this week: medical suspension or injury.</summary>
         public int UnavailableUntilWeek { get; set; }
         public int TitleFights { get; set; }
+        /// <summary>Every pro fight, oldest first.</summary>
+        public List<ProFight> Fights { get; set; } = new List<ProFight>();
+        /// <summary>Id of the promotion that developed this fighter from a youth camp, if any.</summary>
+        public string HomegrownBy { get; set; } = "";
 
         public bool Has(Trait t) => Traits.Contains(t);
 

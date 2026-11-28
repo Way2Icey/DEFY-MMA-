@@ -77,6 +77,10 @@ namespace DefyMma.Cli
                 case "drop": _pending = null; Console.WriteLine("Dropped."); break;
                 case "accept": AcceptCmd(); break;
                 case "wants": WantsCmd(rest); break;
+                case "stories": StoriesCmd(rest); break;
+                case "press": PressCmd(rest); break;
+                case "read": ReadCmd(rest); break;
+                case "history": HistoryCmd(rest); break;
                 case "price": PriceCmd(parts.Skip(1).ToArray()); break;
                 case "results": ResultsCmd(); break;
                 case "watch": WatchCmd(rest); break;
@@ -115,6 +119,10 @@ namespace DefyMma.Cli
   bout <a> vs <b> [title]    offer a bout; each fighter accepts, asks for more money, or ducks it
   pay [<$a> <$b>]            meet (or haggle) their purse demands to close the bout
   drop                       walk away from a bout waiting on money
+  stories [all]              storylines on your roster (or around the sport)
+  press [n]                  latest headlines: previews, press conferences, recaps, callouts
+  read [#]                   read a press story in full
+  history <name>             a fighter's pro fights and past stories
   card                       the upcoming card and projected money
   price <ticket $> [ppv <price>]   change prices for the upcoming card
   results                    last fight night: results, awards, money

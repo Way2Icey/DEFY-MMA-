@@ -87,6 +87,8 @@ namespace DefyMma.Core.Game
             double heat = HeatBetween(a, b);
             if (heat > 0) { s += heat * 0.4; fi.Reasons.Add(heat >= 25 ? "Bad blood: rematch" : "History between them"); }
 
+            s += StoryInterest(a, b, fi.Reasons);
+
             if (a.Hometown == b.Hometown) { s += 8; fi.Reasons.Add("Hometown rivals"); }
             else if (a.Country != b.Country && a.Hype >= 40 && b.Hype >= 40) { s += 3; fi.Reasons.Add($"{a.Country} vs {b.Country}"); }
 
@@ -123,6 +125,10 @@ namespace DefyMma.Core.Game
             if (!champ && rank >= 0 && rank <= 2) wants.Add("a title shot");
             foreach (var o in Pros.Where(o => o != f && HeatBetween(f, o) >= 20 && EmployerOf(o) == p).OrderByDescending(o => HeatBetween(f, o)).Take(2))
                 wants.Add($"the rematch with {o.FullName}");
+            if (Callouts.TryGetValue(f.Id, out var called) && FighterById(called) is Fighter target)
+                wants.Insert(0, $"{target.FullName}: they called them out");
+            if (ActiveArc(f, ArcKind.Comeback) != null) wants.Add("a winnable fight to get back on track");
+            if (ActiveArc(f, ArcKind.Redemption) != null) wants.Add("a rematch for the belt");
             var star = ranks.Where(o => o != f && o.Hype >= f.Hype + 20).OrderByDescending(o => o.Hype).FirstOrDefault();
             if (star != null && !champ) wants.Add($"a big-money fight with {star.FullName}");
             var c = ContractOf(f.Id);
@@ -144,6 +150,14 @@ namespace DefyMma.Core.Game
             string O = opp.LastName;
 
             // Fights they've been asking for: they're in, and they say so.
+            bool calledOut = Callouts.TryGetValue(me.Id, out var co) && co == opp.Id;
+            bool wasCalled = Callouts.TryGetValue(opp.Id, out var co2) && co2 == me.Id && !me.Has(Trait.FrontRunner);
+            if (calledOut || wasCalled)
+                return new BoutAnswer
+                {
+                    Fighter = me, Stance = BoutStance.Accept, Wanted = true,
+                    Line = calledOut ? $"\"I called {O} out for a reason. Book it.\"" : $"\"{O} wants me? {O} gets me.\"",
+                };
             bool rematch = HeatBetween(me, opp) >= 20;
             bool titleShot = title && !champ;
             bool payday = opp.Hype >= me.Hype + 20;

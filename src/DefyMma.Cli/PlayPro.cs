@@ -89,6 +89,7 @@ namespace DefyMma.Cli
             if (!_w.Available(f, _w.Week)) Console.WriteLine($"  Not cleared to fight until week {Math.Max(f.UnavailableUntilWeek, f.LastFightWeek + GameWorld.MinWeeksBetweenFights) % 52 + 1}.");
             var rivals = _w.Pros.Where(o => o != f && _w.HeatBetween(f, o) >= 10).OrderByDescending(o => _w.HeatBetween(f, o)).Take(3).ToList();
             if (rivals.Count > 0) Console.WriteLine($"  Rivalries: {string.Join(", ", rivals.Select(o => $"{o.FullName} (heat {_w.HeatBetween(f, o):0})"))}");
+            PrintArcs(f);
             var wants = _w.Wants(f);
             if (wants.Count > 0) Console.WriteLine($"  Wants: {string.Join("; ", wants)}");
             Console.WriteLine($"  Prefers {GameWorld.PreferredLength(f)}-fight deals.{(f.Has(Trait.Mercenary) ? " Follows the money." : f.Has(Trait.FrontRunner) ? " Protective of their record." : f.Has(Trait.Clutch) ? " Wants the big fights." : "")}");
@@ -323,13 +324,21 @@ namespace DefyMma.Cli
                     }
                 }
                 Cmd("card");
+                if (ev >= 1) Cmd("stories");
                 // Find the ticket price that makes the most money, like a player would by trying a few.
                 int bestPrice = Enumerable.Range(4, 40).Select(x => x * 5)
                     .OrderByDescending(x => { e.TicketPrice = x; return w.Project(e).Profit; }).First();
                 e.TicketPrice = price;
                 if (bestPrice != price) Cmd($"price {bestPrice}");
-                Cmd("week 4");
+                Cmd("week 3");
+                // Fight week: the preview and the press conference are out.
+                foreach (var item in w.Press.Where(x => x.Mine && x.Week == w.Week && (x.Kind == PressKind.Preview || x.Kind == PressKind.PressConference)).ToList())
+                    Cmd($"read {item.Id}");
+                Cmd("week 1");
                 Cmd("results");
+                Cmd("press 6");
+                var recap = w.Press.LastOrDefault(x => x.Mine && x.Kind == PressKind.Recap);
+                if (recap != null) Cmd($"read {recap.Id}");
                 if (ev == 0)
                 {
                     var bestBout = w.LastPlayerEvent!.Bouts.FindIndex(b => b.Result?.IsFinish == true);
@@ -346,6 +355,7 @@ namespace DefyMma.Cli
                 }
                 Cmd("week 2");
             }
+            Cmd("stories all");
             Cmd("status");
         }
     }

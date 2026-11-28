@@ -454,6 +454,7 @@ namespace DefyMma.Core.Game
                         var p = PromotionOf(deal);
                         p.Deals.Remove(deal);
                         p.Graduates.Add(kid);
+                        kid.HomegrownBy = p.Id;
                         // First rights: the development deal becomes a rookie contract.
                         SignContract(kid, p, Agents.RoundMoney(Agents.AskingShow(kid, false) * 0.8), Agents.AskingWin(kid, false), 4);
                         if (p.IsPlayer) Say($"{kid.FullName} has aged out of camp and signed a rookie contract with you. Time to book their debut.", true);
