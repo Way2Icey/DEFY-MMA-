@@ -10,8 +10,21 @@ using DefyMma.Core.Fighters;
 //   dotnet run --project src/DefyMma.Cli -- fight okafor silva --speed live --seed 42
 //   dotnet run --project src/DefyMma.Cli -- batch okafor silva --count 2000
 //   dotnet run --project src/DefyMma.Cli -- list
+//   dotnet run --project src/DefyMma.Cli -- pool --count 500 --seed 3
+//   dotnet run --project src/DefyMma.Cli -- career --seed 3
 
 var opts = Args.Parse(args);
+
+if (opts.Command == "pool" || opts.Command == "career")
+{
+    var regions = World.LoadRegions(FindData("regions.json"));
+    var ui = new Ui(opts.Color);
+    ulong seed = opts.SeedGiven ? opts.Seed : (ulong)Environment.TickCount64;
+    if (opts.Command == "pool") World.Pool(regions, opts.CountGiven ? opts.Count : 500, seed, ui);
+    else World.Career(regions, seed, opts.Years, ui);
+    return 0;
+}
+
 var fighters = LoadFighters(opts.DataPath);
 
 switch (opts.Command)
@@ -40,6 +53,8 @@ switch (opts.Command)
         Console.WriteLine("Commands: fight [a] [b] [--speed live|fast|instant] [--seed N] [--rounds 3|5]");
         Console.WriteLine("          batch [a] [b] [--count N]");
         Console.WriteLine("          list");
+        Console.WriteLine("          pool [--count N] [--seed N]     generate a world of fighters");
+        Console.WriteLine("          career [--seed N] [--years N]   fast-forward a gem and an ordinary kid");
         return 1;
 }
 
@@ -95,6 +110,8 @@ namespace DefyMma.Cli
         public bool SeedGiven;
         public int Rounds = 3;
         public int Count = 1000;
+        public bool CountGiven;
+        public int Years = 22;
         public string? DataPath;
         public bool Color = !Console.IsOutputRedirected;
 
@@ -111,7 +128,8 @@ namespace DefyMma.Cli
                     case "--speed": a.Speed = Enum.Parse<Speed>(Next(), true); break;
                     case "--seed": a.Seed = ulong.Parse(Next()); a.SeedGiven = true; break;
                     case "--rounds": a.Rounds = int.Parse(Next()); break;
-                    case "--count": a.Count = int.Parse(Next()); break;
+                    case "--count": a.Count = int.Parse(Next()); a.CountGiven = true; break;
+                    case "--years": a.Years = int.Parse(Next()); break;
                     case "--data": a.DataPath = Next(); break;
                     case "--no-color": a.Color = false; break;
                     default: a.Positional.Add(argv[i]); break;

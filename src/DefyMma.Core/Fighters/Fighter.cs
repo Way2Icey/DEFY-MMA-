@@ -1,7 +1,28 @@
 using System;
+using System.Collections.Generic;
 
 namespace DefyMma.Core.Fighters
 {
+    /// <summary>Every rating, so growth code can loop over them without reflection.</summary>
+    public enum AttrId
+    {
+        Boxing, Kicks, ClinchStriking, Power, Accuracy, StrikeDefense,
+        Takedowns, TakedownDefense, TopControl, Submissions, SubmissionDefense, Scrambles,
+        Cardio, Chin, Recovery, Strength, Speed,
+        FightIQ, Composure, Aggression, Heart,
+    }
+
+    public enum AttrGroup { Striking, Grappling, Physical, Mental }
+
+    /// <summary>Base fighting style. Shapes where a fighter's ceiling is high or low.</summary>
+    public enum Archetype { Boxer, Kickboxer, MuayThai, Wrestler, Bjj, Sambo, Judo, Brawler, AllRounder }
+
+    /// <summary>Hidden personality and body traits. Scouts reveal them over time.</summary>
+    public enum Trait
+    {
+        EarlyBloomer, LateBloomer, GymRat, PartyAnimal, FastLearner,
+        IronChin, GlassChin, Clutch, FrontRunner, Showman, Loyal, Mercenary, InjuryProne, Durable,
+    }
     public enum Stance { Orthodox, Southpaw, Switch }
 
     public enum WeightClass
@@ -48,17 +69,80 @@ namespace DefyMma.Core.Fighters
         public int MentalOverall => (FightIQ + Composure + Aggression + Heart) / 4;
         public int Overall => (StrikingOverall * 3 + GrapplingOverall * 3 + PhysicalOverall * 2 + MentalOverall * 2) / 10;
 
+        public static readonly AttrId[] All = (AttrId[])Enum.GetValues(typeof(AttrId));
+
+        public static AttrGroup GroupOf(AttrId id) =>
+            id <= AttrId.StrikeDefense ? AttrGroup.Striking
+            : id <= AttrId.Scrambles ? AttrGroup.Grappling
+            : id <= AttrId.Speed ? AttrGroup.Physical
+            : AttrGroup.Mental;
+
+        public int this[AttrId id]
+        {
+            get
+            {
+                switch (id)
+                {
+                    case AttrId.Boxing: return Boxing;
+                    case AttrId.Kicks: return Kicks;
+                    case AttrId.ClinchStriking: return ClinchStriking;
+                    case AttrId.Power: return Power;
+                    case AttrId.Accuracy: return Accuracy;
+                    case AttrId.StrikeDefense: return StrikeDefense;
+                    case AttrId.Takedowns: return Takedowns;
+                    case AttrId.TakedownDefense: return TakedownDefense;
+                    case AttrId.TopControl: return TopControl;
+                    case AttrId.Submissions: return Submissions;
+                    case AttrId.SubmissionDefense: return SubmissionDefense;
+                    case AttrId.Scrambles: return Scrambles;
+                    case AttrId.Cardio: return Cardio;
+                    case AttrId.Chin: return Chin;
+                    case AttrId.Recovery: return Recovery;
+                    case AttrId.Strength: return Strength;
+                    case AttrId.Speed: return Speed;
+                    case AttrId.FightIQ: return FightIQ;
+                    case AttrId.Composure: return Composure;
+                    case AttrId.Aggression: return Aggression;
+                    default: return Heart;
+                }
+            }
+            set
+            {
+                int v = Math.Max(1, Math.Min(99, value));
+                switch (id)
+                {
+                    case AttrId.Boxing: Boxing = v; break;
+                    case AttrId.Kicks: Kicks = v; break;
+                    case AttrId.ClinchStriking: ClinchStriking = v; break;
+                    case AttrId.Power: Power = v; break;
+                    case AttrId.Accuracy: Accuracy = v; break;
+                    case AttrId.StrikeDefense: StrikeDefense = v; break;
+                    case AttrId.Takedowns: Takedowns = v; break;
+                    case AttrId.TakedownDefense: TakedownDefense = v; break;
+                    case AttrId.TopControl: TopControl = v; break;
+                    case AttrId.Submissions: Submissions = v; break;
+                    case AttrId.SubmissionDefense: SubmissionDefense = v; break;
+                    case AttrId.Scrambles: Scrambles = v; break;
+                    case AttrId.Cardio: Cardio = v; break;
+                    case AttrId.Chin: Chin = v; break;
+                    case AttrId.Recovery: Recovery = v; break;
+                    case AttrId.Strength: Strength = v; break;
+                    case AttrId.Speed: Speed = v; break;
+                    case AttrId.FightIQ: FightIQ = v; break;
+                    case AttrId.Composure: Composure = v; break;
+                    case AttrId.Aggression: Aggression = v; break;
+                    default: Heart = v; break;
+                }
+            }
+        }
+
         public Attributes Clone() => (Attributes)MemberwiseClone();
 
         /// <summary>Adds the same amount to every rating, clamped to 0..100. Handy for tests.</summary>
         public Attributes Shifted(int amount)
         {
             var a = Clone();
-            foreach (var p in typeof(Attributes).GetProperties())
-            {
-                if (p.PropertyType == typeof(int) && p.CanWrite)
-                    p.SetValue(a, Math.Max(0, Math.Min(100, (int)p.GetValue(a)! + amount)));
-            }
+            foreach (var id in All) a[id] = a[id] + amount;
             return a;
         }
     }
@@ -89,6 +173,28 @@ namespace DefyMma.Core.Fighters
         /// <summary>0 to 100. How much the public cares about this fighter.</summary>
         public int Hype { get; set; } = 30;
         public Attributes Attributes { get; set; } = new Attributes();
+
+        // ---- Career and development. Hidden values are never shown to the player directly;
+        // scouts estimate them (milestone 3).
+
+        public string Country { get; set; } = "";
+        public string RegionId { get; set; } = "";
+        public Archetype Archetype { get; set; } = Archetype.AllRounder;
+        public List<Trait> Traits { get; set; } = new List<Trait>();
+        /// <summary>Hidden. The overall rating this fighter can reach at their peak.</summary>
+        public int Potential { get; set; } = 50;
+        /// <summary>Hidden. The most each rating can reach. Shaped by archetype and body.</summary>
+        public Attributes Ceiling { get; set; } = new Attributes();
+        /// <summary>Hidden. Age when the fighter is at their best.</summary>
+        public int PeakAge { get; set; } = 29;
+        /// <summary>Weeks until the next birthday.</summary>
+        public int WeeksToBirthday { get; set; } = 26;
+        /// <summary>Head damage absorbed over a career. Wears down the chin.</summary>
+        public double CareerDamage { get; set; }
+        /// <summary>Amateur record for prospects who are not pro yet.</summary>
+        public Record AmateurRecord { get; set; } = new Record();
+
+        public bool Has(Trait t) => Traits.Contains(t);
 
         public string FullName => $"{FirstName} {LastName}";
         public string DisplayName => string.IsNullOrEmpty(Nickname) ? FullName : $"{FirstName} \"{Nickname}\" {LastName}";

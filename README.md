@@ -4,7 +4,7 @@ A text-based MMA management sim. Scout kids at training camps, recruit them into
 build their story arcs and rivalries, and book the fights everyone wants to see. Fights play out
 as a live play-by-play feed.
 
-This repo is the engine-free prototype. **Milestone 1 (this code): the fight engine and live feed.**
+This repo is the engine-free prototype. Done so far: **the fight engine and live feed** (milestone 1) and **fighter generation and career growth** (milestone 2).
 
 ## Run it
 
@@ -24,8 +24,14 @@ dotnet run --project src/DefyMma.Cli -- fight okafor silva --seed 21 --rounds 5
 # Simulate thousands of fights to check balance
 dotnet run --project src/DefyMma.Cli -- batch okafor silva --count 5000
 
-# List fighters
+# List the hand-made sample fighters
 dotnet run --project src/DefyMma.Cli -- list
+
+# Generate a world of fighters (hidden potential and traits shown for testing)
+dotnet run --project src/DefyMma.Cli -- pool --count 2000 --seed 3
+
+# Fast-forward a gem and an ordinary kid from age 15 to retirement
+dotnet run --project src/DefyMma.Cli -- career --seed 3
 
 # Tests
 dotnet test
@@ -50,7 +56,7 @@ dotnet publish src/DefyMma.Cli -c Release -r linux-x64 --self-contained -p:Publi
 | `src/DefyMma.Core` | The simulation. No engine code, no file IO, no wall clock. Targets netstandard2.1 and C# 9 so it drops into Unity or Godot unchanged. |
 | `src/DefyMma.Cli` | Console frontend: tale of the tape, live feed, batch balance runs. |
 | `tests/DefyMma.Tests` | Determinism, valid results, and balance checks. |
-| `data/` | Game content as JSON. |
+| `data/` | Game content as JSON: sample fighters and the regions fighters are generated from. |
 
 ## How a fight works
 
@@ -67,10 +73,30 @@ dotnet publish src/DefyMma.Cli -c Release -r linux-x64 --self-contained -p:Publi
 - The engine emits structured events. A narrator with its own random stream turns them into text,
   so changing commentary never changes outcomes. A seed replays any fight exactly.
 
+## How fighters are made
+
+The player never creates fighters. Everyone comes from the generator, built from `data/regions.json`:
+12 regions, each with its own names, cities and the styles its gyms teach.
+
+- **Unique.** No two fighters share a name. Each has an archetype (boxer, wrestler, jiu-jitsu,
+  Muay Thai, sambo and more) that shapes which ratings can go high, plus 0 to 3 hidden traits.
+- **Hidden potential.** About half the world are journeymen. Roughly 3 in 100 are gems
+  (potential 82+), and about 1 in 250 is generational (90+).
+- **Young and good is rare.** A normal 15-year-old is at about 40% of their ceiling. Fewer than
+  1 in 100 fighters aged 20 or under is already 65+ overall, and they're nearly always real talents,
+  usually early bloomers or gym rats.
+- **Traits that matter.** Early and late bloomers peak at different ages. Gym rats grow faster,
+  party animals slower. Iron and glass chins change how much punishment they take, and how fast
+  their chin wears out over a career.
+
+Growth runs week by week: skills climb toward the hidden ceiling fastest when young and flatten
+near the peak age; body ratings come from growing up; fights teach more than the gym, especially
+tough ones; every fight wears down the chin; after the peak, speed and cardio go first.
+
 ## Roadmap
 
 1. ~~Fight engine, live feed, tale of the tape~~
-2. Fighter generation, attributes and growth over a career
+2. ~~Fighter generation, attributes and growth over a career~~
 3. Training camps, scouts with fuzzy reports, recruiting kids
 4. Promotion: booking cards, rankings, money, contracts
 5. Story arcs, rivalries and generated press
