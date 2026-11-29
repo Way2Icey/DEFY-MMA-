@@ -57,6 +57,24 @@ namespace DefyMma.Tests
         }
 
         [Fact]
+        public void PlayerCardsCanBeWatchedLive()
+        {
+            var (w, e) = FoughtCard(5);
+            var fought = e.Bouts.Where(b => b.Result != null).ToList();
+            Assert.NotEmpty(fought);
+            // Every event on the player's card carries gas, damage and position for the live view.
+            Assert.All(fought, b => Assert.All(b.Log, x => { Assert.NotNull(x.State); Assert.False(string.IsNullOrEmpty(x.Pos)); }));
+            Assert.All(fought, b => Assert.Contains(b.Log, x => x.State![2] > 0 || x.State[3] > 0));
+            // Stamping only reads the fight: the same seed plays out the same way.
+            var (w2, e2) = FoughtCard(5);
+            Assert.Equal(e.Bouts.Select(b => b.Result?.MethodText), e2.Bouts.Select(b => b.Result?.MethodText));
+            // Rival cards don't keep the extra data.
+            for (int i = 0; i < 8; i++) w.AdvanceWeek();
+            var rival = w.Events.Where(x => x.Done && x.PromotionId != w.Player.Id).SelectMany(x => x.Bouts).First(b => b.Result != null);
+            Assert.Null(rival.Log[^1].State);
+        }
+
+        [Fact]
         public void ResultsExplainWhatThePlansAndCornersDid()
         {
             var (w, e) = FoughtCard(5);

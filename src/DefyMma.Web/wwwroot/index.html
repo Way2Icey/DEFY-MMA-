@@ -406,6 +406,54 @@ details.more-about[open]>summary h2::after{content:" \25B4"}
 .fc-foot .link{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;font-weight:600}
 .plan{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 8px}
 .plan>div:first-child{grid-column:1/-1}
+
+/* ---------- polish pass: one consistent look across every screen ---------- */
+:root{--panel:#181b20;--panel2:#1f232a;--line:#2a2f37;--glow:0 1px 0 rgba(255,255,255,.04) inset,0 10px 30px -18px rgba(0,0,0,.8)}
+body{background:radial-gradient(1200px 500px at 50% -200px,#1b1f26 0%,var(--bg) 60%) fixed,var(--bg)}
+main{gap:18px;max-width:1240px;margin:0 auto;padding-bottom:120px}
+.topbar{max-width:none;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.card{background:linear-gradient(180deg,#1b1f25 0%,var(--panel) 120px);box-shadow:var(--glow);border-radius:14px}
+.card>h2:first-child,.card>.between:first-child>h2,.card>.feedhead h2{position:relative;padding-left:12px}
+.card>h2:first-child::before,.card>.between:first-child>h2::before,.card>.feedhead h2::before{content:"";position:absolute;left:0;top:.18em;bottom:.22em;width:4px;border-radius:2px;background:var(--red)}
+.head{padding-top:2px}
+.head h1{letter-spacing:.015em}
+button{transition:border-color .15s,background-color .15s,transform .1s}
+button:active:not(:disabled){transform:translateY(1px)}
+button.primary{box-shadow:0 6px 16px -8px rgba(224,49,63,.8)}
+button.primary:hover{filter:brightness(1.08);border-color:var(--red)}
+table tbody tr:hover td{background:color-mix(in srgb,var(--panel2) 70%,transparent)}
+.pill{border-radius:999px}
+/* hub tab strip */
+.hub{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);margin-bottom:-4px}
+.hub-k{font:600 11px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--red);white-space:nowrap}
+.hub-t{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.hub-t::-webkit-scrollbar{display:none}
+.hub-t a{flex:none;color:var(--mute);text-decoration:none;font:600 15px var(--body);padding:10px 12px 11px;border-bottom:3px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.hub-t a:hover{color:var(--ink)}
+.hub-t a.on{color:var(--ink);border-bottom-color:var(--red)}
+@media(max-width:560px){.hub{gap:8px}.hub-k{display:none}.hub-t a{padding:9px 10px 10px;font-size:14px}}
+/* menu sheet: six hubs in a grid */
+.mhubs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
+.mhubs .mgrid{grid-template-columns:minmax(0,1fr)}
+.mhubs .mgrid a{min-height:40px;font-size:14px}
+.mhubs .k{color:var(--red)}
+@media(max-width:560px){.mhubs{grid-template-columns:minmax(0,1fr);gap:12px}.mhubs .mgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* fight night */
+.hero{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:16px;padding:28px 24px;display:grid;gap:10px;background:radial-gradient(600px 240px at 0% 0%,rgba(224,49,63,.28),transparent 70%),radial-gradient(600px 240px at 100% 100%,rgba(47,124,240,.22),transparent 70%),var(--panel)}
+.hero h1{font-size:clamp(36px,6vw,64px);line-height:.95;text-transform:uppercase}
+.hero p{margin:0;color:var(--mute);max-width:60ch}
+.kicker{font:600 12px var(--body);letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.nbs{display:grid;gap:8px}
+.nb{display:grid;grid-template-columns:120px minmax(0,1fr) auto;align-items:center;gap:4px 14px;text-align:left;min-height:58px;padding:10px 16px;border-radius:12px;background:var(--panel2)}
+.nb .bn{font:600 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.nb:last-child .bn,.nb:first-child .bn{color:var(--gold)}
+.nb .bv{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:16px}
+.nb .bv i{font:400 14px var(--display);color:var(--mute);font-style:normal}
+.nb .weigh{grid-column:2/-1;color:var(--mute);font-weight:500}
+.nb.seen{opacity:.6}
+@media(max-width:560px){.nb{grid-template-columns:minmax(0,1fr) auto}.nb .bn{grid-column:1/-1}.nb .weigh{grid-column:1/-1}}
+.weighbar{font-size:14px;color:var(--mute);padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.weighbar b{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -418,20 +466,22 @@ details.more-about[open]>summary h2::after{content:" \25B4"}
   <a href="#hq" data-v="hq"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>HQ</span><b class="badge" id="inboxBadge" hidden></b></a>
   <a href="#event" data-v="event"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4v6c0 4-3.5 7-8 8-4.5-1-8-4-8-8V7z"/></svg><span>Fight night</span></a>
   <button class="next" id="nextwk" type="button" aria-label="Advance one week"><svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor" aria-hidden="true"><path d="M6 5l9 7-9 7z"/><rect x="16" y="5" width="2.6" height="14" rx="1"/></svg><span>Next week</span></button>
-  <a href="#roster" data-v="roster"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 1.6 5.5 5"/></svg><span>Roster</span></a>
+  <a href="#roster" data-v="roster"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.5-4 3.2-6 6.5-6s6 2 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M16 14c3 0 5 1.6 5.5 5"/></svg><span>Fighters</span></a>
   <button type="button" id="menubtn" data-v="menu" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span></button>
 </nav>
 <div class="sheet-bg" id="sheetbg" hidden></div>
 <div class="sheet" id="sheet" role="dialog" aria-label="Menu" hidden>
   <div class="between"><h2>Menu</h2><button type="button" id="sheetx" aria-label="Close menu">Close</button></div>
   <div class="mgroup"><span class="k">Calendar</span><div class="mgrid"><button type="button" data-adv="1">Next week</button><button type="button" data-adv="4">Skip 4 weeks</button></div></div>
-  <div class="mgroup"><span class="k">Run the promotion</span><div class="mgrid"><a href="#inbox">Inbox <b class="badge inline" id="inboxBadge2" hidden></b></a><a href="#results">Last results</a><a href="#fa">Sign fighters</a><a href="#business">Money and goals</a></div></div>
-  <div class="mgroup"><span class="k">Build your fighters</span><div class="mgrid"><a href="#coaches">Coaches</a><a href="#belts">Belts</a><a href="#stories">Stories and press</a></div></div>
-  <details class="mgroup more"><summary>More screens: scouting, gyms, the wider sport</summary>
-    <div class="mgroup"><span class="k">Scouting and gyms</span><div class="mgrid"><a href="#scouts">Scouts</a><a href="#prospects">Prospects</a><a href="#camps">Gyms</a></div></div>
-    <div class="mgroup"><span class="k">The wider sport</span><div class="mgrid"><a href="#market">Contract watch</a><a href="#world">Promotions</a><a href="#rankings">World rankings</a><a href="#news">News</a><a href="#retired">Retired</a><a href="#goals">All goals</a></div></div>
-  </details>
-  <div class="mgroup"><span class="k">Game</span><div class="mgrid"><a href="#save">Save and new game</a></div><label class="dd"><span class="k">Text size</span><select id="tsize"><option value="0.92">Small</option><option value="1">Normal</option><option value="1.12">Large</option><option value="1.25">Extra large</option></select></label><label class="toggle" for="dev"><input type="checkbox" id="dev"> Show hidden values (for testing)</label></div>
+  <div class="mhubs">
+    <div class="mgroup"><span class="k">HQ</span><div class="mgrid"><a href="#hq">Overview</a><a href="#inbox">Inbox <b class="badge inline" id="inboxBadge2" hidden></b></a><a href="#news">News</a></div></div>
+    <div class="mgroup"><span class="k">Fight night</span><div class="mgrid"><a href="#event">Book a card</a><a href="#results">Last results</a><a href="#stories">Stories and press</a></div></div>
+    <div class="mgroup"><span class="k">Fighters</span><div class="mgrid"><a href="#roster">My roster</a><a href="#fa">Free agents</a><a href="#market">Contract watch</a><a href="#coaches">Coaches</a></div></div>
+    <div class="mgroup"><span class="k">Scouting</span><div class="mgrid"><a href="#prospects">Prospects</a><a href="#scouts">Scouts</a><a href="#camps">Gyms</a></div></div>
+    <div class="mgroup"><span class="k">The sport</span><div class="mgrid"><a href="#rankings">Rankings</a><a href="#belts">Belts</a><a href="#world">Promotions</a><a href="#retired">Retired</a></div></div>
+    <div class="mgroup"><span class="k">Business</span><div class="mgrid"><a href="#business">Money</a><a href="#goals">Goals</a></div></div>
+  </div>
+  <div class="mgroup"><span class="k">Game</span><div class="mgrid"><a href="#save">Save and new game</a></div><div class="row"><label class="dd"><span class="k">Text size</span><select id="tsize"><option value="0.92">Small</option><option value="1">Normal</option><option value="1.12">Large</option><option value="1.25">Extra large</option></select></label><label class="toggle" for="dev"><input type="checkbox" id="dev"> Show hidden values (for testing)</label></div></div>
 </div>
 
 <script type="module">
@@ -500,16 +550,18 @@ function advance(n){
   if(busy||!S)return;busy=true;$('status').classList.add('spin');$('nextwk').classList.add('spin');
   setTimeout(()=>{
     // Week by week, so nothing in the inbox expires unseen: stop as soon as a new decision arrives.
-    const before=S.inbox||0;let r=null,ran=0,all=[];
+    const before=S.inbox||0;let r=null,ran=0,all=[],night=null;
     for(let i=0;i<n;i++){
       r=act('Advance',1);ran++;
       if(r.error)break;
       all=all.concat(r.fresh||[]);
+      if(r.night){night=r.night;break}
       if((r.state.inbox||0)>before||r.state.bankrupt)break;
     }
     busy=false;NOTICE='';$('status').classList.remove('spin');$('nextwk').classList.remove('spin');
     if(r.error){toast(r.error);return}
     fresh=all;refresh();
+    if(night&&!S.bankrupt){startNight();return}
     if((S.inbox||0)>before)toast(ran<n?`Stopped after ${ran} week${ran>1?'s':''}: a decision needs you in the inbox.`:`${S.inbox} decision${S.inbox>1?'s':''} waiting in your inbox.`);
     route();
   },20);
@@ -1327,7 +1379,7 @@ function vResults(){
   const m=r.money;
   app.innerHTML=head(r.name+' results',`${esc(r.venue)}, week ${r.week}. Under each bout: the big moments, and what the game plans and corners actually did.`)+`
   <div class="grid g21">
-    <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`${esc((b.winner===0?b.a:b.b).name)} def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div>${b.weighIn?`<div class="small weigh">Weigh-in: ${b.weighIn.map(w=>`${esc(w.name)} <b class="${w.status==='Missed'?'neg-n':''}">${w.pounds}</b>${w.status==='Missed'?` <span class="pill bad">Missed by ${w.over}</span>`:w.status==='Drained'?' <span class="pill warn">Drained</span>':''}`).join(' &middot; ')} <span class="muted">(limit ${b.weighIn[0].limit})</span></div>`:''}<div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}${b.drama?` &middot; excitement ${b.drama.excitement}/100${b.drama.swings?` &middot; ${b.drama.swings} momentum swing${b.drama.swings>1?'s':''}`:''}`:''}</div>${b.drama&&b.drama.highlights.length?`<div class="small">${b.drama.highlights.slice(0,2).map(h=>`R${h.r} ${clock(h.t)} ${esc(h.text)}`).join('<br>')}</div>`:''}${whyList(b.insights)}</div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
+    <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`${esc((b.winner===0?b.a:b.b).name)} def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div>${b.weighIn?`<div class="small weigh">Weigh-in: ${weighLine(b.weighIn)}</div>`:''}<div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}${b.drama?` &middot; excitement ${b.drama.excitement}/100${b.drama.swings?` &middot; ${b.drama.swings} momentum swing${b.drama.swings>1?'s':''}`:''}`:''}</div>${b.drama&&b.drama.highlights.length?`<div class="small">${b.drama.highlights.slice(0,2).map(h=>`R${h.r} ${clock(h.t)} ${esc(h.text)}`).join('<br>')}</div>`:''}${whyList(b.insights)}</div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
     ${m?`<section class="card"><h2>Money</h2><div class="big money ${m.profit>=0?'pos-n':'neg-n'}">${money(m.profit)}</div><table class="pl"><tbody>
       ${[['Gate ('+m.attendance.toLocaleString()+' fans)',m.gate],['PPV',m.ppvRevenue],['TV rights',m.tvRights],['Sponsors',m.sponsors],['Merch',m.merch]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money pos-n">${money(x[1])}</td></tr>`).join('')}
       ${[['Purses',m.purses],['Win bonuses',m.winBonuses],['Night bonuses',m.performanceBonuses],['Venue rent',m.venueRent],['Production',m.production],['Travel',m.travel],['Medicals',m.medicals],['Sanctioning fees',m.sanctioning],['Refunds',m.refunds]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money neg-n">${money(-x[1])}</td></tr>`).join('')}
@@ -1338,12 +1390,42 @@ function vResults(){
 
 /* ---------- fight viewer ---------- */
 let FIGHT=null,fidx=0,ftimer=null,fpaused=false,fspeed=1,fpos='D',fdone=false;
+/* ---------- fight night: the card plays out live, first prelim to main event ---------- */
+let NIGHT=null;
+function startNight(){
+  const r=call('Results');if(r.none){route();return}
+  const order=r.bouts.filter(b=>!b.cancelled).map(b=>b.index).reverse();
+  NIGHT={id:r.id,order,i:-1};location.hash==='#night'?route():location.hash='night';
+}
+function nightBout(i){
+  NIGHT.i=i;if(i>=NIGHT.order.length){NIGHT=null;location.hash='results';return}
+  const fx=call('Watch',NIGHT.order[i]);if(fx.error){toast(fx.error);return}
+  FIGHT=fx;location.hash==='#fight'?route():location.hash='fight';
+}
+function weighLine(w){return w?`${w.map(x=>`${esc(x.name)} <b class="${x.status==='Missed'?'neg-n':''}">${x.pounds}</b>${x.status==='Missed'?` <span class="pill bad">Missed by ${x.over}</span>`:x.status==='Drained'?' <span class="pill warn">Drained</span>':''}`).join(' &middot; ')} <span class="muted">(limit ${w[0].limit})</span>`:''}
+function vNight(){
+  const r=call('Results');
+  if(r.none){app.innerHTML=head('Fight night','No card has run yet.');return}
+  if(!NIGHT||NIGHT.id!==r.id)NIGHT={id:r.id,order:r.bouts.filter(b=>!b.cancelled).map(b=>b.index).reverse(),i:-1};
+  const byIdx=Object.fromEntries(r.bouts.map(b=>[b.index,b]));
+  const cut=r.bouts.filter(b=>b.cancelled);
+  app.innerHTML=`<section class="hero"><div class="kicker">Fight night &middot; ${esc(r.venue)}</div><h1>${esc(r.name)}</h1><p>${NIGHT.order.length} fight${NIGHT.order.length===1?'':'s'} on the card. Watch them live from the first prelim to the main event, or skip straight to the results.</p>
+    <div class="row"><button class="primary" id="ngo">${NIGHT.i>=0&&NIGHT.i<NIGHT.order.length?'Keep watching':'Start the broadcast'}</button><button id="nskip">Skip to results</button></div></section>
+  <section class="card"><h2>The card</h2><div class="nbs">${NIGHT.order.map((ix,k)=>{const b=byIdx[ix];const main=k===NIGHT.order.length-1;return `<button class="nb ${k<NIGHT.i?'seen':''}" data-nb="${k}"><span class="bn">${main?'Main event':segName(b.segment)}</span><span class="bv"><b>${esc(b.a.name)}</b><i>vs</i><b>${esc(b.b.name)}</b></span>${b.title?'<span class="pill gold">Title</span>':''}${b.weighIn?`<span class="small weigh">${weighLine(b.weighIn)}</span>`:''}</button>`}).reverse().join('')}</div>
+    ${cut.length?`<p class="muted small" style="margin:10px 0 0">Off the card: ${cut.map(b=>`${esc(b.a.name)} vs ${esc(b.b.name)} (${esc(b.reason)})`).join('; ')}</p>`:''}</section>`;
+  $('ngo').onclick=()=>nightBout(Math.max(0,NIGHT.i));
+  $('nskip').onclick=()=>{NIGHT=null;location.hash='results'};
+  app.querySelectorAll('[data-nb]').forEach(x=>x.onclick=()=>nightBout(+x.dataset.nb));
+}
 const gp={Guard:'guard',HalfGuard:'half guard',SideControl:'side control',Mount:'mount',BackControl:'back control'};
 function vFight(){
   clearTimeout(ftimer);
   if(!FIGHT){app.innerHTML=head('Fight','Pick a bout to watch from the results, or run an exhibition from a fighter profile.');return}
-  const F=FIGHT;
-  app.innerHTML=head(F.live?'Exhibition':'Replay',F.live?'Simulated live by the engine. Doesn\'t count.':'From the last fight night.',`<div class="row"><div class="seg" role="group" aria-label="Speed"><button id="sp1">Live</button><button id="sp4">Fast</button><button id="spx">Result</button></div><button id="play">Pause</button></div>`)+`
+  const F=FIGHT;const inNight=NIGHT&&NIGHT.i>=0&&!F.live;
+  const last=inNight&&NIGHT.i===NIGHT.order.length-1;
+  const sub=inNight?`${last?'Main event':segName(F.segment)}${F.title?' &middot; title fight':''} &middot; fight ${NIGHT.i+1} of ${NIGHT.order.length}`:F.live?'Simulated live by the engine. Doesn\'t count.':'From the last fight night.';
+  app.innerHTML=head(inNight?F.eventName:F.live?'Exhibition':'Replay',sub,`<div class="row"><div class="seg" role="group" aria-label="Speed"><button id="sp1">Live</button><button id="sp4">Fast</button><button id="spx">Result</button></div><button id="play">Pause</button>${inNight?'<button id="fnext">Next fight</button><button id="fout">Skip to results</button>':''}</div>`)+`
+  ${inNight&&F.weighIn?`<div class="weighbar">Weigh-in: ${weighLine(F.weighIn)}</div>`:''}
   <div class="fv">
     <section class="card">
       <div class="names"><div class="cr"><div class="nm">${esc(F.a.first)}<br>${esc(F.a.last)}</div><small>${F.a.nick?'"'+esc(F.a.nick)+'" &middot; ':''}${esc(F.a.rec)}</small></div><div class="vs">VS</div><div class="cb"><div class="nm">${esc(F.b.first)}<br>${esc(F.b.last)}</div><small>${F.b.nick?'"'+esc(F.b.nick)+'" &middot; ':''}${esc(F.b.rec)}</small></div></div>
@@ -1358,15 +1440,16 @@ function vFight(){
       <div class="clock" id="clock">R1 5:00<small>Round 1 of ${F.rounds}</small></div>
       ${F.mo?`<div class="molabel"><span>${esc(F.a.last)}</span><span>Momentum</span><span>${esc(F.b.last)}</span></div><div class="mobar" aria-label="Momentum"><span class="mid"></span><i id="mo"></i></div>`:''}
     </section>
-    <section class="card feedcard"><div class="feedhead"><h2>Live feed</h2><span class="hm">${F.live?'Exhibition':'Replay'}</span></div><div class="feed" id="feed"></div></section>
+    <section class="card feedcard"><div class="feedhead"><h2>Live feed</h2><span class="hm">${F.live?'Exhibition':inNight?'Live':'Replay'}</span></div><div class="feed" id="feed"></div></section>
   </div>`;
   const setSpeed=(v,id)=>{fspeed=v;['sp1','sp4','spx'].forEach(x=>$(x).classList.toggle('on',x===id));if(v===0)fskip();else if(!fpaused&&!fdone)ftick()};
   $('sp1').onclick=()=>setSpeed(1,'sp1');$('sp4').onclick=()=>setSpeed(4,'sp4');$('spx').onclick=()=>setSpeed(0,'spx');
   $(fspeed===1?'sp1':fspeed===4?'sp4':'spx').classList.add('on');
+  if(inNight){$('fnext').textContent=last?'See results':'Next fight';$('fnext').onclick=()=>nightBout(NIGHT.i+1);$('fout').onclick=()=>{NIGHT=null;location.hash='results'}}
   $('play').onclick=()=>{if(fdone){fstart();return}fpaused=!fpaused;$('play').textContent=fpaused?'Play':'Pause';if(!fpaused)ftick()};
   fstart();
 }
-function fstart(){clearTimeout(ftimer);fidx=0;fpaused=false;fdone=false;fpos='D';$('feed').innerHTML='';$('play').textContent='Pause';meters(FIGHT.live?[100,100,0,0]:null);oct('D');if(fspeed===0)fskip();else ftick()}
+function fstart(){clearTimeout(ftimer);fidx=0;fpaused=false;fdone=false;fpos='D';$('feed').innerHTML='';$('play').textContent='Pause';meters(FIGHT.live||FIGHT.stamped?[100,100,0,0]:null);oct('D');if(fspeed===0)fskip();else ftick()}
 function meters(s){
   const L=FIGHT.a.last,R=FIGHT.b.last;
   if(!s){$('mA').innerHTML=esc(L);$('mB').innerHTML=esc(R);return}
@@ -1410,7 +1493,9 @@ function fresult(){
   $('feed').insertAdjacentHTML('beforeend',`<div class="result"><h3>${W?esc(W.first+' '+W.last)+' wins':'Draw'}</h3><p>${esc(r.m)}, round ${r.rd}, ${esc(r.tm)}</p>${r.cards&&r.cards.length?`<p>${r.cards.map(c=>c.join('-')).join(' &middot; ')}</p>`:''}<div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(A.last)}</th><th>${esc(B.last)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="l">${x[0]}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table></div>
     ${FIGHT.hl&&FIGHT.hl.length?`<h3 class="sub">Highlights</h3><div class="why">${FIGHT.hl.map(h=>`<div class="meh">R${h.r} ${clock(h.t)} ${esc(h.text)}</div>`).join('')}</div>`:''}
     ${FIGHT.insights&&FIGHT.insights.length?`<h3 class="sub">Why it went this way</h3>${whyList(FIGHT.insights)}`:''}
-    ${FIGHT.excitement!=null?`<p class="muted small">Excitement ${FIGHT.excitement}/100 &middot; ${FIGHT.swings} momentum swing${FIGHT.swings===1?'':'s'}</p>`:''}</div>`);
+    ${FIGHT.excitement!=null?`<p class="muted small">Excitement ${FIGHT.excitement}/100 &middot; ${FIGHT.swings} momentum swing${FIGHT.swings===1?'':'s'}</p>`:''}
+    ${NIGHT&&NIGHT.i>=0&&!FIGHT.live?`<button class="primary" id="fnext2">${NIGHT.i===NIGHT.order.length-1?'See the results':'Next fight'}</button>`:''}</div>`);
+  if($('fnext2'))$('fnext2').onclick=()=>nightBout(NIGHT.i+1);
   $('clock').innerHTML=`FINAL<small>${esc(r.m)}</small>`;$('feed').scrollTop=$('feed').scrollHeight;$('play').textContent='Replay';
 }
 const fdelay=e=>e.k==='RoundStart'||e.k==='RoundEnd'?1300:e.i>=2?1500:e.i===1?850:520;
@@ -1463,7 +1548,25 @@ function wireNewGame(){
 }
 
 /* ---------- router ---------- */
-const VIEWS={inbox:vInbox,coaches:vCoaches,business:vBusiness,goals:vGoals,retired:vRetired,belts:vBelts,gyms:vCamps,world:vWorld,market:vMarket,stories:vStories,hq:vHQ,news:vNews,scouts:vScouts,camps:vCamps,prospects:vProspects,roster:vRoster,fa:vFA,rankings:vRankings,event:vEvent,results:vResults,fight:vFight,save:vSave};
+const VIEWS={inbox:vInbox,coaches:vCoaches,business:vBusiness,goals:vGoals,retired:vRetired,belts:vBelts,gyms:vCamps,world:vWorld,market:vMarket,stories:vStories,hq:vHQ,news:vNews,scouts:vScouts,camps:vCamps,prospects:vProspects,roster:vRoster,fa:vFA,rankings:vRankings,event:vEvent,results:vResults,fight:vFight,night:vNight,save:vSave};
+// Related screens live together under one hub, with a tab strip across the top.
+const HUBS=[
+  {id:'hq',name:'HQ',pages:[['hq','Overview'],['inbox','Inbox'],['news','News']]},
+  {id:'event',name:'Fight night',pages:[['event','Book a card'],['results','Last results'],['stories','Stories and press']]},
+  {id:'roster',name:'Fighters',pages:[['roster','My roster'],['fa','Free agents'],['market','Contract watch'],['coaches','Coaches']]},
+  {id:'scout',name:'Scouting',pages:[['prospects','Prospects'],['scouts','Scouts'],['camps','Gyms']]},
+  {id:'sport',name:'The sport',pages:[['rankings','Rankings'],['belts','Belts'],['world','Promotions'],['retired','Retired']]},
+  {id:'biz',name:'Business',pages:[['business','Money'],['goals','Goals'],['save','Save and new game']]},
+];
+const HUB_OF={};HUBS.forEach(h=>h.pages.forEach(([p])=>HUB_OF[p]=h));HUB_OF.gyms=HUB_OF.camps;HUB_OF.night=HUB_OF.fight=HUB_OF.event;
+function hubStrip(page){
+  const h=HUB_OF[page];if(!h)return;
+  const cur=page==='gyms'?'camps':page;
+  const badge=p=>p==='inbox'&&S.inbox?`<b class="badge inline">${S.inbox}</b>`:'';
+  const nav=`<nav class="hub" aria-label="${esc(h.name)}"><span class="hub-k">${esc(h.name)}</span><div class="hub-t">${h.pages.map(([p,l])=>`<a href="#${p}"${p===cur?' class="on" aria-current="page"':''}>${l}${badge(p)}</a>`).join('')}</div></nav>`;
+  app.insertAdjacentHTML('afterbegin',nav);
+  const on=app.querySelector('.hub-t .on');if(on)on.scrollIntoView({block:'nearest',inline:'center'});
+}
 function route(keep){
   if(!A||!S)return;
   clearTimeout(ftimer);
@@ -1473,7 +1576,7 @@ function route(keep){
     else if(h.startsWith('camp-')){tab='camps';vCamp(h.slice(5))}
     else if(h.startsWith('kid-')){tab='prospects';vKid(h.slice(4))}
     else if(h.startsWith('pro-')){tab='roster';vPro(h.slice(4))}
-    else{if(!VIEWS[h])h=tab='hq';if(h==='results'||h==='fight')tab='event';VIEWS[h]()}
+    else{if(!VIEWS[h])h=tab='hq';VIEWS[h]();if(h!=='fight'&&h!=='night')hubStrip(h);const hb=HUB_OF[h];tab=hb?hb.id:h}
   }catch(e){app.innerHTML=`<p class="err">Something broke: ${esc(e.message)}</p>`;console.error(e)}
   const dock=tab==='hq'||tab==='event'||tab==='roster'?tab:'menu';
   document.querySelectorAll('#tabs [data-v]').forEach(a=>a.classList.toggle('on',a.dataset.v===dock));

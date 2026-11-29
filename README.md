@@ -76,6 +76,8 @@ nudges a copy of the ratings through `FightMind`.
 `src/DefyMma.Web` compiles the sim core to WebAssembly, so the whole game runs in a web page with no
 server. `Api.cs` is a thin JSON layer over `GameWorld`; `wwwroot/index.html` is the UI (HQ, scouts,
 camps, prospects, roster, free agents, rankings, fight nights, live fight viewer, stories and press).
+Screens are grouped into six hubs (HQ, Fight night, Fighters, Scouting, The sport, Business), each
+with a tab strip across the top, and the menu lists the same six.
 Saves live in the browser's local storage as the world seed plus the list of actions taken, and
 load by replaying them, which works because the sim is deterministic. Saves survive updates: a save
 from an older version is replayed on the new engine, actions that can't happen any more are skipped,
@@ -391,6 +393,12 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
   stalling, waits on the scorecards, and chants for hometown fighters.
 - The drama layer reads the fight after it happens and never touches the fight's random stream, so
   it can't change a result.
+- **Fight night plays live.** When Next week reaches your card, the calendar stops and the
+  broadcast opens: the card from the first prelim to the main event, each bout's weigh-in, then
+  each fight in the live viewer with gas, damage, position, momentum, corner calls and the crowd.
+  Watch at live or fast speed, jump to the result, move on to the next fight, or skip straight to
+  the results. Gas, damage and position are recorded on the player's cards only, and reading them
+  doesn't touch the fight's random stream.
 
 ## Balance
 

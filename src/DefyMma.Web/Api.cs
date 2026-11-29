@@ -108,8 +108,14 @@ namespace DefyMma.Web
         public static string Advance(int weeks) => Guard(() =>
         {
             int before = W.News.Count;
-            for (int i = 0; i < Math.Max(1, Math.Min(52, weeks)); i++) W.AdvanceWeek();
-            return new { state = State(), fresh = W.News.Skip(before).Select(n => new { n.Week, n.Text, n.Important }).ToList() };
+            var last = W.LastPlayerEvent;
+            for (int i = 0; i < Math.Max(1, Math.Min(52, weeks)); i++)
+            {
+                W.AdvanceWeek();
+                if (W.LastPlayerEvent != last) break; // stop so the player can watch their card
+            }
+            var night = W.LastPlayerEvent != last ? W.LastPlayerEvent : null;
+            return new { state = State(), fresh = W.News.Skip(before).Select(n => new { n.Week, n.Text, n.Important }).ToList(), night = night?.Id };
         });
 
         // ------------------------------------------------------------------ camps and scouts
@@ -624,7 +630,7 @@ namespace DefyMma.Web
             };
         }
 
-        private static object Ev(FightEvent x) => new { r = x.Round, t = x.SecondsLeft, k = x.Kind.ToString(), a = x.Actor, i = x.Importance, d = x.Detail, x = x.Text };
+        private static object Ev(FightEvent x) => new { r = x.Round, t = x.SecondsLeft, k = x.Kind.ToString(), a = x.Actor, i = x.Importance, d = x.Detail, x = x.Text, s = x.State, p = x.Pos };
 
         private static object Tape(Fighter f) => new
         {
@@ -653,6 +659,8 @@ namespace DefyMma.Web
             return new
             {
                 a = Tape(a), b = Tape(c), rounds = b.Rounds, ev = b.Log.Select(Ev).ToList(), res = ResultOut(b.Result), live = false, rs,
+                stamped = b.Log.Count > 0 && b.Log[^1].State != null, title = b.TitleFight, segment = b.Segment.ToString(), eventName = e.Name,
+                weighIn = b.WeighA == null || b.WeighB == null ? null : new[] { WeighOut(a, b.WeighA), WeighOut(c, b.WeighB) },
                 mo = d.Momentum, crowd = d.Crowd, excitement = d.Excitement, swings = d.Swings,
                 hl = d.Highlights.Select(h => new { r = h.Round, t = h.SecondsLeft, a = h.Actor, text = h.Text, kind = h.Kind }).ToList(),
                 insights = W.Insights(b).Select(InsightOut).ToList(),
