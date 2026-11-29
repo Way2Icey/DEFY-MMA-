@@ -175,7 +175,7 @@ namespace DefyMma.Web
 
         private static object ScoutRow(Scout s, int index) => new
         {
-            index, s.Id, s.Name, skill = s.SkillLabel, specialty = s.SpecialtyLabel, salary = s.WeeklySalary,
+            index, s.Id, s.Name, skill = s.SkillLabel, skillPct = (int)Math.Round(s.Skill * 100), specialty = s.SpecialtyLabel, salary = s.WeeklySalary,
             home = W.Regions.First(r => r.Id == s.HomeRegionId).Country, kidsPerWeek = s.KidsPerWeek,
             campId = s.CampId, camp = s.CampId == null ? null : CampName(s.CampId), s.WeeksAtCamp,
         };
@@ -833,7 +833,7 @@ namespace DefyMma.Web
             .OrderByDescending(c => W.SponsorshipOf(c) != null).ThenByDescending(c => W.Relationship(c, W.Player)).ThenByDescending(c => c.Quality)
             .Select(c => new
             {
-                c.Id, c.Name, c.City, c.Country, coaching = c.QualityLabel, style = FighterGenerator.StyleName(c.Style), kids = c.Kids.Count,
+                c.Id, c.Name, c.City, c.Country, coaching = c.QualityLabel, quality = (int)Math.Round(c.Quality * 100), style = FighterGenerator.StyleName(c.Style), kids = c.Kids.Count,
                 rate = GameWorld.SponsorRate(c), sponsoring = W.SponsorshipOf(c)?.Weekly,
                 relationship = Math.Round(W.Relationship(c, W.Player)), label = GameWorld.RelationshipLabel(W.Relationship(c, W.Player)),
                 rivals = W.Promotions.Where(p => !p.IsPlayer && c.Relationships.TryGetValue(p.Id, out var r) && r >= 25).Select(p => p.Short).ToList(),
