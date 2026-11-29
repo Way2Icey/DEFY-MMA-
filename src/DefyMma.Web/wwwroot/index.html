@@ -600,6 +600,20 @@ details.pbp .feed{min-height:0;max-height:480px;padding:4px 0}
 .champ{display:grid;justify-items:start;gap:0;min-height:40px;padding:4px 10px;border-radius:8px;background:var(--panel2);border:1px solid color-mix(in srgb,var(--gold) 35%,var(--line));text-align:left}
 .champ small{font:600 10px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
 .champ b{font:600 13px var(--body)}
+
+/* coach cards, HQ promotion rows */
+.fc-mono.c{background:#1f8a5b}
+.fcard.coach2{cursor:default}.fcard.coach2 .fc-band{background:radial-gradient(420px 140px at 0% 0%,rgba(31,138,91,.22),transparent 70%)}
+.fcard.coach2.mine .fc-band{background:radial-gradient(420px 140px at 0% 0%,rgba(240,192,64,.24),transparent 70%)}
+.fcard.coach2 .chip{display:inline-flex;align-items:center;gap:4px;margin:0 6px 6px 0}
+.pminis{display:grid;gap:8px}
+.pmini{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line)}
+.pmini.mine{border-color:color-mix(in srgb,var(--gold) 50%,var(--line));background:linear-gradient(90deg,rgba(240,192,64,.10),var(--panel2) 60%)}
+.pmini .fc-mono{width:44px;height:44px;font-size:13px;box-shadow:none}
+.pm-who{display:grid;gap:3px;min-width:0}
+.pm-who b{font:400 17px/1.05 var(--display);text-transform:uppercase;letter-spacing:.02em;overflow-wrap:anywhere}
+.pm-who .meter{height:5px}
+.pmini .fc-ovr{min-width:46px;padding:4px 6px}.pmini .fc-ovr b{font-size:20px}
 </style>
 </head>
 <body>
@@ -866,9 +880,9 @@ function vHQ(){
         <div class="list">${res.bouts.slice(0,4).map(b=>`<div class="item"><div class="small">${b.cancelled?esc(b.a.lastName+' vs '+b.b.lastName)+': cancelled':b.winner<0?'Draw':`<b>${esc((b.winner===0?b.a:b.b).lastName)}</b> def. ${esc((b.winner===0?b.b:b.a).lastName)}, ${esc(b.method)}`}</div></div>`).join('')}</div>
         ${res.money?`<div class="between"><span class="k">Profit</span><b class="money ${res.money.profit>=0?'pos-n':'neg-n'}">${money(res.money.profit)}</b></div>`:''}</section>`:''}
       <section class="card"><div class="between"><h2>The promotions</h2><button class="link" data-go="world">All promotions</button></div>
-        <div class="tbl"><table><thead><tr><th class="l">Promotion</th><th>Rep</th><th>Roster</th><th>Belts</th><th>Events</th></tr></thead><tbody>
-        ${S.promotions.filter(p=>!p.feeder).sort((a,b)=>b.reputation-a.reputation).map(p=>`<tr${p.isPlayer?' style="color:var(--gold)"':''}><td class="l" style="white-space:normal" title="${esc(p.name)}">${p.isPlayer?esc(p.name):esc(p.short||p.name)}${p.short&&!p.isPlayer?` <span class="muted small">${esc(p.name.split(' ')[0])}</span>`:''}</td><td>${p.reputation}</td><td>${p.roster}</td><td>${p.champions}</td><td>${p.eventsHeld}</td></tr>`).join('')}
-        </tbody></table></div>${(()=>{const f=S.promotions.filter(p=>p.feeder);return f.length?`<p class="muted small" style="margin:0">Plus ${f.length} regional leagues (${f.map(p=>esc(p.short)).join(', ')}) that develop fighters and sell their best to the big shows. <button class="link" data-go="world">See them</button></p>`:''})()}</section>
+        <div class="pminis">${S.promotions.filter(p=>!p.feeder).sort((a,b)=>b.reputation-a.reputation).map(p=>`<div class="pmini${p.isPlayer?' mine':''}"><div class="fc-mono ${p.isPlayer?'y':'k'} wide" aria-hidden="true">${esc((p.short||initials(p.name)).slice(0,4))}</div>
+          <div class="pm-who"><b>${esc(p.name)}</b><span class="muted small">${p.roster} fighters &middot; ${p.champions} belt${p.champions===1?'':'s'} &middot; ${p.eventsHeld} event${p.eventsHeld===1?'':'s'}</span><div class="meter ${p.isPlayer?'gold':'red'}"><i style="width:${Math.max(4,p.reputation)}%"></i></div></div>
+          <div class="fc-ovr" title="Reputation"><b>${p.reputation}</b><span>REP</span></div></div>`).join('')}</div>${(()=>{const f=S.promotions.filter(p=>p.feeder);return f.length?`<p class="muted small" style="margin:0">Plus ${f.length} regional leagues (${f.map(p=>esc(p.short)).join(', ')}) that develop fighters and sell their best to the big shows. <button class="link" data-go="world">See them</button></p>`:''})()}</section>
     </div>
   </div>
   <section class="card"><h2>Where things are</h2>
@@ -966,8 +980,8 @@ function gymCard(c){
     <div class="fc-band">
       <div class="fc-top"><div class="fc-mono y" aria-hidden="true">${esc(initials(c.name))}</div>
         <div class="fc-who"><div class="fc-name">${esc(c.name)}</div><div class="muted small">${esc(c.city?c.city+', ':'')}${esc(c.country)}</div></div>
-        <div class="fc-ovr" title="Kids training here"><b>${c.kids}</b><span>KIDS</span></div></div>
-      <div class="fc-sub"><span class="fc-style">${esc(c.style)}</span><span class="fc-wc">${esc(c.coaching)} coaching</span></div>
+        <div class="fc-ovr" title="Overall: mostly coaching, plus how many kids train there"><b>${c.ovr}</b><span>OVR</span></div></div>
+      <div class="fc-sub"><span class="fc-style">${esc(c.style)}</span><span class="fc-wc">${c.kids} kids &middot; ${esc(c.coaching)} coaching</span></div>
     </div>
     <div class="fc-tags">${c.sponsoring?'<span class="pill gold">Sponsored by you</span>':''}${c.rivals.length?c.rivals.map(r=>`<span class="pill bad">Close to ${esc(r)}</span>`).join(''):'<span class="pill hid">No rival ties</span>'}</div>
     <div class="fc-meters">${xmeter('Coaching',c.quality,'blue')}${xmeter('With you',c.relationship,tiers)}</div>
@@ -980,10 +994,10 @@ function scoutCard(s,mine,opts){
     <div class="fc-band">
       <div class="fc-top"><div class="fc-mono s" aria-hidden="true">${esc(initials(s.name))}</div>
         <div class="fc-who"><div class="fc-name">${esc(s.name)}</div><div class="muted small">Knows ${esc(s.home)}</div></div>
-        <div class="fc-ovr" title="Kids they report on each week"><b>${s.kidsPerWeek}</b><span>KIDS/WK</span></div></div>
-      <div class="fc-sub"><span class="fc-style">${esc(s.skill)}</span><span class="fc-wc">Reads ${esc(s.specialty)}</span></div>
+        <div class="fc-ovr" title="Overall: how well they spot and read kids"><b>${s.ovr}</b><span>OVR</span></div></div>
+      <div class="fc-sub"><span class="fc-style">${esc(s.skill)} eye</span><span class="fc-wc">Reads ${esc(s.specialty)}</span></div>
     </div>
-    <div class="fc-meters">${xmeter('Eye',s.skillPct,'gold')}</div>
+    <div class="fc-meters">${xmeter('Scouting',s.skillPct,'gold')}</div>
     ${mine?`<div class="fc-formrow"><span class="k">Assignment${s.campId?` <span class="muted">&middot; ${s.weeksAtCamp} wk there</span>`:''}</span><select data-send="${s.index}" aria-label="Assign ${esc(s.name)}">${opts(s.campId)}</select></div>`:''}
     <div class="fc-foot"><div><span class="k">Salary</span><div class="money"><b>${money(s.salary)}</b> <span class="muted small">a week</span></div></div>${mine?`<button data-fire="${s.index}">Fire</button>`:`<button class="primary" data-hire="${s.index}">Hire</button>`}</div>
   </article>`;
@@ -1181,20 +1195,36 @@ app.addEventListener('click',e=>{const a=e.target.closest('[data-ans]');if(!a)re
 
 /* ---------- coaches ---------- */
 function coachMeta(c){return `<div class="muted small">${c.age} &middot; skill ${c.skill} &middot; corner ${c.corner} &middot; ${esc(c.specialty)}${c.formerRecord?' &middot; fought '+esc(c.formerRecord):''}${c.championsCoached?' &middot; '+c.championsCoached+' champion'+(c.championsCoached>1?'s':''):''}</div>`}
+function coachCard(c,kind,{assign,people,full}){
+  const foot=kind==='staff'?`<div><span class="k">Salary</span><div class="money"><b>${money(c.weeklySalary)}</b> <span class="muted small">a week</span></div></div><button data-fire="${esc(c.id)}">Let go</button>`
+    :kind==='hire'?`<div><span class="k">Salary</span><div class="money"><b>${money(c.weeklySalary)}</b> <span class="muted small">a week</span></div></div><button class="primary" data-hire="${esc(c.id)}" ${full?'disabled':''}>Hire</button>`
+    :`<div><span class="k">Fee</span><div class="money"><b>${money(c.gymFee)}</b> <span class="muted small">a week per fighter</span></div></div>`;
+  const open=kind!=='hire'&&c.fighters.length<c.capacity;
+  return `<article class="fcard coach2${kind==='staff'?' mine':''}">
+    <div class="fc-band">
+      <div class="fc-top"><div class="fc-mono c" aria-hidden="true">${esc(initials(c.name))}</div>
+        <div class="fc-who">${c.championsCoached?`<div class="fc-nick">${c.championsCoached} champion${c.championsCoached>1?'s':''} coached</div>`:''}<div class="fc-name">${esc(c.name)}</div>
+          <div class="muted small">${c.age}${c.gym?' &middot; '+esc(c.gym):kind==='staff'?' &middot; Your staff':''}</div></div>
+        <div class="fc-ovr" title="Overall: training skill and corner work"><b>${c.ovr}</b><span>OVR</span></div></div>
+      <div class="fc-sub"><span class="fc-style">${esc(c.specialty)} coach</span><span class="fc-wc">${c.formerRecord?'Fought '+esc(c.formerRecord):''}</span></div>
+    </div>
+    <div class="fc-meters">${xmeter('Training',c.skill,'blue')}${xmeter('Corner',c.corner,'red')}</div>
+    <div class="fc-formrow"><span class="k">Fighters <span class="muted">${c.fighters.length} of ${c.capacity}</span></span>${people(c)||'<p class="muted small" style="margin:0">Nobody yet.</p>'}${open&&assign?assign(c):''}</div>
+    <div class="fc-foot">${foot}</div>
+  </article>`;
+}
 function vCoaches(){
   const f=pref('coachGyms','');const co=call('Coaches',f);const roster=call('Roster');
   const assign=(c)=>`<div class="row"><select data-asel="${esc(c.id)}" aria-label="Assign a fighter to ${esc(c.name)}"><option value="">Assign a fighter...</option>${roster.filter(r=>!c.fighters.some(x=>x.id===r.id)).map(r=>`<option value="${esc(r.id)}">${esc(r.name)} (${esc(wcName(r.weightClass))})</option>`).join('')}</select></div>`;
   const people=c=>c.fighters.length?`<div class="small">${c.fighters.map(x=>`<span class="chip">${x.mine?`<button class="link" data-pro="${esc(x.id)}">${esc(x.name)}</button> <button class="x" data-unassign="${esc(x.id)}" aria-label="Remove ${esc(x.name)}">&times;</button>`:esc(x.name)}</span>`).join('')}</div>`:'';
   app.innerHTML=head('Coaches','A coach trains a fighter between fights and works their corner on fight night. Skill improves training; corner skill decides how well they adapt mid-fight.')+`
-  <section class="card"><div class="between"><h2>Your team</h2><span class="muted small">${co.staff.length} of 4</span></div>
-    ${co.staff.length?co.staff.map(c=>`<div class="coach"><div class="between"><b>${esc(c.name)}</b><span class="money">${money(c.weeklySalary)}/wk</span></div>${coachMeta(c)}
-      <div class="muted small">${c.fighters.length} of ${c.capacity} fighters</div>${people(c)}${roster.length&&c.fighters.length<c.capacity?assign(c):''}
-      <button data-fire="${esc(c.id)}" style="justify-self:start">Let go</button></div>`).join(''):'<p class="muted" style="margin:0">No coaches on staff. Hire one below, or use coaches at gyms you sponsor.</p>'}
+  <section class="wcgroup"><h2>Your team <span class="muted small">${co.staff.length} of 4</span></h2>
+    ${co.staff.length?`<div class="fcards">${co.staff.map(c=>coachCard(c,'staff',{assign:roster.length?assign:null,people})).join('')}</div>`:'<p class="muted" style="margin:0">No coaches on staff. Hire one below, or use coaches at gyms you sponsor.</p>'}
   </section>
-  <section class="card"><h2>Coaches for hire</h2>${co.market.length?co.market.map(c=>`<div class="coach"><div class="between"><b>${esc(c.name)}</b><span class="money">${money(c.weeklySalary)}/wk</span></div>${coachMeta(c)}<button class="primary" data-hire="${esc(c.id)}" style="justify-self:start" ${co.staff.length>=4?'disabled':''}>Hire</button></div>`).join(''):'<p class="muted" style="margin:0">Nobody looking for work right now.</p>'}</section>
-  <section class="card"><div class="between"><h2>Gym coaches</h2>${dd('coachGyms','Show',[['','Gyms that know you'],['all','Every gym']],'')}</div>
+  <section class="wcgroup"><h2>Coaches for hire <span class="muted small">${co.market.length}</span></h2>${co.market.length?`<div class="fcards">${co.market.map(c=>coachCard(c,'hire',{people,full:co.staff.length>=4})).join('')}</div>`:'<p class="muted" style="margin:0">Nobody looking for work right now.</p>'}</section>
+  <section class="wcgroup"><div class="between"><h2>Gym coaches <span class="muted small">${co.gyms.length}</span></h2>${dd('coachGyms','Show',[['','Gyms that know you'],['all','Every gym']],'')}</div>
     <p class="muted small" style="margin:0">Gym coaches take your fighters for a weekly fee, once the gym is at least Friendly with you.</p>
-    ${co.gyms.length?co.gyms.map(c=>`<div class="coach"><div class="between"><b>${esc(c.name)}</b><span class="money">${money(c.gymFee)}/wk per fighter</span></div><div class="small">${esc(c.gym||'')}</div>${coachMeta(c)}<div class="muted small">${c.fighters.length} of ${c.capacity} fighters</div>${people(c)}${roster.length&&c.fighters.length<c.capacity?assign(c):''}</div>`).join(''):'<p class="muted" style="margin:0">No gym coaches available. Sponsor gyms to get to know them, or show every gym.</p>'}
+    ${co.gyms.length?`<div class="fcards">${co.gyms.map(c=>coachCard(c,'gym',{assign:roster.length?assign:null,people})).join('')}</div>`:'<p class="muted" style="margin:0">No gym coaches available. Sponsor gyms to get to know them, or show every gym.</p>'}
   </section>`;
   app.querySelectorAll('[data-hire]').forEach(b=>b.onclick=()=>{const r=act('HireCoach',b.dataset.hire);toast(r.message||r.error);refresh();rerender()});
   app.querySelectorAll('[data-fire]').forEach(b=>b.onclick=()=>{if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Click again to let go';b.classList.add('danger');return}const r=act('FireCoach',b.dataset.fire);toast(r.message||r.error);refresh();rerender()});

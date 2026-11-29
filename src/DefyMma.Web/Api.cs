@@ -175,7 +175,7 @@ namespace DefyMma.Web
 
         private static object ScoutRow(Scout s, int index) => new
         {
-            index, s.Id, s.Name, skill = s.SkillLabel, skillPct = (int)Math.Round(s.Skill * 100), specialty = s.SpecialtyLabel, salary = s.WeeklySalary,
+            index, s.Id, s.Name, skill = s.SkillLabel, skillPct = (int)Math.Round(s.Skill * 100), ovr = (int)Math.Round(s.Skill * 100), specialty = s.SpecialtyLabel, salary = s.WeeklySalary,
             home = W.Regions.First(r => r.Id == s.HomeRegionId).Country, kidsPerWeek = s.KidsPerWeek,
             campId = s.CampId, camp = s.CampId == null ? null : CampName(s.CampId), s.WeeksAtCamp,
         };
@@ -833,7 +833,7 @@ namespace DefyMma.Web
             .OrderByDescending(c => W.SponsorshipOf(c) != null).ThenByDescending(c => W.Relationship(c, W.Player)).ThenByDescending(c => c.Quality)
             .Select(c => new
             {
-                c.Id, c.Name, c.City, c.Country, coaching = c.QualityLabel, quality = (int)Math.Round(c.Quality * 100), style = FighterGenerator.StyleName(c.Style), kids = c.Kids.Count,
+                c.Id, c.Name, c.City, c.Country, coaching = c.QualityLabel, quality = (int)Math.Round(c.Quality * 100), ovr = (int)Math.Round(c.Quality * 80 + Math.Min(100, c.Kids.Count * 4) * 0.2), style = FighterGenerator.StyleName(c.Style), kids = c.Kids.Count,
                 rate = GameWorld.SponsorRate(c), sponsoring = W.SponsorshipOf(c)?.Weekly,
                 relationship = Math.Round(W.Relationship(c, W.Player)), label = GameWorld.RelationshipLabel(W.Relationship(c, W.Player)),
                 rivals = W.Promotions.Where(p => !p.IsPlayer && c.Relationships.TryGetValue(p.Id, out var r) && r >= 25).Select(p => p.Short).ToList(),
@@ -866,7 +866,7 @@ namespace DefyMma.Web
 
         private static object CoachRow(Coach c) => new
         {
-            c.Id, c.Name, c.Age, skill = Math.Round(c.Skill * 100), corner = Math.Round(c.Tactics * 100), specialty = c.Specialty.ToString(),
+            c.Id, c.Name, c.Age, skill = Math.Round(c.Skill * 100), corner = Math.Round(c.Tactics * 100), ovr = Math.Round((c.Skill * 0.6 + c.Tactics * 0.4) * 100), specialty = c.Specialty.ToString(),
             c.Fame, c.Capacity, c.WeeklySalary, gymFee = GameWorld.GymCoachFee(c), c.FormerRecord, c.ChampionsCoached,
             gym = c.CampId == null ? null : W.Camps.First(x => x.Id == c.CampId).Name, c.CampId, staff = c.PromotionId == W.Player.Id,
             fighters = W.FightersOf(c).Select(f => new { f.Id, name = f.FullName, mine = W.EmployerOf(f)?.IsPlayer == true }).ToList(),
