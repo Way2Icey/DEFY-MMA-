@@ -152,10 +152,38 @@ namespace DefyMma.Core.Game
             return null;
         }
 
+        /// <summary>Makes a bout a title fight, an interim title fight (kind 2), or neither (kind 0).</summary>
+        public string? SetBoutTitle(FightNight e, int index, int kind)
+        {
+            if (BoutAt(e, index, out var b) is string err) return err;
+            var a = FighterById(b.AId)!; var c = FighterById(b.BId)!;
+            var p = PromotionById(e.PromotionId);
+            if (kind == 1)
+            {
+                bool vacant = !p.Champions.ContainsKey(b.WeightClass);
+                bool champIn = !vacant && (p.Champions[b.WeightClass] == a.Id || p.Champions[b.WeightClass] == c.Id);
+                if (!p.Belts.Contains(b.WeightClass)) return $"You don't own the {b.WeightClass} belt yet.";
+                if (!vacant && !champIn) return "A title fight needs the champion in it. Make it an interim title fight instead.";
+                if (vacant && Rankings(p, b.WeightClass).Count < 3) return "You need at least 3 fighters in a division to crown a champion.";
+                if (e.Bouts.Any(x => x != b && x.TitleFight && x.WeightClass == b.WeightClass)) return "There's already a title fight in this division on the card.";
+            }
+            else if (kind == 2)
+            {
+                if (!p.Belts.Contains(b.WeightClass)) return $"You don't own the {b.WeightClass} belt yet.";
+                if (!p.Champions.TryGetValue(b.WeightClass, out var champ)) return "There's no champion yet. Make it a title fight for the vacant belt.";
+                if (champ == a.Id || champ == c.Id) return "The champion is in this fight, so it's a real title fight.";
+                if (e.Bouts.Any(x => x != b && x.Interim && x.WeightClass == b.WeightClass)) return "There's already an interim title fight in this division on the card.";
+            }
+            b.TitleFight = kind == 1; b.Interim = kind == 2;
+            if (kind != 0 && b.Segment != CardSegment.MainCard) b.Segment = CardSegment.MainCard;
+            Reorder(e);
+            return null;
+        }
+
         public string? SetSegment(FightNight e, int index, CardSegment segment)
         {
             if (BoutAt(e, index, out var b) is string err) return err;
-            if (b.TitleFight && segment != CardSegment.MainCard) return "Title fights go on the main card.";
+            if ((b.TitleFight || b.Interim) && segment != CardSegment.MainCard) return "Title fights go on the main card.";
             if (segment == CardSegment.MainCard && b.Segment != CardSegment.MainCard && e.Bouts.Count(x => x.Segment == CardSegment.MainCard) >= MaxMainCard)
                 return $"The main card holds {MaxMainCard} bouts. Move one down first.";
             b.Segment = segment;
@@ -167,7 +195,7 @@ namespace DefyMma.Core.Game
         {
             if (BoutAt(e, index, out var b) is string err) return err;
             if (rounds != 3 && rounds != 5) return "Bouts are 3 or 5 rounds.";
-            if (b.TitleFight) return "Title fights are always 5 rounds.";
+            if (b.TitleFight || b.Interim) return "Title fights are always 5 rounds.";
             b.RoundsOverride = rounds;
             return null;
         }

@@ -294,6 +294,63 @@ namespace DefyMma.Core.Game
             return null;
         }
 
+        /// <summary>
+        /// Books a proposed bout straight away at contract terms. A fighter who wanted more money doesn't
+        /// block the booking: their camp calls later, threatening to pull out unless they're paid.
+        /// Returns an error, or null.
+        /// </summary>
+        public string? BookWithHoldouts(BoutProposal pr)
+        {
+            if (pr.Declined)
+                return $"{(pr.AnswerA.Stance == BoutStance.Decline ? pr.A : pr.B).FullName} turned the fight down.";
+            var err = AddBout(pr.Event, pr.A, pr.B, pr.Title, pr.Segment);
+            if (err != null) return err;
+            foreach (var ans in new[] { pr.AnswerA, pr.AnswerB })
+                if (ans.Stance == BoutStance.Demand && ans.ExtraPurse > 0) Decide(HoldoutDecision(pr.Event, ans.Fighter, ans.Fighter == pr.A ? pr.B : pr.A, ans.ExtraPurse));
+            return null;
+        }
+
+        private Decision HoldoutDecision(FightNight e, Fighter f, Fighter opp, int extra)
+        {
+            int half = Agents.RoundMoney(extra / 2.0);
+            // A deterministic read on how serious they are, so answering never moves the world's dice.
+            uint h = 2166136261;
+            foreach (char ch in f.Id + opp.Id + e.Id) h = (h ^ ch) * 16777619;
+            double roll = (h % 1000) / 1000.0;
+            double walkIfRefused = f.Has(Trait.Mercenary) ? 0.85 : f.Has(Trait.Hothead) ? 0.6 : f.Has(Trait.Loyal) ? 0.15 : 0.4;
+            double walkIfHalf = f.Has(Trait.Mercenary) ? 0.6 : 0.1;
+            Bout? Find() => e.Done ? null : e.Bouts.FirstOrDefault(x => (x.AId == f.Id && x.BId == opp.Id) || (x.AId == opp.Id && x.BId == f.Id));
+            string PullOut(Bout b)
+            {
+                e.Bouts.Remove(b);
+                Reorder(e);
+                ChangeMood(f, -4);
+                return $"{f.LastName} pulled out. The {f.LastName} vs {opp.LastName} fight is off the card.";
+            }
+            void Pay(Bout b, int amount) { if (b.AId == f.Id) b.ExtraA = amount; else b.ExtraB = amount; }
+            return new Decision
+            {
+                Kind = "Holdout", Title = $"{f.FullName} wants more for {opp.LastName}", FighterIds = { f.Id, opp.Id },
+                Text = $"{f.LastName}'s camp says the {opp.LastName} fight is worth ${extra:N0} on top of the purse. Pay it, or they might pull out before {e.Name}.",
+                Options = { $"Pay the ${extra:N0}", $"Offer ${half:N0}", "Hold firm: the contract stands" }, Default = 2,
+                ExpiresWeek = Math.Max(Week + 1, Math.Min(Week + 2, e.Week - 1)),
+                Apply = o =>
+                {
+                    var b = Find();
+                    if (b == null) return "That fight is no longer on the card.";
+                    if (o == 0) { Pay(b, extra); ChangeMood(f, 2); return $"{f.LastName} is in. ${extra:N0} extra for the night."; }
+                    if (o == 1)
+                    {
+                        if (roll < walkIfHalf) return PullOut(b);
+                        Pay(b, half); return $"{f.LastName} takes ${half:N0} and stays on the card.";
+                    }
+                    if (roll < walkIfRefused) return PullOut(b);
+                    ChangeMood(f, -2);
+                    return $"{f.LastName} grumbles but honours the contract.";
+                },
+            };
+        }
+
         // ------------------------------------------------------------------ agent negotiations
 
         /// <summary>

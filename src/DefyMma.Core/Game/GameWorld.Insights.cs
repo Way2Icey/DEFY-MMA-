@@ -57,7 +57,10 @@ namespace DefyMma.Core.Game
         /// <summary>The drama of a finished bout: momentum, swings, highlights and the crowd. Locals are the crowd's favorites.</summary>
         public Drama DramaOf(FightNight e, Bout b)
         {
-            if (b.DramaCache != null && b.Result != null) return b.DramaCache;
+            // Only a finished fight is cached: a read taken before the bout (an empty log) would stick otherwise.
+            if (b.Result == null) return ReadDrama(e, b);
+            if (b.DramaCache != null && b.DramaCacheLog == b.Log.Count) return b.DramaCache;
+            b.DramaCacheLog = b.Log.Count;
             return b.DramaCache = ReadDrama(e, b);
         }
 

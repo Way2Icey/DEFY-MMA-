@@ -197,6 +197,8 @@ namespace DefyMma.Core.Fight
         public int TimeInRound { get; set; }
         /// <summary>[judge][corner] totals. Empty if the fight was finished.</summary>
         public int[][] Scorecards { get; set; } = new int[0][];
+        /// <summary>Each round as the judges scored it: judge 1 red, blue, judge 2 red, blue, judge 3 red, blue.</summary>
+        public List<int[]> RoundScores { get; set; } = new List<int[]>();
         public FightStats[] Totals { get; set; } = { new FightStats(), new FightStats() };
 
         public bool IsFinish => Method == FinishMethod.KO || Method == FinishMethod.TKO || Method == FinishMethod.Submission;

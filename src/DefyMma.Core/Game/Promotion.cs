@@ -36,6 +36,8 @@ namespace DefyMma.Core.Game
         public List<Contract> Contracts { get; set; } = new List<Contract>();
         /// <summary>Belt holders by division. Missing means vacant.</summary>
         public Dictionary<WeightClass, string> Champions { get; set; } = new Dictionary<WeightClass, string>();
+        /// <summary>Interim champions, crowned while the real champion is busy or out.</summary>
+        public Dictionary<WeightClass, string> InterimChampions { get; set; } = new Dictionary<WeightClass, string>();
         public int EventsHeld { get; set; }
         /// <summary>Divisions whose title belt this promotion owns. Bought once from the sanctioning body.</summary>
         public HashSet<WeightClass> Belts { get; set; } = new HashSet<WeightClass>();

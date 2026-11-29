@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using DefyMma.Core.Fighters;
 using DefyMma.Core.Util;
@@ -77,15 +78,15 @@ namespace DefyMma.Core.Fight
             return t;
         }
 
-        /// <summary>Live fight stats for both corners: sig landed, sig thrown, total landed, total thrown, takedowns, takedown tries, knockdowns, sub attempts, control seconds.</summary>
+        /// <summary>Live fight stats for both corners: sig landed, sig thrown, total landed, total thrown, takedowns, takedown tries, knockdowns, sub attempts, control seconds, damage dealt (10 per corner).</summary>
         public int[] LiveStats()
         {
-            var o = new int[18];
+            var o = new int[20];
             for (int i = 0; i < 2; i++)
             {
                 var t = Totals(i);
-                var v = new[] { t.SigLanded, t.SigAttempted, t.TotalLanded, t.TotalAttempted, t.Takedowns, t.TakedownAttempts, t.Knockdowns, t.SubAttempts, t.ControlSeconds };
-                Array.Copy(v, 0, o, i * 9, 9);
+                var v = new[] { t.SigLanded, t.SigAttempted, t.TotalLanded, t.TotalAttempted, t.Takedowns, t.TakedownAttempts, t.Knockdowns, t.SubAttempts, t.ControlSeconds, (int)Math.Round(t.DamageDealt) };
+                Array.Copy(v, 0, o, i * 10, 10);
             }
             return o;
         }
@@ -316,6 +317,7 @@ namespace DefyMma.Core.Fight
 
         private void Finish(FightResult result)
         {
+            result.RoundScores = _roundScores.Select(x => (int[])x.Clone()).ToList();
             Result = result;
             IsOver = true;
             Emit(EventKind.FightEnd, result.Winner, 2, result.MethodText);

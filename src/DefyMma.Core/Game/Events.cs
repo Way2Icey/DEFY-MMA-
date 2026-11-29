@@ -29,13 +29,16 @@ namespace DefyMma.Core.Game
     {
         /// <summary>The drama read of a finished fight, kept so it isn't re-read every time.</summary>
         internal DefyMma.Core.Fight.Drama? DramaCache { get; set; }
+        internal int DramaCacheLog { get; set; } = -1;
 
         public string AId { get; set; } = "";
         public string BId { get; set; } = "";
         public WeightClass WeightClass { get; set; }
         public bool TitleFight { get; set; }
+        /// <summary>An interim title fight: the champion is out, and the winner holds the interim belt until they meet.</summary>
+        public bool Interim { get; set; }
         /// <summary>Title fights and main events go five rounds unless you set otherwise.</summary>
-        public int Rounds => TitleFight ? 5 : RoundsOverride ?? (IsMainEvent ? 5 : 3);
+        public int Rounds => TitleFight || Interim ? 5 : RoundsOverride ?? (IsMainEvent ? 5 : 3);
         /// <summary>3 or 5, set by the matchmaker. Ignored for title fights.</summary>
         public int? RoundsOverride { get; set; }
         public bool IsMainEvent { get; set; }
@@ -86,6 +89,10 @@ namespace DefyMma.Core.Game
         public int PotnBonus { get; set; }
         /// <summary>How many Performance of the Night awards to hand out, 0 to 4.</summary>
         public int PotnCount { get; set; } = 1;
+        /// <summary>Fight of the Night picked by the promoter after watching: a bout index, -1 for none, null to let the night decide.</summary>
+        public int? ChosenFotn { get; set; }
+        /// <summary>Performance of the Night bouts picked by the promoter after watching, or null to let the night decide.</summary>
+        public List<int>? ChosenPotn { get; set; }
         /// <summary>Where the event is held. Empty means the promotion's home region.</summary>
         public string RegionId { get; set; } = "";
         /// <summary>Top of the card first: main card, then prelims, then early prelims.</summary>

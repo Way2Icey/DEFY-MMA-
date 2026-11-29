@@ -70,7 +70,7 @@ namespace DefyMma.Tests
             {
                 var st = b.Log[^1].Stats!;
                 Assert.Equal(b.Result!.Totals[0].SigLanded, st[0]);
-                Assert.Equal(b.Result.Totals[1].SigLanded, st[9]);
+                Assert.Equal(b.Result.Totals[1].SigLanded, st[10]);
                 Assert.Equal(b.Result.Totals[0].Takedowns, st[4]);
             });
             // Stamping only reads the fight: the same seed plays out the same way.
