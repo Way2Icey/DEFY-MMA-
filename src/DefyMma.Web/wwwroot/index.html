@@ -336,6 +336,7 @@ button.icon{min-width:40px;padding:0;font-size:13px}
 .rel{display:grid;grid-template-columns:minmax(80px,160px) auto;gap:10px;align-items:center;margin-top:4px}
 .tiers{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);padding-top:8px;border-top:1px solid var(--line)}
 .tiers b{color:var(--ink)}
+.tiers.small{height:auto;overflow:visible;border-radius:0}
 .steps .step.done b{color:var(--good)}
 .steps .step.done{opacity:.7}
 .empty-state{border-style:dashed}
@@ -580,6 +581,25 @@ details.pbp .feed{min-height:0;max-height:480px;padding:4px 0}
 .aw.on{background:color-mix(in srgb,var(--gold) 22%,transparent);border-color:var(--gold);color:var(--gold)}
 
 .rsc td.ra{color:#ff8a92;font-weight:700}.rsc td.ba{color:#9cc2ff;font-weight:700}
+
+/* prospect, gym, scout and promotion cards */
+.fc-mono.k{background:#3a3f48}
+.fc-mono.y{background:linear-gradient(135deg,#c9952a,var(--gold));color:#1a1405}
+.fc-mono.s{background:#5b4bd1}
+.fc-mono.wide{font-size:15px;letter-spacing:0}
+.fcard.kid .fc-band{background:radial-gradient(420px 140px at 0% 0%,rgba(240,192,64,.16),transparent 70%)}
+.fcard.gym .fc-band{background:radial-gradient(420px 140px at 0% 0%,rgba(86,194,113,.16),transparent 70%)}
+.fcard.scout{cursor:default}.fcard.scout .fc-band{background:radial-gradient(420px 140px at 0% 0%,rgba(91,75,209,.22),transparent 70%)}
+.fcard.promo2{cursor:default}.fcard.promo2 .fc-band{background:radial-gradient(420px 140px at 0% 0%,rgba(224,49,63,.16),transparent 70%)}
+.fcard.mine{border-color:color-mix(in srgb,var(--gold) 50%,var(--line))}
+.fcard.mine .fc-band{background:radial-gradient(420px 140px at 0% 0%,rgba(240,192,64,.24),transparent 70%)}
+.fc-ovr.pot b{color:var(--gold)}
+.fc-sub .fc-style{font-size:16px}
+.fts.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.champs{display:flex;flex-wrap:wrap;gap:6px}
+.champ{display:grid;justify-items:start;gap:0;min-height:40px;padding:4px 10px;border-radius:8px;background:var(--panel2);border:1px solid color-mix(in srgb,var(--gold) 35%,var(--line));text-align:left}
+.champ small{font:600 10px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+.champ b{font:600 13px var(--body)}
 </style>
 </head>
 <body>
@@ -872,14 +892,10 @@ function vScouts(){
   const sc=call('Scouts'),camps=call('Camps');
   const opts=sel=>`<option value="">Home office</option>`+camps.map(c=>`<option value="${esc(c.id)}" ${c.id===sel?'selected':''}>${esc(c.name)} (${esc(c.country)})</option>`).join('');
   app.innerHTML=head('Scouts','Send scouts to camps. Each week they file reports on a few kids. Better scouts see more and read them more accurately, and each has a hidden lean.')+`
-  <section class="card"><h2>Your scouts</h2>
-    <div class="tbl"><table><thead><tr><th class="l">Scout</th><th class="l">Skill</th><th class="l">Reads best</th><th class="l">Knows</th><th>Kids/wk</th><th>Salary</th><th class="l">Assignment</th><th></th></tr></thead><tbody>
-    ${sc.mine.map(s=>`<tr><td class="l"><b>${esc(s.name)}</b></td><td class="l">${esc(s.skill)}</td><td class="l">${esc(s.specialty)}</td><td class="l">${esc(s.home)}</td><td>${s.kidsPerWeek}</td><td>${money(s.salary)}</td><td class="l"><select data-send="${s.index}" aria-label="Assign ${esc(s.name)}">${opts(s.campId)}</select>${s.campId?` <span class="muted small">${s.weeksAtCamp} wk</span>`:''}</td><td><button data-fire="${s.index}">Fire</button></td></tr>`).join('')}
-    </tbody></table></div></section>
-  <section class="card"><h2>Scouts for hire</h2>
-    <div class="tbl"><table><thead><tr><th class="l">Scout</th><th class="l">Skill</th><th class="l">Reads best</th><th class="l">Knows</th><th>Kids/wk</th><th>Salary</th><th></th></tr></thead><tbody>
-    ${sc.market.map(s=>`<tr><td class="l"><b>${esc(s.name)}</b></td><td class="l">${esc(s.skill)}</td><td class="l">${esc(s.specialty)}</td><td class="l">${esc(s.home)}</td><td>${s.kidsPerWeek}</td><td>${money(s.salary)}</td><td><button class="primary" data-hire="${s.index}">Hire</button></td></tr>`).join('')}
-    </tbody></table></div></section>`;
+  <section class="wcgroup"><h2>Your scouts <span class="muted small">${sc.mine.length}</span></h2>
+    ${sc.mine.length?`<div class="fcards">${sc.mine.map(s=>scoutCard(s,true,opts)).join('')}</div>`:empty('No scouts yet. Hire one below.')}</section>
+  <section class="wcgroup"><h2>Scouts for hire <span class="muted small">${sc.market.length}</span></h2>
+    ${sc.market.length?`<div class="fcards">${sc.market.map(s=>scoutCard(s,false)).join('')}</div>`:empty('Nobody is looking for work right now.')}</section>`;
   app.querySelectorAll('[data-send]').forEach(s=>s.onchange=()=>{if(!s.value)return;const r=act('Send',+s.dataset.send,s.value);toast(r.message||r.error);refresh();vScouts()});
   app.querySelectorAll('[data-hire]').forEach(b=>b.onclick=()=>{const r=act('Hire',+b.dataset.hire);toast(r.message||r.error);refresh();vScouts()});
   app.querySelectorAll('[data-fire]').forEach(b=>b.onclick=()=>{const r=act('Fire',+b.dataset.fire);toast(r.message||r.error);refresh();vScouts()});
@@ -904,7 +920,8 @@ function vCamps(){
     <div class="tiers small"><span><b>Friendly</b> (25+): coach tips about kids</span><span><b>Close</b> (50+): more tips</span><span><b>Family</b> (75+): they send you fighters</span></div>
   </section>`+
   bar(dd('campShow','Show',[['','Every gym'],['mine','Sponsored by you'],['warm','Friendly or better'],['rival','Close to a rival']],''),dd('campCountry','Country',[['','All countries'],...countries.map(c=>[c,c])],''),dd('campStyle','Teaches',[['','Any style'],...styles.map(c=>[c,c])],''),dd('campSort','Sort by',sortOpts(SORT),'rel'),searchBox('campQ','Gym name'))+
-  (list.length?`<section class="card"><div class="tbl"><table><thead><tr><th class="l">Gym</th><th class="l">Country</th><th class="l">Teaches</th><th class="l">Coaching</th><th class="l">With you</th><th class="l">Close to</th><th>Going rate</th><th>Kids</th></tr></thead><tbody>
+  `<div class="between" style="justify-content:flex-end">${viewSeg('campView')}</div>`+
+  (list.length&&pref('campView','cards')==='cards'?`<div class="fcards">${list.slice(0,60).map(gymCard).join('')}</div>${list.length>60?`<p class="muted small">Showing 60 of ${list.length}. Filter to narrow it down.</p>`:''}`:list.length?`<section class="card"><div class="tbl"><table><thead><tr><th class="l">Gym</th><th class="l">Country</th><th class="l">Teaches</th><th class="l">Coaching</th><th class="l">With you</th><th class="l">Close to</th><th>Going rate</th><th>Kids</th></tr></thead><tbody>
   ${list.map(c=>`<tr class="click" data-camp="${esc(c.id)}" tabindex="0"><td class="l"><b>${esc(c.name)}</b>${c.sponsoring?' <span class="pill gold">Sponsored</span>':''}</td><td class="l">${esc(c.country)}</td><td class="l">${esc(c.style)}</td><td class="l">${esc(c.coaching)}</td><td class="l">${esc(c.label)}</td><td class="l">${c.rivals.map(r=>`<span class="pill">${esc(r)}</span>`).join('')||'<span class="muted">Nobody</span>'}</td><td>${money(c.rate)}/wk</td><td>${c.kids}</td></tr>`).join('')}
   </tbody></table></div></section>`:empty('No gyms match.'));
 }
@@ -923,6 +940,68 @@ function kidFilter(rows,prefix){
 function kidTable(rows){
   return `<div class="tbl"><table><thead><tr><th class="l">Kid</th><th>Age</th><th class="l">Style</th><th class="l">Class</th><th>Amateur</th><th class="l">Potential</th><th class="l">Seen</th><th class="l">Status</th>${DEV?'<th>True POT</th>':''}</tr></thead><tbody>
   ${rows.map(k=>`<tr class="click" data-kid="${esc(k.id)}" tabindex="0"><td class="l"><b>${k.starred?'&#9733; ':''}${esc(k.name)}</b><br><span class="muted small">${esc(k.camp||'')}</span></td><td>${k.age}</td><td class="l">${esc(k.style)}</td><td class="l">${esc(wcName(k.weightClass))}</td><td>${esc(k.amateur)}</td><td class="l">${k.potential?`<b style="color:var(--gold)">${esc(k.potential)}</b>`:'<span class="muted">?</span>'}</td><td class="l">${esc(k.confidence)}</td><td class="l">${k.mine?'<span class="pill gold">Yours</span>':k.signedWith?`<span class="pill bad">${esc(k.signedWith)}</span>`:k.offerPending?'<span class="pill">Offer sent</span>':k.rivalOffers?`<span class="pill bad">${k.rivalOffers} rival offer${k.rivalOffers>1?'s':''}</span>`:''}</td>${DEV?`<td>${k.truePotential}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
+}
+const initials=n=>String(n||'').split(/\s+/).filter(w=>/^[A-Za-z0-9]/.test(w)&&!/^(the|of|and|de|da)$/i.test(w)).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+const xmeter=(lab,v,cls,txt)=>`<div class="fc-m"><span>${lab}</span><div class="meter ${cls}"><i style="width:${Math.max(4,Math.min(100,v))}%"></i></div><b>${txt==null?v:txt}</b></div>`;
+function kidCard(k){
+  const grade=k.potential?String(k.potential).split(' ')[0]:'?';
+  const status=k.mine?'<span class="pill gold">Yours</span>':k.signedWith?`<span class="pill bad">Signed with ${esc(k.signedWith)}</span>`:k.offerPending?'<span class="pill">Offer sent</span>':k.rivalOffers?`<span class="pill bad">${k.rivalOffers} rival offer${k.rivalOffers>1?'s':''}</span>`:'<span class="pill good">Unsigned</span>';
+  return `<article class="fcard kid${k.mine?' mine':''}" data-kid="${esc(k.id)}" tabindex="0" aria-label="${esc(k.name)}">
+    <div class="fc-band">
+      <div class="fc-top"><div class="fc-mono k" aria-hidden="true">${esc(initials(k.name))}</div>
+        <div class="fc-who">${k.starred?'<div class="fc-nick">&#9733; Watching</div>':''}<div class="fc-name">${esc(k.name)}</div>
+          <div class="muted small">${k.age} &middot; ${esc(k.country||'')}</div></div>
+        <div class="fc-ovr pot" title="Potential, as your scouts see it"><b>${esc(grade)}</b><span>POT</span></div></div>
+      <div class="fc-sub"><span class="fc-rec2"><b>${esc(k.amateur)}</b> <span class="muted">amateur</span></span><span class="fc-wc">${esc(wcName(k.weightClass))}</span></div>
+    </div>
+    <div class="fc-tags">${status}<span class="pill">Seen: ${esc(k.confidence)}</span>${DEV&&k.truePotential!=null?`<span class="pill warn">True ${k.truePotential}</span>`:''}</div>
+    <div class="fc-style">${esc(k.style)}</div>
+    <div class="fc-formrow"><span class="k">Potential range</span>${k.potLo!=null?`<div class="range"><div class="span" style="left:${k.potLo}%;width:${Math.max(1,k.potHi-k.potLo)}%"></div>${DEV&&k.truePotential!=null?`<div class="tru" style="left:${k.truePotential}%"></div>`:''}</div><div class="between small muted"><span>${k.potLo}</span><span>${esc(k.potential)}</span><span>${k.potHi}</span></div>`:'<p class="muted small" style="margin:0">Not scouted yet. Send a scout to their camp.</p>'}</div>
+    <div class="fc-foot"><div><span class="k">Trains at</span><div class="small">${esc(k.camp||'Unknown')}</div></div><span class="link small">${k.mine||k.signedWith?'View report':'Report and offer'}</span></div>
+  </article>`;
+}
+function gymCard(c){
+  const tiers=c.relationship>=75?'gold':c.relationship>=25?'good':'';
+  return `<article class="fcard gym${c.sponsoring?' mine':''}" data-camp="${esc(c.id)}" tabindex="0" aria-label="${esc(c.name)}">
+    <div class="fc-band">
+      <div class="fc-top"><div class="fc-mono y" aria-hidden="true">${esc(initials(c.name))}</div>
+        <div class="fc-who"><div class="fc-name">${esc(c.name)}</div><div class="muted small">${esc(c.city?c.city+', ':'')}${esc(c.country)}</div></div>
+        <div class="fc-ovr" title="Kids training here"><b>${c.kids}</b><span>KIDS</span></div></div>
+      <div class="fc-sub"><span class="fc-style">${esc(c.style)}</span><span class="fc-wc">${esc(c.coaching)} coaching</span></div>
+    </div>
+    <div class="fc-tags">${c.sponsoring?'<span class="pill gold">Sponsored by you</span>':''}${c.rivals.length?c.rivals.map(r=>`<span class="pill bad">Close to ${esc(r)}</span>`).join(''):'<span class="pill hid">No rival ties</span>'}</div>
+    <div class="fc-meters">${xmeter('Coaching',c.quality,'blue')}${xmeter('With you',c.relationship,tiers)}</div>
+    <div class="muted small">${esc(c.label)}${c.relationship>=75?': they send you fighters.':c.relationship>=50?': plenty of tips about kids.':c.relationship>=25?': the coach tips you off about kids.':'. Sponsor them to build a relationship.'}</div>
+    <div class="fc-foot"><div><span class="k">${c.sponsoring?'You pay':'Going rate'}</span><div class="money"><b>${money(c.sponsoring||c.rate)}</b> <span class="muted small">a week</span></div></div><span class="link small">Open gym</span></div>
+  </article>`;
+}
+function scoutCard(s,mine,opts){
+  return `<article class="fcard scout${mine?' mine':''}">
+    <div class="fc-band">
+      <div class="fc-top"><div class="fc-mono s" aria-hidden="true">${esc(initials(s.name))}</div>
+        <div class="fc-who"><div class="fc-name">${esc(s.name)}</div><div class="muted small">Knows ${esc(s.home)}</div></div>
+        <div class="fc-ovr" title="Kids they report on each week"><b>${s.kidsPerWeek}</b><span>KIDS/WK</span></div></div>
+      <div class="fc-sub"><span class="fc-style">${esc(s.skill)}</span><span class="fc-wc">Reads ${esc(s.specialty)}</span></div>
+    </div>
+    <div class="fc-meters">${xmeter('Eye',s.skillPct,'gold')}</div>
+    ${mine?`<div class="fc-formrow"><span class="k">Assignment${s.campId?` <span class="muted">&middot; ${s.weeksAtCamp} wk there</span>`:''}</span><select data-send="${s.index}" aria-label="Assign ${esc(s.name)}">${opts(s.campId)}</select></div>`:''}
+    <div class="fc-foot"><div><span class="k">Salary</span><div class="money"><b>${money(s.salary)}</b> <span class="muted small">a week</span></div></div>${mine?`<button data-fire="${s.index}">Fire</button>`:`<button class="primary" data-hire="${s.index}">Hire</button>`}</div>
+  </article>`;
+}
+function promoCard(p){
+  const next=p.nextEventWeek!=null?(p.nextEventWeek-S.week<=0?'This week':'In '+(p.nextEventWeek-S.week)+' wk'):p.isPlayer?'You decide':'None set';
+  return `<article class="fcard promo2${p.isPlayer?' mine':''}">
+    <div class="fc-band">
+      <div class="fc-top"><div class="fc-mono ${p.isPlayer?'y':'k'} wide" aria-hidden="true">${esc((p.short||initials(p.name)).slice(0,4))}</div>
+        <div class="fc-who">${p.isPlayer?'<div class="fc-nick">Your promotion</div>':''}<div class="fc-name">${esc(p.name)}</div><div class="muted small">${esc(p.home||'')}</div></div>
+        <div class="fc-ovr" title="Reputation"><b>${p.reputation}</b><span>REP</span></div></div>
+      ${p.tagline?`<div class="fc-style">${esc(p.tagline)}</div>`:''}
+    </div>
+    <div class="fts four"><div class="ft"><b>${p.roster}</b><small>ROSTER</small></div><div class="ft"><b>${p.worldTop10}</b><small>TOP 10s</small></div><div class="ft"><b>${p.eventsHeld}</b><small>EVENTS</small></div><div class="ft"><b>${p.champions.length}</b><small>BELTS</small></div></div>
+    <div class="fc-meters">${xmeter('Reputation',p.reputation,p.isPlayer?'gold':'red')}</div>
+    <div class="fc-formrow"><span class="k">Champions</span>${p.champions.length?`<div class="champs">${p.champions.map(c=>`<button class="champ" data-pro="${esc(c.id)}"><small>${esc(wcShort(c.weightClass))}</small><b>${esc(c.name||'?')}</b></button>`).join('')}</div>`:'<p class="muted small" style="margin:0">No belts held yet.</p>'}</div>
+    <div class="fc-foot"><div><span class="k">Next event</span><div class="small"><b>${next}</b></div></div></div>
+  </article>`;
 }
 function sponsorPanel(c){
   const g=(call('Gyms','').find(x=>x.id===c.id))||{rivals:[]};
@@ -943,16 +1022,18 @@ function vCamp(id){
   const c=call('Camp',id,DEV);if(c.error){app.innerHTML=`<p class="err">${esc(c.error)}</p>`;return}
   const l=kidFilter(c.kids,'campKid');
   app.innerHTML=`<button class="link" data-go="camps" style="justify-self:start">Back to gyms</button>`+head(c.name,`${esc(c.city)}, ${esc(c.country)}. Teaches ${esc(c.style)}. Coaching: ${esc(c.coaching)}.${c.scout?' Your scout here: '+esc(c.scout)+'.':' None of your scouts are here.'}`)+sponsorPanel(c)+kidControls(c.kids,'campKid')+
-    (l.length?`<section class="card">${kidTable(l)}</section>`:empty(c.kids.length?'No kids match these filters.':'No kids seen here yet. Send a scout.'));
+    `<div class="between" style="justify-content:flex-end">${viewSeg('campKidView')}</div>`+
+    (l.length?kidList(l,'campKidView'):empty(c.kids.length?'No kids match these filters.':'No kids seen here yet. Send a scout.'));
   wireSponsor(c);
 }
+function kidList(rows,key){return pref(key,'cards')==='cards'?`<div class="fcards">${rows.map(kidCard).join('')}</div>`:`<section class="card">${kidTable(rows)}</section>`}
 function vProspects(){
   const p=call('Prospects',DEV);
   const signed=p.signed.map(x=>x.row),all=signed.concat(p.top.filter(k=>!signed.some(s=>s.id===k.id)));
   const l=kidFilter(p.top,'kid'),ls=kidFilter(signed,'kid');
-  app.innerHTML=head('Prospects','The best kids your scouts have seen, and the ones you have signed.')+kidControls(all,'kid')+`
-  <section class="card"><h2>Signed to you</h2>${ls.length?kidTable(ls):`<p class="muted" style="margin:0">${signed.length?'None of your kids match these filters.':'Nobody yet. Find a kid below and make an offer.'}</p>`}</section>
-  <section class="card"><h2>Best kids scouted</h2>${l.length?kidTable(l):`<p class="muted" style="margin:0">${p.top.length?'No kids match these filters.':'No reports yet. Send scouts to camps and advance a week.'}</p>`}</section>`;
+  app.innerHTML=head('Prospects','The best kids your scouts have seen, and the ones you have signed.',viewSeg('kidView'))+kidControls(all,'kid')+`
+  <section class="wcgroup"><h2>Signed to you <span class="muted small">${ls.length}</span></h2>${ls.length?kidList(ls,'kidView'):`<p class="muted" style="margin:0">${signed.length?'None of your kids match these filters.':'Nobody yet. Find a kid below and make an offer.'}</p>`}</section>
+  <section class="wcgroup"><h2>Best kids scouted <span class="muted small">${l.length}</span></h2>${l.length?kidList(l,'kidView'):`<p class="muted" style="margin:0">${p.top.length?'No kids match these filters.':'No reports yet. Send scouts to camps and advance a week.'}</p>`}</section>`;
 }
 let offerState={};
 function vKid(id){
@@ -1196,17 +1277,7 @@ function vBelts(){
 function vWorld(){
   const all=call('PromotionsInfo'),l=all.filter(p=>!p.feeder),feeders=all.filter(p=>p.feeder);
   app.innerHTML=head('Promotions','Every promotion runs its own fight nights, signs fighters and bids against you. Rankings move whether you book or not.')+`
-  <div class="grid g2">${l.map(p=>`<section class="card promo${p.isPlayer?' you':''}">
-    <div class="between"><div><h2>${esc(p.name)}</h2>${p.tagline?`<p class="muted small" style="margin:0">${esc(p.tagline)}</p>`:''}</div><span class="pill ${p.isPlayer?'gold':''}">${esc(p.short||'')}</span></div>
-    <div class="stats" style="grid-template-columns:repeat(4,1fr)">
-      <div class="stat"><span class="k">Rep</span><span class="big">${p.reputation}</span></div>
-      <div class="stat"><span class="k">Roster</span><span class="big">${p.roster}</span></div>
-      <div class="stat"><span class="k">World top 10</span><span class="big">${p.worldTop10}</span></div>
-      <div class="stat"><span class="k">Events</span><span class="big">${p.eventsHeld}</span></div>
-    </div>
-    ${p.nextEventWeek!=null?`<p class="muted small" style="margin:0">Next event ${p.nextEventWeek-S.week<=0?'this week':'in '+(p.nextEventWeek-S.week)+' weeks'}.</p>`:''}
-    <div><span class="k">Champions</span>${p.champions.length?`<div class="list">${p.champions.map(c=>`<div class="item"><span class="muted small">${esc(wcName(c.weightClass))}</span><button class="link" data-pro="${esc(c.id)}">${esc(c.name||'?')}</button></div>`).join('')}</div>`:'<p class="muted small" style="margin:0">No belts held yet.</p>'}</div>
-  </section>`).join('')}</div>
+  <div class="fcards">${l.map(promoCard).join('')}</div>
   ${feeders.length?`<section class="card"><div><h2>Regional leagues</h2><p class="muted small" style="margin:0">Small local shows. They run little cards, bring through young fighters, and the big promotions buy their best. A cheap place to find talent before someone else does.</p></div>
     <div class="feeders">${feeders.map(p=>`<div class="feeder"><div class="between"><b>${esc(p.name)}</b><span class="pill">${esc(p.short)}</span></div>
       <div class="muted small">${esc(p.home)} &middot; rep ${p.reputation} &middot; ${p.roster} fighters &middot; ${p.eventsHeld} events${p.nextEventWeek!=null?` &middot; next card ${p.nextEventWeek-S.week<=0?'this week':'in '+(p.nextEventWeek-S.week)+' wk'}`:''}</div>
