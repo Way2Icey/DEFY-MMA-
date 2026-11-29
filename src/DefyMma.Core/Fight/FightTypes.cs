@@ -43,6 +43,10 @@ namespace DefyMma.Core.Fight
         /// <summary>0 routine, 1 notable, 2 big moment (knockdown, finish, near finish).</summary>
         public int Importance { get; set; }
         public string Text { get; set; } = "";
+        /// <summary>Gas and damage for both corners right after this event: stamina A, stamina B, damage A, damage B. Only kept for the player's cards.</summary>
+        public int[]? State { get; set; }
+        /// <summary>Where the fight was right after this event: D distance, C clinch, G{top}{position} on the ground.</summary>
+        public string? Pos { get; set; }
 
         public string Clock => $"{SecondsLeft / 60}:{SecondsLeft % 60:00}";
         public override string ToString() => $"R{Round} {Clock}  {Text}";

@@ -639,7 +639,14 @@ namespace DefyMma.Core.Game
                     CornerA = b.CornerA, CornerB = b.CornerB, CornerSkillA = CornerSkill(a), CornerSkillB = CornerSkill(c),
                     MindA = b.MindA = MindFor(a, c, e, b), MindB = b.MindB = MindFor(c, a, e, b),
                 });
-                b.Result = engine.RunToEnd();
+                if (p.IsPlayer)
+                {
+                    // Stamp gas, damage and position on every event so the live view can show them on replay.
+                    while (!engine.IsOver)
+                        foreach (var x in engine.Step()) engine.Stamp(x);
+                    b.Result = engine.Result;
+                }
+                else b.Result = engine.RunToEnd();
                 b.Log = engine.Log.ToList();
                 b.RoundsA = engine.RoundStats(0).ToList();
                 b.RoundsB = engine.RoundStats(1).ToList();

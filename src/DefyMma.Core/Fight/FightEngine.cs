@@ -67,6 +67,13 @@ namespace DefyMma.Core.Fight
         public GamePlan Plan(int corner) => _c[corner].Plan;
         public IReadOnlyList<FightStats> RoundStats(int corner) => _c[corner].Rounds;
 
+        /// <summary>Writes the current gas, damage and position onto an event.</summary>
+        public void Stamp(FightEvent x)
+        {
+            x.State = new[] { (int)Math.Round(Stamina(0)), (int)Math.Round(Stamina(1)), (int)Math.Round(HeadDamage(0) + BodyDamage(0) * 0.5), (int)Math.Round(HeadDamage(1) + BodyDamage(1) * 0.5) };
+            x.Pos = Position == Position.Distance ? "D" : Position == Position.Clinch ? "C" : $"G{TopIndex}{GroundPosition}";
+        }
+
         /// <summary>Runs the whole fight and returns the result.</summary>
         public FightResult RunToEnd()
         {
