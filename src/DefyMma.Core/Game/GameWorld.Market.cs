@@ -163,7 +163,7 @@ namespace DefyMma.Core.Game
             return new Bid
             {
                 PromotionId = q.Id, Week = Week, Fights = _rng.Range(3, 7),
-                Show = Agents.RoundMoney(Agents.AskingShow(f, champ) * k), Win = Agents.RoundMoney(Agents.AskingWin(f, champ) * k),
+                Show = Agents.RoundMoney(Agents.AskingShow(f, champ, q.Reputation) * k), Win = Agents.RoundMoney(Agents.AskingWin(f, champ, q.Reputation) * k),
             };
         }
 
@@ -259,11 +259,15 @@ namespace DefyMma.Core.Game
             if (c == null || p == null) { why = $"{f.FullName} is a free agent. Just sign them."; return null; }
             if (p.IsPlayer) { why = $"{f.FullName} already fights for you."; return null; }
             if (c.FightsLeft <= 0) { why = $"{f.FullName}'s deal is ending anyway. Bid for them with `sign`."; return null; }
-            if (IsChampion(f)) { why = $"{p.Name} won't sell their champion at any price."; return null; }
+            bool champ = IsChampion(f);
+            // Small shows hold on to their champion; a big promotion will sell anyone at a big enough price.
+            if (champ && p.Spend < 1.0) { why = $"{p.Name} won't sell their champion at any price."; return null; }
             int rank = Rankings(p, f.WeightClass).IndexOf(f);
-            if (p.Spend >= 1.2 && rank >= 0 && rank < 5) { why = $"{p.Name} won't sell a top-5 contender."; return null; }
-            double k = 0.9 + (rank >= 0 && rank < 3 ? 0.5 : 0) + f.Hype / 200.0;
-            return Agents.RoundMoney(c.FightsLeft * (c.ShowPurse + c.WinBonus * 0.5) * k * p.Spend);
+            double k = 0.9 + (rank >= 0 && rank < 3 ? 0.5 : rank >= 0 && rank < 5 && p.Spend >= 1.2 ? 0.8 : 0) + f.Hype / 200.0 + Agents.Star(f) * 1.5;
+            // They price their star at what the star is worth to them today, not what the old deal says,
+            // and a short deal left doesn't make them cheap.
+            int worth = Math.Max(c.ShowPurse, Agents.AskingShow(f, champ, p.Reputation));
+            return Agents.RoundMoney(Math.Min(4, Math.Max(2, c.FightsLeft)) * worth * 1.5 * k * p.Spend * (champ ? 1.6 : 1));
         }
 
         /// <summary>Buys a fighter out of a rival contract and signs them, if their agent agrees to your terms.</summary>

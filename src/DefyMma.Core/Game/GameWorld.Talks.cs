@@ -146,7 +146,7 @@ namespace DefyMma.Core.Game
             var star = ranks.Where(o => o != f && o.Hype >= f.Hype + 20).OrderByDescending(o => o.Hype).FirstOrDefault();
             if (star != null && !champ) wants.Add($"a big-money fight with {star.FullName}");
             var c = ContractOf(f.Id);
-            if (c != null && c.ShowPurse < Agents.AskingShow(f, champ) * 0.65) wants.Add("a raise: they think they're underpaid");
+            if (c != null && c.ShowPurse < Ask(f) * 0.65) wants.Add("a raise: they think they're underpaid");
             if (f.LastFightWeek >= 0 && Week - f.LastFightWeek > 20) wants.Add("to get back in there: it's been a while");
             foreach (var pr in Promises.Where(x => x.FighterId == f.Id))
                 wants.Add($"the promise kept: {pr.Text}, by week {pr.DeadlineWeek % 52 + 1} of year {pr.DeadlineWeek / 52 + 1}");
@@ -236,7 +236,7 @@ namespace DefyMma.Core.Game
             if (title) { bump += 0.25; why.Add("a title fight"); }
             if (e.Week - Week < 4) { bump += 0.2; why.Add("short notice"); }
             if (danger > 0.5) { bump += 0.2; why.Add($"a dangerous fight with {O}"); }
-            if (contract.ShowPurse < Agents.AskingShow(me, champ) * 0.65) { bump += 0.2; why.Add("being underpaid"); }
+            if (contract.ShowPurse < Ask(me) * 0.65) { bump += 0.2; why.Add("being underpaid"); }
             if (mine && mood == "Bitter") { bump += 0.15; why.Add("the way you've treated me"); }
             double pDemand = 0.15 + bump + (me.Has(Trait.Mercenary) ? 0.5 : 0) - (GenerousBonuses(e) ? 0.15 : 0)
                              - (me.Has(Trait.Grinder) ? 0.15 : 0) + (mine && mood == "Bitter" ? 0.25 : mine && mood == "Happy" ? -0.1 : 0);

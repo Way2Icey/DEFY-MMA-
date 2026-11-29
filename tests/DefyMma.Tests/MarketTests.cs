@@ -114,8 +114,11 @@ namespace DefyMma.Tests
             var champ = w.FighterById(lgr.Champions.Values.First())!;
             Assert.Null(w.BuyoutFee(champ, out var why));
             Assert.Contains("champion", why);
-            var top = w.Rankings(w.PromotionById("monarch"), WeightClass.Lightweight).First(x => !w.IsChampion(x));
-            Assert.Null(w.BuyoutFee(top, out _));
+            // The big show sells anyone, but its stars cost a fortune: far more than a small promotion's whole bank.
+            var monarch = w.PromotionById("monarch");
+            var star = w.Roster(monarch).Where(x => w.ContractOf(x.Id)!.FightsLeft > 0).OrderByDescending(x => x.Hype).First();
+            star.Hype = 90;
+            Assert.True(w.BuyoutFee(star, out _) > 4_000_000, $"{star.FullName}: {w.BuyoutFee(star, out _)}");
 
             var f = w.Rankings(lgr, WeightClass.Featherweight).Last();
             int fee = w.BuyoutFee(f, out _)!.Value;

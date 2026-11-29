@@ -177,7 +177,10 @@ namespace DefyMma.Core.Game
         }
 
         private void SignAtAsking(Fighter f, Promotion p) =>
-            SignContract(f, p, Agents.AskingShow(f, false), Agents.AskingWin(f, false), _rng.Range(3, 7));
+            SignContract(f, p, Agents.AskingShow(f, false, p.Reputation), Agents.AskingWin(f, false, p.Reputation), _rng.Range(3, 7));
+
+        /// <summary>What a fighter thinks they are worth where they fight now (or to you, if they are a free agent).</summary>
+        public int Ask(Fighter f) => Agents.AskingShow(f, IsChampion(f), (EmployerOf(f) ?? Player).Reputation);
 
         public Contract SignContract(Fighter f, Promotion p, int show, int win, int fights)
         {
@@ -424,8 +427,9 @@ namespace DefyMma.Core.Game
                 foreach (var id in new[] { main.AId, main.BId })
                 {
                     var star = FighterById(id)!;
-                    // A real star wants a real share: up to 20% each at the very top.
-                    double points = Math.Max(0, Math.Min(0.2, (star.Hype + LegacyDraw(star) - 45) / 200.0));
+                    // A real star wants a real share: up to 20% each, and up to 30% once the promotion is big.
+                    double cap = 0.2 + 0.1 * Math.Max(0, Math.Min(1, (p.Reputation - 50) / 25.0));
+                    double points = Math.Max(0, Math.Min(cap, (star.Hype + LegacyDraw(star) - 45) / 200.0));
                     f.PpvPoints += (long)(f.PpvRevenue * points);
                 }
             }

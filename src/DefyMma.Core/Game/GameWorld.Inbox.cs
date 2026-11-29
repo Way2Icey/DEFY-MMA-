@@ -91,7 +91,7 @@ namespace DefyMma.Core.Game
         {
             var roster = Roster(Player).ToList();
             // A name fighter who feels underpaid.
-            var f = roster.Where(x => ContractOf(x.Id)!.FightsLeft > 0 && ContractOf(x.Id)!.ShowPurse < Agents.AskingShow(x, IsChampion(x)) * 0.8
+            var f = roster.Where(x => ContractOf(x.Id)!.FightsLeft > 0 && ContractOf(x.Id)!.ShowPurse < Ask(x) * 0.8
                                       && x.Fights.Count > 0 && x.Fights[^1].Result == "W" && (IsChampion(x) || x.Hype >= 40 || Legacy(x).TierIndex >= 3))
                 .OrderByDescending(x => x.Hype).FirstOrDefault();
             if (f != null && _rng.Chance(0.5)) { Decide(RaiseDecision(f)); return; }
@@ -109,7 +109,7 @@ namespace DefyMma.Core.Game
         private Decision RaiseDecision(Fighter f)
         {
             var c = ContractOf(f.Id)!;
-            int ask = Agents.RoundMoney(Math.Max(c.ShowPurse * 1.2, Agents.AskingShow(f, IsChampion(f)) * 0.9));
+            int ask = Agents.RoundMoney(Math.Max(c.ShowPurse * 1.2, Ask(f) * 0.9));
             return new Decision
             {
                 Kind = "Raise", Title = $"{f.FullName} wants a raise", FighterIds = { f.Id },
