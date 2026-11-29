@@ -14,10 +14,28 @@ namespace DefyMma.Tests
         {
             var w = NewWorld();
             var giant = w.PromotionById("monarch");
-            Assert.Equal(5, w.Promotions.Count);
+            Assert.Equal(10, w.Promotions.Count);
+            Assert.Equal(5, w.Promotions.Count(p => p.Feeder));
             Assert.All(w.Promotions.Where(p => !p.IsPlayer), p => Assert.True(giant.Reputation >= p.Reputation));
+            // The regional leagues are small and below every major.
+            Assert.All(w.Promotions.Where(p => p.Feeder), p =>
+            {
+                Assert.True(p.Reputation < w.PromotionById("guerreiro").Reputation);
+                Assert.InRange(w.Roster(p).Count(), 8, 24);
+            });
             Assert.True(w.Roster(giant).Average(f => f.Elo) > w.Roster(w.PromotionById("guerreiro")).Average(f => f.Elo));
             Assert.Equal("thailand", w.PromotionById("zenith").HomeRegionId);
+        }
+
+        [Fact]
+        public void RegionalLeaguesFeedTheBigShows()
+        {
+            var w = NewWorld();
+            for (int i = 0; i < 78; i++) w.AdvanceWeek();
+            // They run their own small cards...
+            Assert.All(w.Promotions.Where(p => p.Feeder), p => Assert.True(p.EventsHeld >= 4, $"{p.Name} held {p.EventsHeld} events"));
+            // ...and the majors buy their best fighters.
+            Assert.Contains(w.News, n => n.Text.StartsWith("MOVING UP:"));
         }
 
         [Fact]

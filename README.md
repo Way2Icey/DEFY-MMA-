@@ -193,7 +193,12 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 - **Fight week.** A week before your event, injuries are checked. If the main event falls out,
   it's a big call: promote the next bout, or pay a short-notice replacement 50% more.
 - **Rest.** Fighters need 5 weeks between fights.
-- **Rivals.** Three AI promotions run their own cards, crown champions and sign free agents.
+- **Rivals.** Four AI promotions run their own cards, crown champions and sign free agents.
+- **Regional leagues.** Five small feeder leagues (Northside Combat Series in the UK, Jaguar Fight
+  Series in Mexico, Kodo Fight Night in Japan, Steppe Combat League in Russia, Southern Cross FC in
+  Australia) run little cards every 5 to 7 weeks with young local fighters. Every few weeks a major
+  buys out a feeder fighter who is winning and would improve its roster ("MOVING UP" in the news).
+  Their shows only cut into your crowd when they run the same night in the same country.
 
 ## Stories and the press
 

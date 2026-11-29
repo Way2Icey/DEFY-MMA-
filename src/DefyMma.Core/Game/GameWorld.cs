@@ -101,6 +101,17 @@ namespace DefyMma.Core.Game
                 Tagline = "A tough regional league. Its best fighters tend to get bought by someone bigger.",
                 ScoutingQuality = 0.55, ProspectCap = 10, RosterTarget = 4, Spend = 0.9, KeepRate = 0.5, EventGapMin = 4, EventGapMax = 6,
             });
+            // Regional feeder leagues: small cards, young fighters, and a pipeline to the big shows.
+            void Feeder(string id, string name, string shortName, string region, int rep, string tagline) => w.Promotions.Add(new Promotion
+            {
+                Id = id, Name = name, Short = shortName, HomeRegionId = region, Reputation = rep, Feeder = true, Tagline = tagline,
+                ScoutingQuality = 0.4, ProspectCap = 4, RosterTarget = 2, Spend = 0.8, KeepRate = 0.3, EventGapMin = 5, EventGapMax = 7,
+            });
+            Feeder("northside", "Northside Combat Series", "NCS", "uk_ireland", 27, "Leisure-centre cards in the north of England. Loud crowds, hungry kids, small purses.");
+            Feeder("jaguar", "Jaguar Fight Series", "JFS", "mexico", 24, "Mexico's proving ground. Wars on every card, and scouts from the big shows in the front row.");
+            Feeder("kodo", "Kodo Fight Night", "KFN", "japan", 30, "Tokyo's old-school league. Technical, proud, and short of money.");
+            Feeder("steppe", "Steppe Combat League", "SCL", "caucasus", 26, "Wrestlers and sambo players from the mountains. Their champions rarely stay long.");
+            Feeder("southern", "Southern Cross FC", "SXF", "oceania", 22, "Pub-car-park cards turned TV pilot. Big hitters, thin rosters.");
             foreach (var p in w.Promotions) if (!w.Regions.Any(r => r.Id == p.HomeRegionId)) p.HomeRegionId = w.Regions[0].Id;
             foreach (var p in w.Promotions) { p.StartReputation = p.Reputation; p.ReputationExact = p.Reputation; }
 
@@ -117,6 +128,9 @@ namespace DefyMma.Core.Game
             w.Say($"Welcome to {playerName}. {InvestorName}, your investor, has put in ${StartingInvestment:N0}. You have two scouts, no fighters and no belts. Sign some free agents, buy a belt from the {SanctioningShort}, and find the next champion.", true);
             return w;
         }
+
+        /// <summary>The country a region stands for, for display.</summary>
+        public string RegionName(string id) => Regions.FirstOrDefault(r => r.Id == id)?.Country ?? id;
 
         private string RandomRegion() => Regions[_rng.Range(0, Regions.Count)].Id;
 

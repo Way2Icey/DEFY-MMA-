@@ -489,7 +489,7 @@ namespace DefyMma.Core.Game
             foreach (var e in Upcoming.Where(e => e.Week - Week >= 2 && e.Week - Week <= 5 && !_counterProgrammed.Contains(e.Id)).ToList())
             {
                 if (CardDraw(e) < 35) continue;
-                var theirs = Events.FirstOrDefault(x => !x.Done && x.PromotionId != Player.Id && Math.Abs(x.Week - e.Week) <= 2 && x.Week != e.Week && x.Week > Week + 1);
+                var theirs = Events.FirstOrDefault(x => !x.Done && x.PromotionId != Player.Id && !PromotionById(x.PromotionId).Feeder && Math.Abs(x.Week - e.Week) <= 2 && x.Week != e.Week && x.Week > Week + 1);
                 _counterProgrammed.Add(e.Id);
                 if (theirs == null || !_rng.Chance(0.6)) continue;
                 theirs.Week = e.Week;
@@ -503,8 +503,14 @@ namespace DefyMma.Core.Game
         {
             if (e.PromotionId != Player.Id) return 1;
             double k = 1;
+            string where = e.RegionId == "" ? Player.HomeRegionId : e.RegionId;
             foreach (var x in Events.Where(x => x != e && x.PromotionId != Player.Id && x.Week == e.Week))
-                k *= PromotionById(x.PromotionId).Spend >= 1.2 ? 0.75 : 0.88;
+            {
+                var p = PromotionById(x.PromotionId);
+                // A regional league only matters if it's running a show in the same country.
+                if (p.Feeder) { if (p.HomeRegionId == where) k *= 0.95; continue; }
+                k *= p.Spend >= 1.2 ? 0.75 : 0.88;
+            }
             return k;
         }
 

@@ -26,6 +26,8 @@ namespace DefyMma.Core.Game
         public double BaseQuality { get; set; }
         public long Money { get; set; }
         public bool IsPlayer { get; set; }
+        /// <summary>A small regional league: runs little cards, develops fighters, and loses its best to bigger promotions.</summary>
+        public bool Feeder { get; set; }
         /// <summary>AI only: how well their scouts read talent, 0 to 1.</summary>
         public double ScoutingQuality { get; set; } = 0.5;
         /// <summary>AI only: how many prospects they'll carry.</summary>

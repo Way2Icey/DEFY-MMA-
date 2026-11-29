@@ -39,7 +39,8 @@ namespace DefyMma.Core.Game
 
         private void InitPros(bool starterRoster)
         {
-            const int perClass = 36;
+            // Room for the majors, the regional leagues and a healthy pool of free agents.
+            const int perClass = 56;
             var buckets = Enum.GetValues(typeof(WeightClass)).Cast<WeightClass>().ToDictionary(c => c, c => new List<Fighter>());
             for (int guard = 0; guard < 20000 && buckets.Values.Any(b => b.Count < perClass); guard++)
             {
@@ -62,6 +63,9 @@ namespace DefyMma.Core.Game
                 foreach (var f in pool.Take(11).OrderBy(_ => _rng.NextDouble()).Take(5).ToList()) { SignAtAsking(f, zenith); pool.Remove(f); }
                 foreach (var f in pool.Take(10).OrderBy(_ => _rng.NextDouble()).Take(5).ToList()) { SignAtAsking(f, bastion); pool.Remove(f); }
                 foreach (var f in pool.Take(10).OrderBy(_ => _rng.NextDouble()).Take(4).ToList()) { SignAtAsking(f, guerreiro); pool.Remove(f); }
+                // The regional leagues get two each from the middle of what's left, locals first.
+                foreach (var feeder in Promotions.Where(p => p.Feeder))
+                    foreach (var f in pool.Skip(3).Take(20).OrderBy(f => (f.RegionId == feeder.HomeRegionId ? 0 : 1) + _rng.NextDouble()).Take(2).ToList()) { SignAtAsking(f, feeder); pool.Remove(f); }
                 // Optionally start small: two mid-level fighters per division.
                 if (starterRoster) foreach (var f in pool.Where(f => f.Attributes.Overall >= 45 && f.Attributes.Overall <= 62).OrderBy(_ => _rng.NextDouble()).Take(2).ToList())
                 {
@@ -407,6 +411,7 @@ namespace DefyMma.Core.Game
                 }
 
             Contracts();
+            MovingUp();
             GoalsWeek();
         }
 
@@ -456,14 +461,38 @@ namespace DefyMma.Core.Game
                 if (!_rng.Chance(0.6)) continue;
                 var wc = (WeightClass)_rng.Range(0, 8);
                 if (Rankings(p, wc).Count >= p.RosterTarget) continue;
-                var fa = FreeAgents.Where(f => f.WeightClass == wc && f.Age < 36 && MarketFor(f) == null && !Referrals.Any(x => x.FighterId == f.Id))
-                    .OrderByDescending(f => f.Attributes.Overall + Math.Max(0, 26 - f.Age) * 0.6).FirstOrDefault();
-                if (fa != null && fa.Attributes.Overall >= 46)
+                var fa = FreeAgents.Where(f => f.WeightClass == wc && f.Age < (p.Feeder ? 30 : 36) && MarketFor(f) == null && !Referrals.Any(x => x.FighterId == f.Id))
+                    .OrderByDescending(f => f.Attributes.Overall + Math.Max(0, 26 - f.Age) * (p.Feeder ? 1.5 : 0.6) + (f.RegionId == p.HomeRegionId && p.Feeder ? 4 : 0)).FirstOrDefault();
+                if (fa != null && fa.Attributes.Overall >= (p.Feeder ? 40 : 46))
                 {
                     SignAtAsking(fa, p);
                     if (fa.Hype >= 40) Say($"{p.Name} signed free agent {fa.FullName}.", false);
                 }
             }
+        }
+
+        /// <summary>
+        /// The big promotions shop in the regional leagues: now and then one buys out a feeder league's
+        /// best fighter who is winning and would make their roster better.
+        /// </summary>
+        private void MovingUp()
+        {
+            if (Week % 3 != 0 || !_rng.Chance(0.5)) return;
+            var majors = Promotions.Where(p => !p.IsPlayer && !p.Feeder).ToList();
+            var feeders = Promotions.Where(p => p.Feeder).ToList();
+            if (feeders.Count == 0) return;
+            var from = feeders[_rng.Range(0, feeders.Count)];
+            var best = Roster(from).Where(f => f.Fights.Count >= 2 && f.Fights.Skip(f.Fights.Count - 2).All(x => x.Result == "W") && f.Age < 33)
+                .OrderByDescending(f => f.Attributes.Overall + f.Hype * 0.2).FirstOrDefault();
+            if (best == null) return;
+            var to = majors.Where(p => p.Reputation > from.Reputation + 10)
+                .Where(p => { var r = Rankings(p, best.WeightClass); return r.Count < p.RosterTarget + 1 || r.Min(x => x.Attributes.Overall) < best.Attributes.Overall; })
+                .OrderBy(_ => _rng.NextDouble()).FirstOrDefault();
+            if (to == null) return;
+            bool champ = from.Champions.ContainsValue(best.Id);
+            LeaveFor(best, to);
+            SignAtAsking(best, to);
+            Say($"MOVING UP: {to.Name} buys {best.FullName} ({best.Record}{(champ ? ", the champion" : "")}) out of {from.Name}.", best.Hype >= 45 || champ);
         }
 
         private FightNight? AiCard(Promotion p, int week)

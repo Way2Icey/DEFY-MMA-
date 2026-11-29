@@ -46,7 +46,14 @@ namespace DefyMma.Tests
             Assert.Equal(AgentAnswer.Declined, w.OfferContract(f, ask / 3, ask / 3, 4).Answer);
             var close = w.OfferContract(f, (int)(ask * 0.85), (int)(ask * 0.85), 4);
             Assert.Equal(AgentAnswer.Counter, close.Answer);
-            Assert.Equal(AgentAnswer.Accepted, w.OfferContract(f, close.CounterShow, close.CounterWin, 4).Answer);
+            // Haggling gets word out: if a rival joins in, you're in a bidding war and have to beat their bid.
+            var deal = w.OfferContract(f, close.CounterShow, close.CounterWin, 4);
+            if (deal.Answer != AgentAnswer.Accepted)
+            {
+                Assert.NotNull(w.MarketFor(f));
+                deal = w.OfferContract(f, deal.CounterShow, deal.CounterWin, 4);
+            }
+            Assert.Equal(AgentAnswer.Accepted, deal.Answer);
             Assert.Equal(w.Player.Id, w.ContractOf(f.Id)!.PromotionId);
         }
 

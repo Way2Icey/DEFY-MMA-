@@ -100,7 +100,7 @@ namespace DefyMma.Web
                 runwayWeeks = w.WeeklyCosts <= 0 ? 999 : (int)Math.Max(0, p.Money / w.WeeklyCosts),
                 theaterAt = Venue.All[1].MinReputation, arenaAt = Venue.All[2].MinReputation, ppvAt = 45,
                 brandSponsors = w.SponsorDeals.Count, goalsDone = w.Goals.Count(g => g.Done), goalsTotal = w.Goals.Count,
-                promotions = w.Promotions.Select(x => new { x.Id, x.Name, x.Short, x.Tagline, x.Reputation, x.IsPlayer, roster = x.Contracts.Count, prospects = x.Deals.Count, champions = x.Champions.Count, x.EventsHeld }).ToList(),
+                promotions = w.Promotions.Select(x => new { x.Id, x.Name, x.Short, x.Tagline, x.Reputation, x.IsPlayer, x.Feeder, home = W.RegionName(x.HomeRegionId), roster = x.Contracts.Count, prospects = x.Deals.Count, champions = x.Champions.Count, x.EventsHeld }).ToList(),
             };
         }
 
@@ -251,7 +251,10 @@ namespace DefyMma.Web
             var emp = W.EmployerOf(f);
             return new
             {
-                f.Id, name = f.FullName, f.LastName, f.Nickname, f.Age, record = f.Record.ToString(), f.Style, weightClass = f.WeightClass.ToString(),
+                f.Id, name = f.FullName, f.FirstName, f.LastName, f.Nickname, f.Age, record = f.Record.ToString(), f.Style, weightClass = f.WeightClass.ToString(),
+                f.Country, f.Hometown, finishes = f.Fights.Count(x => x.Result == "W" && x.Finish),
+                form = string.Concat(f.Fights.Skip(Math.Max(0, f.Fights.Count - 5)).Select(x => x.Result)),
+                striking = f.Attributes.StrikingOverall, grappling = f.Attributes.GrapplingOverall,
                 ovr = f.Attributes.Overall, f.Hype, elo = Math.Round(f.Elo), champion = W.IsChampion(f),
                 styleText = Personas.PlainStyle(f), mood = emp == W.Player ? f.Persona.MoodLabel : null,
                 traits = Personas.Personality.Where(f.Has).Select(ReportWriter.TraitName).ToList(),
@@ -678,7 +681,7 @@ namespace DefyMma.Web
         [JSExport]
         public static string PromotionsInfo() => Guard(() => W.Promotions.OrderByDescending(p => p.Reputation).Select(p => new
         {
-            p.Id, p.Name, p.Short, p.Tagline, p.Reputation, p.IsPlayer, p.EventsHeld,
+            p.Id, p.Name, p.Short, p.Tagline, p.Reputation, p.IsPlayer, p.EventsHeld, p.Feeder, home = W.RegionName(p.HomeRegionId),
             roster = p.Contracts.Count,
             champions = p.Champions.Select(c => new { weightClass = c.Key.ToString(), id = c.Value, name = W.FighterById(c.Value)?.FullName }).ToList(),
             worldTop10 = Enum.GetValues(typeof(WeightClass)).Cast<WeightClass>().Sum(wc => W.WorldRankings(wc).Take(10).Count(f => W.EmployerOf(f) == p)),
