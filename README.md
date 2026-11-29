@@ -56,6 +56,21 @@ dotnet test
 
 Sample fighters live in `data/fighters.json`. Edit ratings there to see how fights change.
 
+## Fighters are people
+
+Every fighter has a persona on top of the numbers: a nickname, hometown, the gym they came up in,
+a plain-words fighting style ("Pressure boxer who fades late"), a short bio, a walkout song, a
+celebration and a catchphrase. Personality traits drive behavior: showmen call people out and won't
+sit on the prelims, hotheads fight angry and walk out of talks, loyal fighters take less to stay and
+want to fight at home, mercenaries follow the money, party animals show up out of shape, quiet
+grinders take any fight. Fighters on your roster have a mood toward you (happy, content, restless,
+bitter) built from how you treat them, and they remember snubs, refused raises and broken promises.
+Teammates become friends (who won't fight each other) or enemies. Every fight writes a career
+timeline that the press and callouts quote back, big finishes go viral, and life events (a new baby,
+legal trouble, a beef that starts online, wanting to fight at home) land in the inbox. All of it uses
+its own random streams (`Fighters/Persona.cs`, `Game/GameWorld.People.cs`); on fight night it only
+nudges a copy of the ratings through `FightMind`.
+
 ## Play it in the browser
 
 `src/DefyMma.Web` compiles the sim core to WebAssembly, so the whole game runs in a web page with no

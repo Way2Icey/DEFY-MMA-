@@ -127,7 +127,7 @@ namespace DefyMma.Core.Game
                 {
                     Week = Week, OpponentId = opp.Id, OpponentName = opp.FullName,
                     Result = won ? "W" : lost ? "L" : "D", Method = r.MethodText, Round = r.Round,
-                    Event = e.Name, Title = b.TitleFight, Finish = r.IsFinish, Upset = won && exp < 0.3,
+                    Event = e.Name, Title = b.TitleFight, Finish = r.IsFinish, Upset = won && exp < 0.3, MainEvent = b.IsMainEvent,
                 });
             }
 
@@ -269,24 +269,34 @@ namespace DefyMma.Core.Game
         private void Callout(Promotion p, Fighter w, Fighter l, FightResult r)
         {
             var rng = StoryRng(w.Id + l.Id);
-            double chance = (r.IsFinish ? 0.35 : 0.1) + (w.Has(Trait.Showman) ? 0.45 : 0) + (w.Hype >= 50 ? 0.15 : 0);
-            if (!rng.Chance(Math.Min(0.95, chance))) return;
+            double chance = (r.IsFinish ? 0.35 : 0.1) + (w.Has(Trait.Showman) ? 0.45 : 0) + (w.Hype >= 50 ? 0.15 : 0)
+                            + (w.Has(Trait.Hothead) ? 0.25 : 0) - (w.Has(Trait.Grinder) ? 0.3 : 0);
+            if (!rng.Chance(Math.Max(0.03, Math.Min(0.95, chance)))) return;
             var ranks = Rankings(p, w.WeightClass);
             int rank = ranks.IndexOf(w);
             Fighter? target = null;
             if (p.Champions.TryGetValue(w.WeightClass, out var cid) && cid != w.Id && rank >= 0 && rank <= 4) target = FighterById(cid);
-            target ??= ranks.Where(o => o != w && o != l && o.Hype >= w.Hype - 5).OrderByDescending(o => o.Hype).FirstOrDefault();
+            // Hotheads go after whoever they can't stand.
+            if (target == null && w.Has(Trait.Hothead)) target = Enemies(w).Select(x => x.f).FirstOrDefault(o => o != l && o.WeightClass == w.WeightClass && EmployerOf(o) == p);
+            target ??= ranks.Where(o => o != w && o != l && o.Hype >= w.Hype - 5 && !AreFriends(w, o)).OrderByDescending(o => o.Hype).FirstOrDefault();
             if (target == null) return;
 
             Callouts[w.Id] = target.Id;
             AddHeat(w, target, 10);
             w.Hype = Math.Min(100, w.Hype + 2);
             string T = target.LastName;
+            var history = MomentAgainst(w, target);
             string quote = w.Has(Trait.Showman)
                 ? rng.Pick(new[] { $"\"{T}! I know you're watching. You're next, and you know it.\"", $"\"Where's {T}? Get them in here. I'll do that again on them.\"", $"\"{T}, stop hiding. Sign the contract.\"" })
+                : w.Has(Trait.Hothead)
+                    ? rng.Pick(new[] { $"\"{T}! You've been running your mouth. Get in here and say it to my face.\"", $"\"I'm coming for you, {T}. This is personal now.\"", $"\"{T}, I don't like you. Sign the contract.\"" })
                 : IsChampion(target)
                     ? $"\"I want {T} and that belt. I've earned it.\""
                     : $"\"{T}. That's the fight I want next.\"";
+            // They bring up their history with the target, and their catchphrase.
+            if (history != null)
+                quote = quote.TrimEnd('"') + (history.Kind == MomentKind.BadLoss || (history.Kind == MomentKind.TitleLoss) ? $" You got me once. I remember every second of it.\"" : $" I've beaten you before and I'll do it again.\"");
+            if ((w.Has(Trait.Showman) || w.Hype >= 50) && rng.Chance(0.6)) quote += $" Then, to the camera: \"{w.Persona.Catchphrase}\"";
             AddPress(new PressItem
             {
                 Kind = PressKind.Callout, Mine = p.IsPlayer, FighterIds = { w.Id, target.Id },
@@ -342,6 +352,15 @@ namespace DefyMma.Core.Game
             };
             item.Body.Add($"{Who(a)} meets {Who(c)} next week at a {e.Venue.Name.ToLowerInvariant()}. The books have {a.LastName} at {oa} and {c.LastName} at {oc}.");
             item.Body.Add(Matchup(a, c));
+            item.Body.Add($"{a.LastName}: {Lower(Personas.PlainStyle(a))}. {c.LastName}: {Lower(Personas.PlainStyle(c))}.");
+            if (AreFriends(a, c)) item.Body.Add($"Awkward one: {a.LastName} and {c.LastName} are friends. {BondReason(a, c)}.");
+            else if (BondBetween(a, c) <= -FriendBond) item.Body.Add($"These two can't stand each other. {BondReason(a, c)}.");
+            foreach (var f in new[] { a, c })
+            {
+                var big = f.Persona.Timeline.LastOrDefault(m => m.Big && m.Week >= 0);
+                if (big != null) item.Body.Add($"{f.LastName}'s biggest moment so far: {Lower(big.Text)}");
+            }
+            item.Body.Add($"Walkouts: {a.LastName} to {a.Persona.WalkoutSong}, {c.LastName} to {c.Persona.WalkoutSong}.");
             var before = a.Fights.Where(x => x.OpponentId == c.Id).ToList();
             if (before.Count > 0)
             {
@@ -392,7 +411,7 @@ namespace DefyMma.Core.Game
                 for (int k = 1; k < 6 && q.Replace(o.LastName, "") == prev.Replace(f.LastName, ""); k++) q = Quote(f, o, b, StoryRng(e.Name + f.Id + k));
                 if (q.Replace(o.LastName, "") == prev.Replace(f.LastName, "")) q = $"\"I'm not here to talk about {o.LastName}. I'm here to fight.\"";
                 prev = q;
-                if (f.Has(Trait.Showman)) heated = true;
+                if (f.Has(Trait.Showman) || f.Has(Trait.Hothead)) heated = true;
                 item.Body.Add($"{f.LastName}: {q}");
             }
             if (heated)
@@ -401,6 +420,16 @@ namespace DefyMma.Core.Game
                 a.Hype = Math.Min(100, a.Hype + 2);
                 c.Hype = Math.Min(100, c.Hype + 2);
                 item.Body.Add(StoryRng(e.Name).Pick(new[] { "Security had to step in at the face-off.", "The face-off got heated and both teams had to be separated.", "A shove at the face-off has fans buzzing." }));
+                var hot = a.Has(Trait.Hothead) ? a : c.Has(Trait.Hothead) ? c : null;
+                if (hot != null && StoryRng(e.Name + "shove").Chance(0.4))
+                {
+                    var other = hot == a ? c : a;
+                    AddHeat(a, c, 6);
+                    hot.Hype = Math.Min(100, hot.Hype + 3);
+                    hot.Persona.ViralMoments++;
+                    Personas.Add(hot, Week, MomentKind.Viral, $"Shoved {other.FullName} at the {e.Name} face-off. The clip went everywhere.", big: true, otherId: other.Id);
+                    item.Body.Add($"{hot.LastName} shoved {other.LastName} at the face-off, and the clip has gone viral.");
+                }
                 if (p.IsPlayer) Say($"PRESS: the {e.Name} face-off got heated. {a.LastName} vs {c.LastName} is the talk of the week.", true);
             }
             AddPress(item);
@@ -418,6 +447,23 @@ namespace DefyMma.Core.Game
                     $"\"Nobody bought a ticket to watch {O}. They're coming to see me.\"",
                     grudge != null ? $"\"Last time was a fluke and everybody knows it. This time I end it.\"" : $"\"I'm the best thing that ever happened to {O}'s career. Biggest payday they'll ever get.\"",
                 });
+            if (f.Has(Trait.Hothead))
+                return rng.Pick(new[]
+                {
+                    $"\"{O} keeps talking. Saturday I shut them up for good.\"",
+                    $"\"Don't put me next to {O} again. I won't be responsible for what happens.\"",
+                    grudge != null || BondBetween(f, o) <= -FriendBond ? $"\"I don't want to win. I want to hurt {O}.\"" : $"\"Look at me when I'm talking to you, {O}.\"",
+                });
+            var past = MomentAgainst(f, o);
+            if (past != null && rng.Chance(0.6))
+            {
+                if (past.Kind == MomentKind.BadLoss) return $"\"{O} knocked me out once. I've thought about it every day since.\"";
+                if (past.Kind == MomentKind.TitleLoss) return $"\"{O} has my belt. I'm here to take it back.\"";
+                if (past.Kind == MomentKind.Upset || past.Kind == MomentKind.TitleWin) return $"\"Nobody gave me a chance against {O} last time either. Remember how that went?\"";
+            }
+            if (f.Has(Trait.Grinder)) return rng.Pick(new[] { "\"I don't do trash talk. I did the work. That's all I've got.\"", "\"Same as always. Train, fight, go home.\"" });
+            if (f.Persona.ParentSinceWeek >= 0 && Week - f.Persona.ParentSinceWeek <= 26) return "\"First fight since my kid was born. That's a different kind of motivation.\"";
+            if (EmployerOf(f)?.IsPlayer == true && f.Persona.Morale < 30) return rng.Pick(new[] { "\"Honestly? I'm here to finish my contract.\"", "\"Ask the promotion how I'm feeling. Actually, don't.\"" });
             if (IsChampion(f)) return rng.Pick(new[] { "\"This is my belt. People forget that. I'll remind them.\"", $"\"{O} is a good fighter. Good isn't enough.\"" });
             if (ActiveArc(f, ArcKind.Comeback) != null) return "\"People wrote me off after the last one. I heard all of it. Saturday I answer.\"";
             if (ActiveArc(f, ArcKind.Redemption) != null) return "\"That belt is coming back home. I've thought about nothing else.\"";
@@ -431,7 +477,8 @@ namespace DefyMma.Core.Game
             if (f.Has(Trait.Clutch)) return "\"The bigger the night, the better I fight. Ask anyone I've beaten.\"";
             if (f.Has(Trait.FrontRunner)) return "\"I've got a plan. I'm not going to do anything stupid in there.\"";
             if (f.Has(Trait.Mercenary)) return "\"Win this and the next contract has a lot more zeros on it. That's motivation.\"";
-            if (f.Has(Trait.Loyal)) return "\"I'm doing this for my coach and everyone back home who believed in me.\"";
+            if (f.Has(Trait.Loyal)) return $"\"I'm doing this for {(LoyalTo(f).StartsWith("Coach") ? "my coach" : f.Persona.HomeGym)} and everyone back home who believed in me.\"";
+            if (f.Has(Trait.PartyAnimal)) return "\"Win or lose, I'm having the party of my life Saturday night. Win, though.\"";
             if (f.HomegrownBy != "") return "\"I've been coming to these fights since I was a kid. Now it's my name on the poster.\"";
             var last = f.Fights.LastOrDefault();
             var met = f.Fights.LastOrDefault(x => x.OpponentId == o.Id);
@@ -479,6 +526,7 @@ namespace DefyMma.Core.Game
                 foreach (var f in new[] { w ?? a, l ?? c })
                     foreach (var arc in Arcs.Where(x => x.Involves(f.Id) && (x.Active || x.EndWeek == Week) && x.Chapters.Count > 0 && (x.Kind != ArcKind.Grudge || f == (w ?? a))))
                         item.Body.Add($"{arc.Title}: {arc.Chapters.Last()}");
+                if (w != null && w.Persona.Celebration != "") item.Body.Add($"{w.LastName} {w.Persona.Celebration}{(w.Has(Trait.Showman) || w.Hype >= 50 ? $", then gives the crowd the line they came for: \"{w.Persona.Catchphrase}\"" : "")}.");
                 if (w != null && Callouts.TryGetValue(w.Id, out var tid)) item.Body.Add($"Afterward, {w.LastName} called out {FighterById(tid)!.FullName}.");
                 AddPress(item);
             }

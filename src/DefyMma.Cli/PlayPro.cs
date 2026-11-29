@@ -82,6 +82,18 @@ namespace DefyMma.Cli
             var emp = _w.EmployerOf(f);
             Console.WriteLine(_ui.Bold($"{f.DisplayName}, {f.Age}, {f.Hometown}"));
             Console.WriteLine($"  {f.Style}, {f.WeightClass}, {f.Record} ({f.Record.Wins + f.Record.Losses} pro fights), hype {f.Hype}, {(emp == null ? "free agent" : emp.Name)}");
+            Console.WriteLine("  " + _w.Bio(f));
+            var traits = Personas.Personality.Where(f.Has).ToList();
+            if (traits.Count > 0) Console.WriteLine($"  Personality: {string.Join(", ", traits.Select(ReportWriter.TraitName))}");
+            Console.WriteLine($"  Walks out to {f.Persona.WalkoutSong}. After a win, {f.Persona.Celebration}. \"{f.Persona.Catchphrase}\"");
+            if (emp == _w.Player)
+            {
+                var why = _w.MoodReasons(f);
+                Console.WriteLine($"  Mood: {f.Persona.MoodLabel} ({f.Persona.Morale:0}/100){(why.Count > 0 ? ": " + string.Join("; ", why) : "")}");
+            }
+            var friends = _w.Friends(f);
+            if (friends.Count > 0) Console.WriteLine($"  Friends: {string.Join(", ", friends.Take(3).Select(x => $"{x.f.FullName} ({x.why.ToLowerInvariant()})"))}");
+            foreach (var m in f.Persona.Timeline.AsEnumerable().Reverse().Take(5)) Console.WriteLine(_ui.Dim($"    {(m.Week < 0 ? "Before" : $"Y{m.Week / 52 + 1} W{m.Week % 52 + 1}")}  {m.Text}"));
             Console.WriteLine($"  Striking {a.StrikingOverall}  Grappling {a.GrapplingOverall}  Physical {a.PhysicalOverall}  Mental {a.MentalOverall}  Overall {a.Overall}  Chin {a.Chin}");
             var c = _w.ContractOf(f.Id);
             if (c != null) Console.WriteLine($"  Contract: {c.FightsLeft} fights left at ${c.ShowPurse:N0} to show, ${c.WinBonus:N0} to win");

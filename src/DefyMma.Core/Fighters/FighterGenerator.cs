@@ -126,6 +126,7 @@ namespace DefyMma.Core.Fighters
             f.Id = $"{Slug(f.FullName)}-{_nextId++}";
 
             f.Traits = RollTraits();
+            Personas.RollTemperament(f);
             f.Potential = RollPotential();
             if (talentDensity > 0 && _rng.Chance(talentDensity)) f.Potential = Math.Max(f.Potential, RollPotential());
             f.PeakAge = f.Has(Trait.EarlyBloomer) ? _rng.Range(25, 27) : f.Has(Trait.LateBloomer) ? _rng.Range(31, 33) : (int)Math.Round(28.5 + _rng.Gaussian() * 1.2);
@@ -135,6 +136,7 @@ namespace DefyMma.Core.Fighters
             f.Attributes = Development.CurrentFromCeiling(f, _rng);
             if (age > f.PeakAge + 2) Development.ApplyYearsOfDecline(f, age - f.PeakAge - 2, _rng);
             History(f);
+            Personas.Fill(f);
             return f;
         }
 
@@ -232,6 +234,8 @@ namespace DefyMma.Core.Fighters
             if (f.Has(Trait.FrontRunner)) { c.Heart -= 10; c.Composure -= 10; }
             if (f.Has(Trait.Showman)) c.Aggression += 10;
             if (f.Has(Trait.Durable)) c.Recovery += 8;
+            if (f.Has(Trait.Hothead)) { c.Aggression += 8; c.Composure -= 8; }
+            if (f.Has(Trait.Grinder)) { c.Cardio += 5; c.Heart += 4; }
 
             // Reach and size matter: long fighters get a little more out of their striking.
             int reachEdge = (f.ReachCm - f.HeightCm - 3) / 3;

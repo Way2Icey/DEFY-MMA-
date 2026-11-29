@@ -28,6 +28,8 @@ namespace DefyMma.Core.Game
         public void AddHeat(Fighter a, Fighter b, double amount)
         {
             var k = PairKey(a.Id, b.Id);
+            // Hotheads hold on to it.
+            if (amount > 0 && (a.Has(Trait.Hothead) || b.Has(Trait.Hothead))) amount *= 1.25;
             Heat[k] = Math.Min(100, (Heat.TryGetValue(k, out var h) ? h : 0) + amount);
         }
 
@@ -82,6 +84,10 @@ namespace DefyMma.Core.Game
         {
             f.Elo = 1000 + f.Attributes.Overall * 10 + (f.Record.Wins - f.Record.Losses) * 6;
             if (!Pros.Contains(f)) Pros.Add(f);
+            Personas.EnsureNickname(f);
+            if (Week == 0) Personas.SeedHistory(f);
+            else if (f.Persona.Timeline.Count == 0)
+                Personas.Add(f, Week, MomentKind.Origin, $"Aged out of {f.Persona.HomeGym} at {f.Age} and turned pro{(f.Nickname != "" ? $" as \"{f.Nickname}\"" : "")}.");
         }
 
         private void SignAtAsking(Fighter f, Promotion p) =>
@@ -89,6 +95,12 @@ namespace DefyMma.Core.Game
 
         public Contract SignContract(Fighter f, Promotion p, int show, int win, int fights)
         {
+            var before = EmployerOf(f);
+            if ((Week > 0 || p.IsPlayer) && before != p)
+            {
+                f.Persona.Morale = Personas.Baseline(f) + 4;
+                Personas.Add(f, Week, MomentKind.Signed, $"Signed with {p.Name}{(before != null ? $", leaving {before.Name}" : "")}.");
+            }
             foreach (var other in Promotions) other.Contracts.RemoveAll(c => c.FighterId == f.Id);
             var c = new Contract { FighterId = f.Id, PromotionId = p.Id, ShowPurse = show, WinBonus = win, FightsLeft = fights, SignedWeek = Week };
             p.Contracts.Add(c);
@@ -129,6 +141,9 @@ namespace DefyMma.Core.Game
         public string Release(Fighter f)
         {
             int n = Player.Contracts.RemoveAll(c => c.FighterId == f.Id);
+            if (n > 0)
+                foreach (var (friend, _) in Friends(f).Where(x => EmployerOf(x.f)?.IsPlayer == true))
+                    Remember(friend, MemoryKind.Snub, $"releasing their friend {f.FullName}", friend.Has(Trait.Loyal) ? -8 : -4);
             foreach (var wc in Player.Champions.Where(x => x.Value == f.Id).Select(x => x.Key).ToList()) Player.Champions.Remove(wc);
             return n > 0 ? $"{f.FullName} has been released." : $"{f.FullName} isn't on your roster.";
         }
@@ -314,6 +329,7 @@ namespace DefyMma.Core.Game
             SponsorWeek();
             RivalReactions();
             InboxWeek();
+            PeopleWeek();
             FightWeekPress();
             foreach (var e in Events.Where(x => !x.Done && x.Week <= Week).ToList()) RunEvent(e);
 
@@ -353,6 +369,8 @@ namespace DefyMma.Core.Game
                 {
                     var f = FighterById(c.FighterId)!;
                     c.ExpiresWeek = Week + ContractGraceWeeks;
+                    // Bitter fighters are already listening to other offers.
+                    if (p.IsPlayer && f.Persona.Morale < 30) _unhappy.Add(f.Id);
                     if (p.IsPlayer)
                         Say($"{f.FullName}'s contract is up. You have {ContractGraceWeeks} weeks to re-sign them before they hit free agency. Their agent wants ${Agents.AskingShow(f, IsChampion(f)):N0} to show.", true);
                     OpenEndingDeal(f, p, c);
@@ -459,6 +477,7 @@ namespace DefyMma.Core.Game
                     Seed = _rng.NextUInt(), Rounds = b.Rounds, TitleFight = b.TitleFight,
                     PlanA = BonusPlan(e, b, a, 0), PlanB = BonusPlan(e, b, c, 1),
                     CornerA = b.CornerA, CornerB = b.CornerB, CornerSkillA = CornerSkill(a), CornerSkillB = CornerSkill(c),
+                    MindA = b.MindA = MindFor(a, c, e, b), MindB = b.MindB = MindFor(c, a, e, b),
                 });
                 b.Result = engine.RunToEnd();
                 b.Log = engine.Log.ToList();
@@ -548,6 +567,7 @@ namespace DefyMma.Core.Game
             }
 
             TellStories(p, e, b, a, c, expA, wasChampA, wasChampC);
+            PeopleAfterFight(p, e, b, a, c, expA, wasChampA, wasChampC);
             CoachCredit(a, r.Winner == 0, b.TitleFight);
             CoachCredit(c, r.Winner == 1, b.TitleFight);
         }

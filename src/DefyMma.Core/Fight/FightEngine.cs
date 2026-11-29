@@ -39,8 +39,8 @@ namespace DefyMma.Core.Fight
             _narrator = new Narrator(new Rng(_opt.Seed ^ 0x5EED_CAFEUL));
             _c = new[]
             {
-                new Corner(a, (_opt.PlanA ?? GamePlan.For(a)).Clone()),
-                new Corner(b, (_opt.PlanB ?? GamePlan.For(b)).Clone()),
+                new Corner(a, (_opt.PlanA ?? GamePlan.For(a)).Clone(), _opt.MindA),
+                new Corner(b, (_opt.PlanB ?? GamePlan.For(b)).Clone(), _opt.MindB),
             };
             _judges = Judge.Panel(_rng);
         }

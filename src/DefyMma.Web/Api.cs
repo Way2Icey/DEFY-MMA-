@@ -253,6 +253,8 @@ namespace DefyMma.Web
             {
                 f.Id, name = f.FullName, f.LastName, f.Nickname, f.Age, record = f.Record.ToString(), f.Style, weightClass = f.WeightClass.ToString(),
                 ovr = f.Attributes.Overall, f.Hype, elo = Math.Round(f.Elo), champion = W.IsChampion(f),
+                styleText = Personas.PlainStyle(f), mood = emp == W.Player ? f.Persona.MoodLabel : null,
+                traits = Personas.Personality.Where(f.Has).Select(ReportWriter.TraitName).ToList(),
                 promotion = emp?.Name, promotionShort = emp?.Short, mine = emp == W.Player,
                 worldRank = W.WorldRank(f), onMarket = W.MarketFor(f) != null,
                 contract = c == null ? null : new { show = c.ShowPurse, win = c.WinBonus, c.FightsLeft },
@@ -304,9 +306,33 @@ namespace DefyMma.Web
                 fights = f.Fights.AsEnumerable().Reverse().Take(20).Select(x => new { x.Result, opponent = x.OpponentName, x.OpponentId, x.Method, x.Round, x.Event, x.Title, x.Upset, label = $"Y{x.Week / 52 + 1} W{x.Week % 52 + 1}" }).ToList(),
                 arcs = W.ArcsOf(f, activeOnly: false).OrderByDescending(a => a.Active).ThenByDescending(a => a.StartWeek).Take(6).Select(ArcOut).ToList(),
                 calledOut = W.Callouts.TryGetValue(f.Id, out var co) ? W.FighterById(co)?.FullName : null,
+                person = PersonOut(f),
                 attitude = f.Has(Trait.Mercenary) ? "Follows the money." : f.Has(Trait.FrontRunner) ? "Protective of their record." : f.Has(Trait.Clutch) ? "Wants the big fights." : "",
             };
         });
+
+        private static string WeekLabel(int week) => week < 0 ? "Before" : $"Y{week / 52 + 1} W{week % 52 + 1}";
+
+        /// <summary>Who they are: the person-first part of a profile.</summary>
+        private static object PersonOut(Fighter f)
+        {
+            var p = f.Persona;
+            var emp = W.EmployerOf(f);
+            bool mine = emp == W.Player;
+            return new
+            {
+                nickname = f.Nickname, f.Hometown, homeGym = p.HomeGym, style = Personas.PlainStyle(f), bio = W.Bio(f),
+                loyalTo = f.Has(Trait.Loyal) ? W.LoyalTo(f) : null,
+                traits = Personas.Personality.Where(f.Has).Select(t => new { name = ReportWriter.TraitName(t), line = Personas.TraitLine(t), effect = Personas.TraitEffect(t) }).ToList(),
+                mood = mine ? new { value = Math.Round(p.Morale), label = p.MoodLabel, reasons = W.MoodReasons(f) } : null,
+                walkout = p.WalkoutSong, celebration = p.Celebration, catchphrase = p.Catchphrase, viral = p.ViralMoments,
+                friends = W.Friends(f).Take(5).Select(x => new { x.f.Id, name = x.f.FullName, why = x.why, mine = W.EmployerOf(x.f) == W.Player }).ToList(),
+                enemies = W.Enemies(f).Select(x => new { x.f.Id, name = x.f.FullName, why = x.why, heat = Math.Round(W.HeatBetween(f, x.f)) }).ToList(),
+                timeline = p.Timeline.Select((m, i) => (m, i)).OrderByDescending(x => x.m.Week).ThenBy(x => x.m.Week < 0 ? x.i : -x.i).Select(x => x.m).Take(25).Select(m => new { label = WeekLabel(m.Week), kind = m.Kind.ToString(), m.Text, m.Big }).ToList(),
+                memories = W.MemoriesOf(f, W.Player).AsEnumerable().Reverse().Select(m => new { label = WeekLabel(m.Week), m.Text, m.Good, kind = m.Kind.ToString() }).ToList(),
+                promises = W.Promises.Where(x => x.FighterId == f.Id).Select(x => new { x.Text, due = WeekLabel(x.DeadlineWeek) }).ToList(),
+            };
+        }
 
         [JSExport]
         public static string Sign(string id, int show, int win, int fights) => Guard(() =>

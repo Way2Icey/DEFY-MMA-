@@ -26,6 +26,7 @@ namespace DefyMma.Core.Game
                 if (serious)
                 {
                     f.SeriousInjuries++;
+                    Personas.Add(f, Week, MomentKind.Injury, $"Serious training injury, out about {weeks} weeks.");
                     f.CareerDamage += 25;
                     foreach (var id in new[] { AttrId.Speed, AttrId.Cardio }) f.Attributes[id] = f.Attributes[id] - _rng.Range(1, 4);
                 }
@@ -85,6 +86,7 @@ namespace DefyMma.Core.Game
             Pros.Remove(f);
             f.Retired = true;
             f.RetiredWeek = Week;
+            Personas.Add(f, Week, MomentKind.Retired, $"Retired at {f.Age}, {f.Record}.", big: true);
             f.CoachId = "";
             Retired.Add(f);
 

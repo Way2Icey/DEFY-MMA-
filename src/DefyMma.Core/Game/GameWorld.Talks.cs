@@ -140,6 +140,10 @@ namespace DefyMma.Core.Game
             var c = ContractOf(f.Id);
             if (c != null && c.ShowPurse < Agents.AskingShow(f, champ) * 0.65) wants.Add("a raise: they think they're underpaid");
             if (f.LastFightWeek >= 0 && Week - f.LastFightWeek > 20) wants.Add("to get back in there: it's been a while");
+            foreach (var pr in Promises.Where(x => x.FighterId == f.Id))
+                wants.Add($"the promise kept: {pr.Text}, by week {pr.DeadlineWeek % 52 + 1} of year {pr.DeadlineWeek / 52 + 1}");
+            if (f.Has(Trait.Loyal) && f.RegionId != (p.HomeRegionId) && !Promises.Any(x => x.FighterId == f.Id && x.Kind == "HomeFight"))
+                wants.Add($"to fight at home in {f.Country} one day");
             return wants;
         }
 
@@ -155,6 +159,21 @@ namespace DefyMma.Core.Game
             var contract = ContractOf(me.Id)!;
             string O = opp.LastName;
 
+            bool mine = p.IsPlayer;
+            string mood = me.Persona.MoodLabel;
+
+            // Friends don't want to fight each other. Mercenaries will, for a price.
+            if (AreFriends(me, opp))
+            {
+                if (me.Has(Trait.Mercenary))
+                {
+                    int extra = Agents.RoundMoney(Math.Max(1000, contract.ShowPurse * 0.5));
+                    return new BoutAnswer { Fighter = me, Stance = BoutStance.Demand, ExtraPurse = extra, Line = $"\"{O}'s my friend. Business is business, though: ${extra:N0} extra and I'll do it.\"" };
+                }
+                string bondWhy = BondReason(me, opp);
+                return new BoutAnswer { Fighter = me, Stance = BoutStance.Decline, Line = $"\"{O}? No. {(bondWhy.StartsWith("Came up together") ? "We came up together" : "That's my friend")}. Find me someone else.\"" };
+            }
+
             // Fights they've been asking for: they're in, and they say so.
             bool calledOut = Callouts.TryGetValue(me.Id, out var co) && co == opp.Id;
             bool wasCalled = Callouts.TryGetValue(opp.Id, out var co2) && co2 == me.Id && !me.Has(Trait.FrontRunner);
@@ -164,12 +183,12 @@ namespace DefyMma.Core.Game
                     Fighter = me, Stance = BoutStance.Accept, Wanted = true,
                     Line = calledOut ? $"\"I called {O} out for a reason. Book it.\"" : $"\"{O} wants me? {O} gets me.\"",
                 };
-            bool rematch = HeatBetween(me, opp) >= 20;
+            bool rematch = HeatBetween(me, opp) >= 20 || BondBetween(me, opp) <= -FriendBond;
             bool titleShot = title && !champ;
             bool payday = opp.Hype >= me.Hype + 20;
             if (rematch || titleShot || payday)
             {
-                string line = rematch ? $"\"Finally. I've been waiting for {O} again since that night.\""
+                string line = rematch ? (me.Fights.Any(x => x.OpponentId == opp.Id) ? $"\"Finally. I've been waiting for {O} again since that night.\"" : $"\"I can't stand {O}. Book it before I change my mind.\"")
                     : titleShot ? $"\"The belt? Where do I sign? Tell {O} I'm coming for it.\""
                     : $"\"{O}'s the biggest name out there. That's the fight that changes my life.\"";
                 return new BoutAnswer { Fighter = me, Stance = BoutStance.Accept, Line = line, Wanted = true };
@@ -178,6 +197,8 @@ namespace DefyMma.Core.Game
             // Stars don't fight on the prelims without a reason.
             if (segment != CardSegment.MainCard && (me.Hype >= 50 || champ) && !title)
             {
+                if (me.Has(Trait.Grinder))
+                    return new BoutAnswer { Fighter = me, Stance = BoutStance.Accept, Line = "\"Prelims, main card, parking lot. I'll fight anywhere.\"" };
                 bool proud = me.Has(Trait.Showman) || champ || segment == CardSegment.EarlyPrelims;
                 if (proud && rng.Chance(0.6))
                     return new BoutAnswer { Fighter = me, Stance = BoutStance.Decline, Line = $"\"The {(segment == CardSegment.Prelims ? "prelims" : "early prelims")}? Do you know who I am? Put me on the main card.\"" };
@@ -189,7 +210,8 @@ namespace DefyMma.Core.Game
             double danger = (opp.Elo - me.Elo) / 100.0 + (oppRank == 0 || oppChamp ? 0.5 : 0);
             if (champ) danger += 0.3; // champions protect the belt
             double duck = 0.15 + (me.Has(Trait.FrontRunner) ? 0.3 : 0) + (me.Has(Trait.Mercenary) ? 0.1 : 0)
-                          - (me.Has(Trait.Clutch) ? 0.3 : 0) - (me.Has(Trait.Showman) ? 0.15 : 0) - (me.Attributes.Heart - 50) / 200.0;
+                          - (me.Has(Trait.Clutch) ? 0.3 : 0) - (me.Has(Trait.Showman) ? 0.15 : 0) - (me.Attributes.Heart - 50) / 200.0
+                          - (me.Has(Trait.Hothead) ? 0.2 : 0) - (me.Has(Trait.Grinder) ? 0.15 : 0) + (mine && mood == "Bitter" ? 0.1 : 0);
             double pDecline = Math.Max(0, Math.Min(0.8, duck * danger));
             if (danger > 0.4 && rng.Chance(pDecline))
             {
@@ -207,7 +229,9 @@ namespace DefyMma.Core.Game
             if (e.Week - Week < 4) { bump += 0.2; why.Add("short notice"); }
             if (danger > 0.5) { bump += 0.2; why.Add($"a dangerous fight with {O}"); }
             if (contract.ShowPurse < Agents.AskingShow(me, champ) * 0.65) { bump += 0.2; why.Add("being underpaid"); }
-            double pDemand = 0.15 + bump + (me.Has(Trait.Mercenary) ? 0.5 : 0) - (GenerousBonuses(e) ? 0.15 : 0);
+            if (mine && mood == "Bitter") { bump += 0.15; why.Add("the way you've treated me"); }
+            double pDemand = 0.15 + bump + (me.Has(Trait.Mercenary) ? 0.5 : 0) - (GenerousBonuses(e) ? 0.15 : 0)
+                             - (me.Has(Trait.Grinder) ? 0.15 : 0) + (mine && mood == "Bitter" ? 0.25 : mine && mood == "Happy" ? -0.1 : 0);
             if (bump > 0 && rng.Chance(Math.Min(0.95, pDemand)))
             {
                 int extra = Agents.RoundMoney(contract.ShowPurse * bump * (me.Has(Trait.Mercenary) ? 1.5 : 1));
@@ -218,11 +242,12 @@ namespace DefyMma.Core.Game
                 };
             }
 
-            return new BoutAnswer
-            {
-                Fighter = me, Stance = BoutStance.Accept,
-                Line = rng.Pick(new[] { $"\"{O}? Sure. Let's go.\"", "\"Send me the contract.\"", $"\"I'll be ready for {O}.\"", "\"Book it.\"" }),
-            };
+            string accept = me.Has(Trait.Grinder) ? rng.Pick(new[] { "\"Okay.\"", "\"Tell me when and where.\"", "\"Back to work, then.\"" })
+                : me.Has(Trait.Hothead) ? rng.Pick(new[] { $"\"{O}? I'll put them through the fence.\"", $"\"Get {O} in there. I'm ready now.\"" })
+                : me.Has(Trait.Showman) ? rng.Pick(new[] { $"\"{O}'s getting the biggest payday of their life. Book it.\"", $"\"Me and {O}? That sells itself.\"" })
+                : mine && mood == "Bitter" ? "\"Fine. Whatever. Send it over.\""
+                : rng.Pick(new[] { $"\"{O}? Sure. Let's go.\"", "\"Send me the contract.\"", $"\"I'll be ready for {O}.\"", "\"Book it.\"" });
+            return new BoutAnswer { Fighter = me, Stance = BoutStance.Accept, Line = accept };
         }
 
         /// <summary>Offers a bout to both fighters. Nothing is booked until you confirm.</summary>
@@ -287,11 +312,11 @@ namespace DefyMma.Core.Game
             }
             talk.rounds++;
             if (answer.Answer == AgentAnswer.Declined) talk.strikes++;
-            if (talk.strikes >= 2 || talk.rounds >= 5)
+            if (talk.strikes >= (f.Has(Trait.Hothead) ? 1 : 2) || talk.rounds >= (f.Has(Trait.Hothead) ? 3 : 5))
             {
                 talk = (0, Week + 4, 0);
                 answer.Answer = AgentAnswer.Declined;
-                answer.Message += " We're done talking for now. Call back in a month.";
+                answer.Message += f.Has(Trait.Hothead) ? $" {f.LastName} heard about the offer and told me to hang up. Call back in a month." : " We're done talking for now. Call back in a month.";
             }
             else if (fights != preferred)
                 answer.Message += fights > preferred
@@ -317,7 +342,12 @@ namespace DefyMma.Core.Game
             double lengthPenalty = round < 0 ? 0 : Math.Abs(fights - PreferredLength(f)) * 0.03;
             var rivals = AgainstRivals(f, show, win, fights);
             if (rivals != null) return rivals;
-            var answer = Agents.Answer(f, IsChampion(f), show, win, fights, Player, give - lengthPenalty);
+            // How you've treated them is in the price: grudges cost, kept promises and good years give back.
+            double mood = MoodPremium(f);
+            if (f.Has(Trait.Grinder)) lengthPenalty *= 0.5;
+            if (f.Has(Trait.Showman) && f.Hype >= 50) mood += 0.05;
+            var answer = Agents.Answer(f, IsChampion(f), show, win, fights, Player, give - lengthPenalty - mood);
+            if (answer.Answer != AgentAnswer.Accepted) answer.Message += MoodTalk(f, mood);
             if (answer.Answer == AgentAnswer.Accepted)
             {
                 var from = EmployerOf(f);

@@ -34,7 +34,7 @@ namespace DefyMma.Core.Game
     {
         public List<Decision> Inbox { get; } = new List<Decision>();
         /// <summary>Decisions that always matter: money deals, the investor, losing a star or a gym, a hurt fighter on a card.</summary>
-        private static readonly HashSet<string> BigKinds = new HashSet<string> { "TvDeal", "Sponsor", "Bailout", "Tampering", "GymOutbid", "Injury", "FightWeek", "Raise", "Camp" };
+        private static readonly HashSet<string> BigKinds = new HashSet<string> { "Life", "TvDeal", "Sponsor", "Bailout", "Tampering", "GymOutbid", "Injury", "FightWeek", "Raise", "Camp" };
         /// <summary>Quiet-week decisions come at most this often, so the inbox stays about big calls, not chores.</summary>
         public const int QuietDecisionGapWeeks = 5;
         private int _lastQuietDecision = -100;
@@ -144,14 +144,16 @@ namespace DefyMma.Core.Game
                 {
                     var con = ContractOf(f.Id);
                     if (con == null) return $"{f.LastName} is gone anyway.";
-                    if (o == 0) { con.ShowPurse = ask; f.Hype = Math.Min(100, f.Hype + 2); return $"{f.LastName} is happy. New purse ${ask:N0}."; }
+                    if (o == 0) { con.ShowPurse = ask; f.Hype = Math.Min(100, f.Hype + 2); Remember(f, MemoryKind.Respect, "the raise when they asked", 12); return $"{f.LastName} is happy. New purse ${ask:N0}."; }
                     if (o == 1)
                     {
                         con.ShowPurse = Agents.RoundMoney((con.ShowPurse + ask) / 2.0);
+                        ChangeMood(f, f.Has(Trait.Mercenary) ? -3 : 2);
                         return $"{f.LastName} takes ${con.ShowPurse:N0}, grudgingly.";
                     }
                     // Unhappy fighters are easy pickings for rivals when the deal ends.
                     _unhappy.Add(f.Id);
+                    Remember(f, MemoryKind.Refused, "being told to earn a raise", f.Has(Trait.Mercenary) || f.Has(Trait.Hothead) ? -18 : f.Has(Trait.Grinder) ? -6 : -12);
                     return $"{f.LastName} isn't happy. Expect them to listen to other offers when the deal ends.";
                 },
             };
@@ -200,6 +202,7 @@ namespace DefyMma.Core.Game
                     var raised = Attributes.All.Where(id => f.Ceiling[id] > f.Attributes[id]).OrderBy(_ => _rng.NextDouble()).Take(5).ToList();
                     foreach (var id in raised) f.Attributes[id] = Math.Min(f.Ceiling[id], f.Attributes[id] + 2);
                     _unhappy.Remove(f.Id);
+                    Remember(f, MemoryKind.Respect, "paying for a camp abroad", 8);
                     return $"{f.LastName} comes back sharper: {raised.Count} ratings up 2 each, and they're happy with you.";
                 },
             };

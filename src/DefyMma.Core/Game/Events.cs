@@ -56,6 +56,9 @@ namespace DefyMma.Core.Game
         /// <summary>Per-round stats for each corner, for the breakdown of why the fight went the way it did.</summary>
         public List<FightStats> RoundsA { get; set; } = new List<FightStats>();
         public List<FightStats> RoundsB { get; set; } = new List<FightStats>();
+        /// <summary>How each fighter showed up on the night, and why.</summary>
+        public FightMind? MindA { get; set; }
+        public FightMind? MindB { get; set; }
     }
 
     public sealed class FightNight

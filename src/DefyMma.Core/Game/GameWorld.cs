@@ -197,6 +197,7 @@ namespace DefyMma.Core.Game
             var style = _rng.Chance(0.7) ? camp.Style : (Archetype?)null;
             var kid = _gen.Generate(age, camp.RegionId, style, camp.TalentDensity);
             kid.Hometown = $"{camp.City}, {camp.Country}";
+            kid.Persona.HomeGym = camp.Name;
             return kid;
         }
 
@@ -495,6 +496,7 @@ namespace DefyMma.Core.Game
                         kid.HomegrownBy = p.Id;
                         // First rights: the development deal becomes a rookie contract.
                         SignContract(kid, p, Agents.RoundMoney(Agents.AskingShow(kid, false) * 0.8), Agents.AskingWin(kid, false), 4);
+                        CarryPromise(kid, deal.Promise, p);
                         if (p.IsPlayer) Say($"{kid.FullName} has aged out of camp and signed a rookie contract with you. Time to book their debut.", true);
                     }
                 }

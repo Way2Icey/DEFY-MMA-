@@ -22,6 +22,7 @@ namespace DefyMma.Core.Fighters
     {
         EarlyBloomer, LateBloomer, GymRat, PartyAnimal, FastLearner,
         IronChin, GlassChin, Clutch, FrontRunner, Showman, Loyal, Mercenary, InjuryProne, Durable,
+        Hothead, Grinder,
     }
     public enum Stance { Orthodox, Southpaw, Switch }
 
@@ -170,6 +171,8 @@ namespace DefyMma.Core.Fighters
         public bool Finish { get; set; }
         /// <summary>True if this fighter was the big underdog going in.</summary>
         public bool Upset { get; set; }
+        /// <summary>True if it headlined the card.</summary>
+        public bool MainEvent { get; set; }
     }
 
     public sealed class Fighter
@@ -233,6 +236,8 @@ namespace DefyMma.Core.Fighters
         public int SeriousInjuries { get; set; }
         public bool Retired { get; set; }
         public int RetiredWeek { get; set; } = -1;
+        /// <summary>Who they are outside the numbers: gym, walkout, mood, memories, career story.</summary>
+        public Persona Persona { get; set; } = new Persona();
 
         public bool Has(Trait t) => Traits.Contains(t);
 

@@ -9,7 +9,7 @@ namespace DefyMma.Core.Game
     /// <summary>One line of a fight breakdown: what a choice did, and whether it worked.</summary>
     public sealed class Insight
     {
-        /// <summary>"Plan", "Corner" or "Coach".</summary>
+        /// <summary>"Plan", "Corner", "Coach" or "Mind" (how they showed up: temper, mood, shape).</summary>
         public string Kind { get; set; } = "";
         /// <summary>0 or 1: whose choice it was.</summary>
         public int Side { get; set; }
@@ -44,6 +44,12 @@ namespace DefyMma.Core.Game
                 if (corner != null) list.Add(corner);
                 var coach = CoachInsight(i, me);
                 if (coach != null) list.Add(coach);
+                var mind = i == 0 ? b.MindA : b.MindB;
+                if (mind != null && mind.Notes.Count > 0)
+                {
+                    int good = mind.Heart + mind.Composure + mind.Cardio, bad = -Math.Min(0, mind.Heart) - Math.Min(0, mind.Composure) - Math.Min(0, mind.Cardio);
+                    list.Add(new Insight { Kind = "Mind", Side = i, Text = string.Join(". ", mind.Notes) + ".", Verdict = good > 2 ? 1 : good < -2 || bad >= 6 ? -1 : 0 });
+                }
             }
             return list;
         }
