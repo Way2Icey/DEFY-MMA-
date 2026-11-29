@@ -61,7 +61,9 @@ namespace DefyMma.Tests
             // Careers end: some veterans retire over a year.
             Assert.NotEmpty(w.Retired);
             // Vacated belts (injuries, retirements, departures) get filled again.
-            Assert.All(w.Promotions.Where(p => !p.IsPlayer), p => Assert.True(p.Champions.Count >= 5, $"{p.Name} has {p.Champions.Count} champions"));
+            Assert.All(w.Promotions.Where(p => !p.IsPlayer && !p.Feeder), p => Assert.True(p.Champions.Count >= 5, $"{p.Name} has {p.Champions.Count} champions"));
+            // The regional leagues are thin and keep losing people upward, so some of their belts sit vacant.
+            Assert.All(w.Promotions.Where(p => p.Feeder), p => Assert.True(p.Champions.Count >= 3, $"{p.Name} has {p.Champions.Count} champions"));
         }
 
         [Fact]

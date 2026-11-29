@@ -254,6 +254,7 @@ namespace DefyMma.Core.Game
                 if (f.Has(Trait.Loyal)) m.Notes.Add($"{f.LastName} fought for the home crowd");
             }
             if (f.Persona.ParentSinceWeek >= 0 && Week - f.Persona.ParentSinceWeek <= 26) { m.Heart += 2; m.Notes.Add($"{f.LastName} fought for their new family"); }
+            WeightCutMind(f, b, m);
             return m;
         }
 

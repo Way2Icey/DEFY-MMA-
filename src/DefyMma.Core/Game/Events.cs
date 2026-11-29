@@ -60,6 +60,11 @@ namespace DefyMma.Core.Game
         public List<FightStats> RoundsA { get; set; } = new List<FightStats>();
         public List<FightStats> RoundsB { get; set; } = new List<FightStats>();
         /// <summary>How each fighter showed up on the night, and why.</summary>
+        /// <summary>The weigh-in the day before, once it has happened.</summary>
+        public WeighIn? WeighA { get; set; }
+        public WeighIn? WeighB { get; set; }
+        /// <summary>Sold as a title fight, but someone missed weight. Tickets were already sold on it.</summary>
+        public bool AdvertisedTitle { get; set; }
         public FightMind? MindA { get; set; }
         public FightMind? MindB { get; set; }
     }

@@ -212,5 +212,38 @@ namespace DefyMma.Tests
             Assert.True(f.Persona.Morale < before - 10);
             Assert.Contains(w.News, n => n.Text.StartsWith("BROKEN PROMISE"));
         }
+
+        [Fact]
+        public void DisciplinedFightersMakeWeight()
+        {
+            var w = NewWorld(5);
+            var strict = w.Pros.OrderByDescending(f => w.Discipline(f)).First();
+            var wild = w.Pros.Where(f => f.WeightClass != WeightClass.Heavyweight).OrderBy(f => w.Discipline(f)).First();
+            Assert.True(w.Discipline(strict) > w.Discipline(wild) + 30);
+            Assert.True(w.MissChance(wild) > w.MissChance(strict) * 5, $"{w.MissChance(wild)} vs {w.MissChance(strict)}");
+            Assert.True(w.MissChance(strict) < 0.01);
+            // Gym rats are stricter than party animals, on average.
+            var rats = w.Pros.Where(f => f.Has(Trait.GymRat)).ToList();
+            var party = w.Pros.Where(f => f.Has(Trait.PartyAnimal)).ToList();
+            if (rats.Count > 3 && party.Count > 3) Assert.True(rats.Average(f => w.Discipline(f)) > party.Average(f => w.Discipline(f)) + 15);
+        }
+
+        [Fact]
+        public void EveryCardHasWeighInsAndMissesCost()
+        {
+            var w = NewWorld(6);
+            for (int i = 0; i < 104; i++) w.AdvanceWeek();
+            var bouts = w.Events.Where(e => e.Done).SelectMany(e => e.Bouts).Where(b => b.WeighA != null).ToList();
+            Assert.True(bouts.Count > 200, $"{bouts.Count} bouts weighed");
+            Assert.All(bouts, b => Assert.InRange(b.WeighA!.Pounds, 100, 270));
+            var missed = bouts.Where(b => b.WeighA!.Missed || b.WeighB!.Missed).ToList();
+            // Misses happen, but they're the exception.
+            Assert.InRange(missed.Count, 1, bouts.Count / 10);
+            // A miss is never a title fight, and the miss shows up in how they fought.
+            Assert.All(missed.Where(b => !b.Cancelled), b => Assert.False(b.TitleFight));
+            Assert.Contains(missed.Where(b => !b.Cancelled && b.Result != null), b =>
+                (b.WeighA!.Missed ? b.MindA : b.MindB)!.Notes.Any(n => n.Contains("missed weight")));
+            Assert.Contains(w.Press, p => p.Kind == PressKind.WeighIn);
+        }
     }
 }

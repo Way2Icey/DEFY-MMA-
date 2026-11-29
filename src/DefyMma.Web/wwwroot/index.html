@@ -360,6 +360,23 @@ button.x{min-height:24px;min-width:24px;padding:0;border-radius:999px;font-size:
 .gameover{border-color:var(--red);gap:14px}
 .gameover h1{font-family:var(--display);font-size:clamp(34px,6vw,56px);text-transform:uppercase;color:var(--red)}
 #nextwk:disabled{filter:grayscale(1);opacity:.5}
+/* contract steppers */
+.steppers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}
+.stepper{display:grid;gap:4px;align-content:start}
+.stp{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;align-items:stretch;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel2)}
+.stp-b{border:0;border-radius:0;min-height:48px;padding:0;font-size:16px;background:var(--panel);color:var(--ink)}
+.stp-b:hover:not(:disabled){background:var(--track)}
+.stp-v{display:grid;place-items:center;font:400 22px/1 var(--display);letter-spacing:.02em;font-variant-numeric:tabular-nums;padding:0 6px}
+/* tale of the tape */
+.tape2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr));gap:12px 18px;margin:0}
+.tape2>div{display:grid;gap:2px;padding-top:8px;border-top:1px solid var(--line)}
+.tape2 dt{font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.tape2 dd{margin:0;font-weight:600}
+details.more-about>summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;cursor:pointer;list-style:none}
+details.more-about>summary::-webkit-details-marker{display:none}
+details.more-about>summary h2::after{content:" \25BE";color:var(--mute);font-size:16px}
+details.more-about[open]>summary h2::after{content:" \25B4"}
+.weigh{margin-top:2px}
 /* regional leagues */
 .feeders{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:10px}
 .feeder{display:grid;gap:6px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);align-content:start}
@@ -429,7 +446,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='regional-1';
+const ENGINE='weighin-1';
 // Saves carry forward across updates: an older save's actions are replayed on the new engine.
 // Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
 const MIGRATIONS={
@@ -729,7 +746,7 @@ function vKid(id){
     <section class="card"><h2>Development deal</h2>
       ${k.signedWith?`<p style="margin:0">Signed with <b>${esc(r.deal.promotion)}</b> at ${money(r.deal.weeklyStipend)} a week.</p>`:`
       <p class="muted small" style="margin:0">The family is asking about ${money(r.asking)} a week. ${r.offers.length?'Offers on the table: '+r.offers.map(x=>esc(x.promotion)+(x.mine?' ('+money(x.stipend)+'/wk)':'')).join(', ')+'.':''}</p>
-      <div><label class="k" for="st">Weekly stipend: <b style="color:var(--ink)">${money(o.stipend)}</b></label><input type="range" id="st" min="${Math.round(r.asking*0.3/10)*10}" max="${Math.round(r.asking*3/10)*10}" step="10" value="${o.stipend}"></div>
+      ${stepper('stipend','Weekly stipend',o.stipend,money(o.stipend),Math.round(r.asking*0.3/10)*10,Math.round(r.asking*3/10)*10,Math.max(10,Math.round(r.asking*0.1/10)*10),o.stipend===r.asking?'what the family asks':'')}
       <div class="row"><label class="k" for="mv">Train at</label><select id="mv"><option value="">Stay at ${esc(k.camp||'their camp')}</option>${camps.filter(c=>c.id!==k.campId).map(c=>`<option value="${esc(c.id)}" ${c.id===o.move?'selected':''}>${esc(c.name)} (${esc(c.coaching)})</option>`).join('')}</select></div>
       <div class="row"><label class="k" for="pm">Promise</label><select id="pm"><option value="">None</option><option value="main" ${o.promise==='main'?'selected':''}>Main event by 23</option><option value="title" ${o.promise==='title'?'selected':''}>Title shot by 25</option></select></div>
       ${prev&&!prev.error?`<div class="answer"><div class="between"><span class="k">They would be</span><b>${esc(prev.interest)}</b></div>${prev.reasons.map(x=>`<div class="small">${x.value>=0?'<span class="pos-n">+</span>':'<span class="neg-n">-</span>'} ${esc(x.reason)}</div>`).join('')}</div>`:prev?`<p class="err">${esc(prev.message||prev.error)}</p>`:''}
@@ -738,7 +755,7 @@ function vKid(id){
   </div>`;
   $('star').onclick=()=>{act('Star',id);vKid(id)};
   if(!k.signedWith){
-    $('st').oninput=e=>{o.stipend=+e.target.value;vKid(id);$('st').focus()};
+    app.querySelectorAll('[data-stp="stipend"]').forEach(b=>b.onclick=()=>{const d=+b.dataset.d;o.stipend=Math.max(Math.round(r.asking*0.3/10)*10,Math.min(Math.round(r.asking*3/10)*10,o.stipend+d));vKid(id);const a=app.querySelector(`[data-stp="stipend"][data-d="${d}"]`);if(a&&!a.disabled)a.focus()});
     $('mv').onchange=e=>{o.move=e.target.value;vKid(id)};
     $('pm').onchange=e=>{o.promise=e.target.value;vKid(id)};
     $('send').onclick=()=>{const r2=act('MakeOffer',id,o.stipend,o.move,o.promise);toast(r2.message||r2.error);refresh();vKid(id)};
@@ -788,7 +805,7 @@ function fighterCard(f){
     <div class="fc-style">${esc(f.styleText||f.style)}</div>
     ${f.traits&&f.traits.length?`<div>${f.traits.slice(0,3).map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>`:''}
     <div class="fc-meters">${meter('Striking',f.striking,'red')}${meter('Grappling',f.grappling,'blue')}</div>
-    <div class="fc-tags">${f.worldRank?`<span class="pill wr">World #${f.worldRank}</span>`:''}${f.onMarket?'<span class="pill warn">Being bid on</span>':''}<span class="pill">OVR ${f.ovr}</span><span class="pill">Hype ${f.hype}</span>${form?`<span class="fc-form" aria-label="Last fights">${form}</span>`:''}</div>
+    <div class="fc-tags">${f.worldRank?`<span class="pill wr">World #${f.worldRank}</span>`:''}${f.onMarket?'<span class="pill warn">Being bid on</span>':''}<span class="pill">OVR ${f.ovr}</span><span class="pill">Hype ${f.hype}</span>${/Risky|Unreliable/.test(f.cut)?`<span class="pill ${/Unreliable/.test(f.cut)?'bad':'warn'}">${esc(f.cut)}</span>`:''}${form?`<span class="fc-form" aria-label="Last fights">${form}</span>`:''}</div>
     <div class="fc-foot"><div><span class="k">Asking</span><div class="money"><b>${money(f.asking)}</b> <span class="muted small">to show</span></div></div><span class="link small">View and sign</span></div>
   </article>`;
 }
@@ -971,6 +988,7 @@ function vPro(id){
   const f=call('Fighter',id);if(f.error){app.innerHTML=`<p class="err">${esc(f.error)}</p>`;return}
   const r=f.row;
   const s=signState[id]||(signState[id]={show:r.asking,win:r.asking,fights:f.preferredLength});
+  r.prefLength=f.preferredLength;
   const groups={Striking:[],Grappling:[],Physical:[],Mental:[]};f.attrs.forEach(a=>groups[a.group].push(a));
   const lab=x=>x.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()).replace('Fight I Q','Fight IQ');
   const roster=call('Roster').filter(x=>x.id!==id);
@@ -986,9 +1004,30 @@ function vPro(id){
   </div>
   <div class="grid g21">
     <div class="grid" style="align-content:start">
-      <section class="card person"><h2>Who they are</h2>
+      <section class="card"><h2>Tale of the tape</h2>
+        <dl class="tape2">
+          <div><dt>Height</dt><dd>${ht(f.heightCm)} <span class="muted">${f.heightCm} cm</span></dd></div>
+          <div><dt>Fights at</dt><dd>${f.weightLb} lb <span class="muted">${esc(wcName(r.weightClass))}</span></dd></div>
+          <div><dt>Reach</dt><dd>${Math.round(f.reachCm/2.54)}" <span class="muted">${f.reachCm} cm</span></dd></div>
+          <div><dt>Stance</dt><dd>${f.stance==='Southpaw'?'Southpaw <span class="muted">left-handed</span>':f.stance==='Switch'?'Switch <span class="muted">both hands</span>':'Orthodox <span class="muted">right-handed</span>'}</dd></div>
+          <div><dt>Age</dt><dd>${r.age}</dd></div>
+          <div><dt>Record</dt><dd>${esc(r.record)}${r.finishes?` <span class="muted">${r.finishes} finish${r.finishes===1?'':'es'}</span>`:''}</dd></div>
+          <div><dt>From</dt><dd>${esc(f.hometown||f.country)}</dd></div>
+          <div><dt>Fighting out of</dt><dd>${esc(P.homeGym||'Their own garage')}</dd></div>
+          <div><dt>Style</dt><dd>${esc(P.style||r.styleText||r.style)}</dd></div>
+          <div><dt>Coach</dt><dd>${f.coach?esc(f.coach):'<span class="muted">None</span>'}</dd></div>
+          <div><dt>Making weight</dt><dd><span class="pill ${/Unreliable/.test(r.cut)?'bad':/Risky/.test(r.cut)?'warn':'good'}">${esc(r.cut)}</span>${DEV?` <span class="muted small">${f.missChance}% miss</span>`:''}</dd></div>
+        </dl>
+        ${tags?`<div>${tags}</div>`:''}
+      </section>
+      <section class="card"><div class="between"><h2>Ratings</h2><button class="link" id="statsT" aria-expanded="${showStats}">${showStats?'Hide exact ratings':'Show exact ratings'}</button></div>
+        ${showStats?`<div class="attrs">${Object.entries(groups).map(([g,l])=>`<div style="display:grid;gap:6px"><h3>${g}</h3>${l.map(a=>`<div class="arow"><span class="muted">${lab(a.id)}</span><div class="meter ${a.value>=80?'gold':''}"><i style="width:${a.value}%"></i></div><b>${a.value}</b></div>`).join('')}</div>`).join('')}</div>`
+        :`<p class="muted small" style="margin:0">${esc(P.style||r.style)}. Overall, Elo and every rating are one tap away.</p>`}
+      </section>
+      <details class="card more-about"><summary><h2>Get to know ${esc(r.name.split(' ')[0])}</h2><span class="muted small">Life story, signature moments and career</span></summary>
+<div class="person">
         <p style="margin:0">${esc(P.bio||'')}</p>
-        ${tags?`<div>${tags}</div><div class="traitlist">${(P.traits||[]).map(t=>`<div class="small"><b>${esc(t.name)}.</b> ${esc(t.line)} <span class="muted">${esc(t.effect)}</span></div>`).join('')}</div>`:'<p class="muted small" style="margin:0">No strong personality traits. What you see is what you get.</p>'}
+        ${tags?`<div class="traitlist">${(P.traits||[]).map(t=>`<div class="small"><b>${esc(t.name)}.</b> ${esc(t.line)} <span class="muted">${esc(t.effect)}</span></div>`).join('')}</div>`:'<p class="muted small" style="margin:0">No strong personality traits. What you see is what you get.</p>'}
         <dl class="sig">
           ${P.walkout?`<dt>Walks out to</dt><dd>${esc(P.walkout)}</dd>`:''}
           ${P.celebration?`<dt>After a win</dt><dd>${esc(P.celebration.charAt(0).toUpperCase()+P.celebration.slice(1))}</dd>`:''}
@@ -996,12 +1035,10 @@ function vPro(id){
           ${P.loyalTo?`<dt>Loyal to</dt><dd>${esc(P.loyalTo)}</dd>`:''}
           ${P.viral?`<dt>Viral moments</dt><dd>${P.viral}</dd>`:''}
         </dl>
-      </section>
-      ${P.timeline&&P.timeline.length?`<section class="card"><h2>Career story</h2><ol class="timeline">${P.timeline.map(m=>`<li class="${m.big?'big':''}"><span class="muted small">${esc(m.label)}</span><span>${esc(m.text)}</span></li>`).join('')}</ol></section>`:''}
-      <section class="card"><div class="between"><h2>Ratings</h2><button class="link" id="statsT" aria-expanded="${showStats}">${showStats?'Hide exact ratings':'Show exact ratings'}</button></div>
-        ${showStats?`<div class="attrs">${Object.entries(groups).map(([g,l])=>`<div style="display:grid;gap:6px"><h3>${g}</h3>${l.map(a=>`<div class="arow"><span class="muted">${lab(a.id)}</span><div class="meter ${a.value>=80?'gold':''}"><i style="width:${a.value}%"></i></div><b>${a.value}</b></div>`).join('')}</div>`).join('')}</div>`
-        :`<p class="muted small" style="margin:0">${esc(P.style||r.style)}. Overall, Elo and every rating are one tap away.</p>`}
-      </section>
+      </div>
+      ${P.timeline&&P.timeline.length?`<div><h3>Career story</h3><ol class="timeline">${P.timeline.map(m=>`<li class="${m.big?'big':''}"><span class="muted small">${esc(m.label)}</span><span>${esc(m.text)}</span></li>`).join('')}</ol></div>`:''}
+      </details>
+
     </div>
     <div class="grid" style="align-content:start">
       ${P.mood?`<section class="card"><div class="between"><h2>How they feel about you</h2><span class="pill ${moodCls(P.mood.label)}">${esc(P.mood.label)}</span></div>
@@ -1015,9 +1052,7 @@ function vPro(id){
         ${r.contract?`<p style="margin:0">${r.contract.fightsLeft} fights left at ${money(r.contract.show)} to show, ${money(r.contract.win)} to win.</p>`:'<p style="margin:0">No contract.</p>'}
         <p class="muted small" style="margin:0">Agent asks ${money(r.asking)} to show and to win. Prefers ${f.preferredLength}-fight deals. ${esc(f.attitude)}</p>
         ${r.promotion&&!r.mine&&!r.onMarket?buyoutPanel(id,r,s):`
-        <div><label class="k" for="ss">Show money: <b style="color:var(--ink)">${money(s.show)}</b></label><input type="range" id="ss" min="${Math.max(500,Math.round(r.asking*0.4/100)*100)}" max="${Math.round(r.asking*2/100)*100}" step="100" value="${s.show}"></div>
-        <div><label class="k" for="sw">Win bonus: <b style="color:var(--ink)">${money(s.win)}</b></label><input type="range" id="sw" min="0" max="${Math.round(r.asking*2/100)*100}" step="100" value="${s.win}"></div>
-        <div><label class="k" for="sf">Fights: <b style="color:var(--ink)">${s.fights}</b></label><input type="range" id="sf" min="1" max="8" value="${s.fights}"></div>
+        ${dealSteppers(r,s)}
         <div class="row">${r.onMarket&&!r.mine?`<p class="muted small" style="margin:0">On the market: rival promotions are bidding. If another promotion outbids you, the agent will say so.</p>`:''}<button class="primary" id="sign">${r.mine?'Offer new deal':r.onMarket?'Place bid':'Offer contract'}</button>${r.mine?'<button id="rel">Release</button>':''}</div>
         ${lastTalk[id]?`<div class="answer"><q>${esc(lastTalk[id].message)}</q>${lastTalk[id].answer==='Counter'?'<button id="acc" style="justify-self:start">Accept their counter</button>':''}</div>`:''}`}
       </section>
@@ -1035,16 +1070,12 @@ function vPro(id){
   </div>`;
   $('statsT').onclick=()=>{setPref('proStats',!showStats);vPro(id)};
   if($('bo')){
-    $('ss').oninput=e=>{s.show=+e.target.value;vPro(id);$('ss').focus()};
-    $('sw').oninput=e=>{s.win=+e.target.value;vPro(id);$('sw').focus()};
-    $('sf').oninput=e=>{s.fights=+e.target.value;vPro(id);$('sf').focus()};
+    wireSteppers(s,()=>vPro(id));
     const buy=(sh,wn)=>{const t=act('Buyout',id,sh,wn,s.fights);lastTalk[id]=t.error?{message:t.error}:t;if(t.answer==='Accepted'){toast(t.message);delete lastTalk[id];delete signState[id]}refresh();vPro(id)};
     $('bo').onclick=()=>buy(s.show,s.win);
     if($('boacc'))$('boacc').onclick=()=>{const t=lastTalk[id];s.show=t.counterShow;s.win=t.counterWin;buy(t.counterShow,t.counterWin)};
-  }else if($('ss')){
-    $('ss').oninput=e=>{s.show=+e.target.value;vPro(id);$('ss').focus()};
-    $('sw').oninput=e=>{s.win=+e.target.value;vPro(id);$('sw').focus()};
-    $('sf').oninput=e=>{s.fights=+e.target.value;vPro(id);$('sf').focus()};
+  }else if($('sign')){
+    wireSteppers(s,()=>vPro(id));
     $('sign').onclick=()=>{const t=act('Sign',id,s.show,s.win,s.fights);lastTalk[id]=t.error?{message:t.error}:t;if(t.answer==='Accepted'){toast(t.message);delete lastTalk[id]}refresh();vPro(id)};
     if($('acc'))$('acc').onclick=()=>{const t=act('AcceptCounter');toast(t.message||t.error);delete lastTalk[id];refresh();vPro(id)};
     if($('rel'))$('rel').onclick=()=>{if($('rel').dataset.sure){const t=act('Release',id);toast(t.message||t.error);refresh();location.hash='roster'}else{$('rel').dataset.sure=1;$('rel').textContent='Click again to release'}};
@@ -1054,6 +1085,34 @@ function vPro(id){
   $('exb').onclick=()=>{const fx=call('Exhibition',id,$('exo').value,3,Math.floor(Math.random()*1e9));if(fx.error){toast(fx.error);return}FIGHT=fx;location.hash='fight'};
 }
 
+// Up and down steppers for a contract offer. Money moves in steps of about 5% of what the agent asks.
+function moneyStep(asking){return Math.max(100,Math.round(asking*0.05/100)*100)}
+function stepper(key,label,value,shown,min,max,step,hint){
+  return `<div class="stepper"><span class="k" id="lb-${key}">${label}</span>
+    <div class="stp" role="group" aria-labelledby="lb-${key}">
+      <button type="button" class="stp-b" data-stp="${key}" data-d="${-step}" ${value<=min?'disabled':''} aria-label="Lower ${label}">&#9660;</button>
+      <output class="stp-v" aria-live="polite">${shown}</output>
+      <button type="button" class="stp-b" data-stp="${key}" data-d="${step}" ${value>=max?'disabled':''} aria-label="Raise ${label}">&#9650;</button>
+    </div>${hint?`<span class="muted small">${hint}</span>`:''}</div>`;
+}
+function dealSteppers(r,s){
+  const st=moneyStep(r.asking),min=Math.max(500,Math.round(r.asking*0.4/100)*100),max=Math.round(r.asking*2.5/100)*100;
+  const pct=v=>{const d=Math.round((v/r.asking-1)*100);return d===0?'what they ask':d>0?`${d}% over asking`:`${-d}% under asking`};
+  return `<div class="steppers">
+    ${stepper('show','Show money',s.show,money(s.show),min,max,st,pct(s.show))}
+    ${stepper('win','Win bonus',s.win,money(s.win),0,max,st,pct(s.win))}
+    ${stepper('fights','Fights',s.fights,String(s.fights),1,8,1,s.fights===r.prefLength?'their preferred length':'')}
+  </div>`;
+}
+function wireSteppers(s,redraw,limits){
+  app.querySelectorAll('[data-stp]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.stp,d=+b.dataset.d;
+    if(k==='fights')s.fights=Math.max(1,Math.min(8,s.fights+d));
+    else s[k]=Math.max(k==='win'?0:500,s[k]+d);
+    redraw();
+    const again=app.querySelector(`[data-stp="${k}"][data-d="${d}"]`);if(again&&!again.disabled)again.focus();
+  });
+}
 function buyoutPanel(id,r,s){
   const q=call('BuyoutQuote',id);
   if(q.error)return `<p class="err">${esc(q.error)}</p>`;
@@ -1061,9 +1120,7 @@ function buyoutPanel(id,r,s){
   const total=q.fee+s.show;
   return `<p style="margin:0">Signed with ${esc(q.from)}, ${q.fightsLeft} fights left. They'll let them go for a buyout fee of <b>${money(q.fee)}</b>.</p>
     <p class="muted small" style="margin:0">Then you sign the fighter on your own terms. Agent asks ${money(q.askingShow)} to show, ${money(q.askingWin)} to win.</p>
-    <div><label class="k" for="ss">Show money: <b style="color:var(--ink)">${money(s.show)}</b></label><input type="range" id="ss" min="${Math.max(500,Math.round(r.asking*0.4/100)*100)}" max="${Math.round(r.asking*2/100)*100}" step="100" value="${s.show}"></div>
-    <div><label class="k" for="sw">Win bonus: <b style="color:var(--ink)">${money(s.win)}</b></label><input type="range" id="sw" min="0" max="${Math.round(r.asking*2/100)*100}" step="100" value="${s.win}"></div>
-    <div><label class="k" for="sf">Fights: <b style="color:var(--ink)">${s.fights}</b></label><input type="range" id="sf" min="1" max="8" value="${s.fights}"></div>
+    ${dealSteppers(r,s)}
     <div class="between"><span class="k">Fee now, plus first show purse</span><b class="money ${total>q.money?'neg-n':''}">${money(total)}</b></div>
     <button class="primary" id="bo" style="justify-self:start" ${q.fee>q.money?'disabled':''}>Buy out for ${money(q.fee)}</button>
     ${q.fee>q.money?'<p class="muted small" style="margin:0">You can\'t afford the fee yet.</p>':''}
@@ -1114,6 +1171,7 @@ function boutRow(b,c){
       <span class="row tight"><button class="icon" data-mv="${b.index}|-1" ${b.index===0?'disabled':''} aria-label="Move up">&#9650;</button><button class="icon" data-mv="${b.index}|1" ${b.index===c.bouts.length-1?'disabled':''} aria-label="Move down">&#9660;</button></span></div>
     <div class="t"><button class="link" data-pro="${esc(b.a.id)}">${esc(b.a.name)}</button> <span class="muted small">${esc(b.a.record)}</span> vs <button class="link" data-pro="${esc(b.b.id)}">${esc(b.b.name)}</button> <span class="muted small">${esc(b.b.record)}</span></div>
     <div class="muted small">Odds ${esc(b.a.lastName)} ${esc(b.oddsA)} / ${esc(b.b.lastName)} ${esc(b.oddsB)} &middot; purses about ${k$(cost)}</div>
+    ${[b.a,b.b].filter(x=>/Risky|Unreliable/.test(x.cut)).map(x=>`<div class="small"><span class="pill ${/Unreliable/.test(x.cut)?'bad':'warn'}">Weight</span> ${esc(x.lastName)}: ${esc(x.cut.toLowerCase())}. Could miss weight or come in drained.</div>`).join('')}
     ${fanBar(b.fans)}
     <div class="filters">
       <label class="dd"><span class="k">Slot</span><select data-seg="${b.index}" ${b.title?'disabled':''}>${SEGS.map(([v,l])=>`<option value="${v}" ${v===b.segment?'selected':''}>${l}</option>`).join('')}</select></label>
@@ -1269,7 +1327,7 @@ function vResults(){
   const m=r.money;
   app.innerHTML=head(r.name+' results',`${esc(r.venue)}, week ${r.week}. Under each bout: the big moments, and what the game plans and corners actually did.`)+`
   <div class="grid g21">
-    <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`${esc((b.winner===0?b.a:b.b).name)} def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div><div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}${b.drama?` &middot; excitement ${b.drama.excitement}/100${b.drama.swings?` &middot; ${b.drama.swings} momentum swing${b.drama.swings>1?'s':''}`:''}`:''}</div>${b.drama&&b.drama.highlights.length?`<div class="small">${b.drama.highlights.slice(0,2).map(h=>`R${h.r} ${clock(h.t)} ${esc(h.text)}`).join('<br>')}</div>`:''}${whyList(b.insights)}</div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
+    <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`${esc((b.winner===0?b.a:b.b).name)} def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div>${b.weighIn?`<div class="small weigh">Weigh-in: ${b.weighIn.map(w=>`${esc(w.name)} <b class="${w.status==='Missed'?'neg-n':''}">${w.pounds}</b>${w.status==='Missed'?` <span class="pill bad">Missed by ${w.over}</span>`:w.status==='Drained'?' <span class="pill warn">Drained</span>':''}`).join(' &middot; ')} <span class="muted">(limit ${b.weighIn[0].limit})</span></div>`:''}<div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}${b.drama?` &middot; excitement ${b.drama.excitement}/100${b.drama.swings?` &middot; ${b.drama.swings} momentum swing${b.drama.swings>1?'s':''}`:''}`:''}</div>${b.drama&&b.drama.highlights.length?`<div class="small">${b.drama.highlights.slice(0,2).map(h=>`R${h.r} ${clock(h.t)} ${esc(h.text)}`).join('<br>')}</div>`:''}${whyList(b.insights)}</div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
     ${m?`<section class="card"><h2>Money</h2><div class="big money ${m.profit>=0?'pos-n':'neg-n'}">${money(m.profit)}</div><table class="pl"><tbody>
       ${[['Gate ('+m.attendance.toLocaleString()+' fans)',m.gate],['PPV',m.ppvRevenue],['TV rights',m.tvRights],['Sponsors',m.sponsors],['Merch',m.merch]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money pos-n">${money(x[1])}</td></tr>`).join('')}
       ${[['Purses',m.purses],['Win bonuses',m.winBonuses],['Night bonuses',m.performanceBonuses],['Venue rent',m.venueRent],['Production',m.production],['Travel',m.travel],['Medicals',m.medicals],['Sanctioning fees',m.sanctioning],['Refunds',m.refunds]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money neg-n">${money(-x[1])}</td></tr>`).join('')}
@@ -1367,7 +1425,7 @@ function vStories(){
   const arcs=call('Stories',storyAll),pressRaw=call('PressList',pressAll);
   const kinds=[...new Set(pressRaw.map(p=>p.kind))];
   const press=pressRaw.filter(p=>!kind||p.kind===kind);
-  const kl=k=>k.replace('PressConference','Press conference');
+  const kl=k=>k.replace('PressConference','Press conference').replace('WeighIn','Weigh-ins');
   app.innerHTML=head('Stories and press','Every pro fight is written into a fighter\'s history. Results start, continue and end storylines, and storylines make fans care more.')+`
   <div class="grid g2">
     <section class="card"><div class="between"><h2>Storylines</h2>${dd('storyAll','Whose',[['0','Your roster'],['1','Whole sport']],'0')}</div>

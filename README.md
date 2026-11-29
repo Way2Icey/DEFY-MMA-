@@ -193,6 +193,15 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 - **Fight week.** A week before your event, injuries are checked. If the main event falls out,
   it's a big call: promote the next bout, or pay a short-notice replacement 50% more.
 - **Rest.** Fighters need 5 weeks between fights.
+- **Weigh-ins.** The day before every card, everyone steps on the scale (125 lb flyweight up to
+  265 heavyweight; non-title fights get a 1 lb allowance). Whether they make it depends on
+  discipline: gym rats, grinders, composed and experienced fighters are strict; party animals and
+  hotheads aren't, and an unhappy fighter lets things slide. A fighter's profile shows how they
+  handle the scale, and the card warns you about risky cuts. A fighter who misses gives 20% of
+  their purse to the opponent and loses some hype; a title fight stops being one, and a champion
+  who misses is stripped. The opponent may refuse the fight (more likely if they protect their
+  record or the miss is big). Missing, or making it only after a brutal cut, shows up in the
+  fight: slower and worse cardio. The weigh-ins go in the press and the results.
 - **Rivals.** Four AI promotions run their own cards, crown champions and sign free agents.
 - **Regional leagues.** Five small feeder leagues (Northside Combat Series in the UK, Jaguar Fight
   Series in Mexico, Kodo Fight Night in Japan, Steppe Combat League in Russia, Southern Cross FC in
@@ -388,12 +397,15 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 `balance` runs an autopilot owner through whole seasons on several seeds. It plays fair through the
 public API: signs cheap free agents, books a card every five weeks at the most profitable venue and
 price, pays reasonable demands, re-signs good fighters and takes sponsor and TV money. Current
-numbers over 8 seeds and 3 seasons:
+numbers over 16 seeds and 3 seasons:
 
-| Owner | Needed the bailout | Bankrupt | Typical bank after year 1 | After year 3 |
+| Owner | Needed the bailout | Bankrupt | Bank after year 1 | After year 3 (survivors) |
 | --- | --- | --- | --- | --- |
-| Invests (4 belts, a gym) | 1 of 8 | 1 | $8k to $610k | $2.1M to $8.5M |
-| Lean (1 belt, no gym) | 2 of 8 | 2 | $100k to $940k | $0.3M to $2.3M |
+| Invests (4 belts, a gym) | 6 of 16 | 3 | $14k to $1.2M | $54k to $19M |
+| Lean (1 belt, no gym) | 3 of 16 | 3 | $108k to $720k | $90k to $4.4M |
+
+Results swing a lot from world to world: one star or one bad injury changes a run, and a
+different set of 16 seeds has given anywhere from 3 to 7 bankruptcies.
 
 Year 1 is meant to hurt now. Sponsors and TV only call once you've proved you can sell, so the
 first few hall shows usually lose money and live off the gate. Money grows once regional TV and

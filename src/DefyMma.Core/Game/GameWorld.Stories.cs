@@ -46,7 +46,7 @@ namespace DefyMma.Core.Game
         public bool Involves(string id) => FighterId == id || OtherId == id;
     }
 
-    public enum PressKind { Preview, PressConference, Recap, Callout, Feature }
+    public enum PressKind { Preview, PressConference, Recap, Callout, Feature, WeighIn }
 
     /// <summary>A generated article or quote.</summary>
     public sealed class PressItem
