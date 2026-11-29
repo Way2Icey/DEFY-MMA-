@@ -37,7 +37,8 @@ namespace DefyMma.Core.Game
             int ovr = f.Attributes.Overall;
             // Fame is only worth what the fighter can back up: a hyped journeyman doesn't price like a hyped contender.
             double backsItUp = Math.Max(0.25, Math.Min(1.0, (ovr - 40) / 35.0));
-            double ask = 800 + Math.Pow(Math.Max(0, ovr - 45), 2) * 30 + Math.Pow(f.Hype, 2) * 8 * backsItUp + f.Record.Wins * 80;
+            // Ability climbs about 9% a point, so there is no cliff between a journeyman and a contender.
+            double ask = 950 * Math.Exp((ovr - 45) * 0.1) + Math.Pow(f.Hype, 2) * 5.5 * backsItUp + f.Record.Wins * 60;
             if (champion) ask *= 1.5;
             return RoundMoney(ask);
         }

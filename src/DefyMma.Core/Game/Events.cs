@@ -15,7 +15,7 @@ namespace DefyMma.Core.Game
 
         public static readonly Venue[] All =
         {
-            new Venue { Name = "Community hall", Capacity = 1_500, Rent = 3_000, Production = 5_000, MinReputation = 0, TravelPerFighter = 800 },
+            new Venue { Name = "Community hall", Capacity = 1_500, Rent = 1_500, Production = 2_500, MinReputation = 0, TravelPerFighter = 500 },
             new Venue { Name = "Theater", Capacity = 4_000, Rent = 35_000, Production = 40_000, MinReputation = 30, TravelPerFighter = 1_500 },
             new Venue { Name = "Arena", Capacity = 14_000, Rent = 160_000, Production = 150_000, MinReputation = 55, TravelPerFighter = 3_000 },
             new Venue { Name = "Stadium", Capacity = 45_000, Rent = 650_000, Production = 450_000, MinReputation = 80, TravelPerFighter = 5_000 },
@@ -35,6 +35,8 @@ namespace DefyMma.Core.Game
         public string BId { get; set; } = "";
         public WeightClass WeightClass { get; set; }
         public bool TitleFight { get; set; }
+        /// <summary>Set when a fighter's camp held out for more money and is still waiting on an answer.</summary>
+        internal bool HoldoutAsked { get; set; }
         /// <summary>An interim title fight: the champion is out, and the winner holds the interim belt until they meet.</summary>
         public bool Interim { get; set; }
         /// <summary>Title fights and main events go five rounds unless you set otherwise.</summary>
@@ -91,6 +93,10 @@ namespace DefyMma.Core.Game
         public int PotnCount { get; set; } = 1;
         /// <summary>Fight of the Night picked by the promoter after watching: a bout index, -1 for none, null to let the night decide.</summary>
         public int? ChosenFotn { get; set; }
+        /// <summary>How many times this card has been pushed back for being too thin.</summary>
+        public int Postponed { get; set; }
+        internal bool ShortCardAsked { get; set; }
+        internal bool StingyNoted { get; set; }
         /// <summary>Performance of the Night bouts picked by the promoter after watching, or null to let the night decide.</summary>
         public List<int>? ChosenPotn { get; set; }
         /// <summary>Where the event is held. Empty means the promotion's home region.</summary>

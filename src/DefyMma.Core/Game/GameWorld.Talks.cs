@@ -58,6 +58,11 @@ namespace DefyMma.Core.Game
     public sealed partial class GameWorld
     {
         private readonly Dictionary<string, (int rounds, int coolUntil, int strikes)> _agentTalks = new Dictionary<string, (int, int, int)>();
+        private readonly Dictionary<string, int> _declined = new Dictionary<string, int>();
+        private static string PairKey(Fighter a, Fighter b) => string.CompareOrdinal(a.Id, b.Id) < 0 ? a.Id + "|" + b.Id : b.Id + "|" + a.Id;
+
+        /// <summary>True when one of them turned this fight down in the last six weeks.</summary>
+        public bool RecentlyDeclined(Fighter a, Fighter b) => _declined.TryGetValue(PairKey(a, b), out var w) && Week - w < 6;
 
         // ------------------------------------------------------------------ what the fans want
 
@@ -112,7 +117,7 @@ namespace DefyMma.Core.Game
                 p.Champions.TryGetValue(g.Key, out var champ);
                 for (int i = 0; i < fs.Count; i++)
                     for (int j = i + 1; j < fs.Count; j++)
-                        list.Add((fs[i], fs[j], Fans(fs[i], fs[j], champ == fs[i].Id || champ == fs[j].Id)));
+                        if (!RecentlyDeclined(fs[i], fs[j])) list.Add((fs[i], fs[j], Fans(fs[i], fs[j], champ == fs[i].Id || champ == fs[j].Id)));
             }
             return list.OrderByDescending(x => x.Item3.Score).Take(count).ToList();
         }
@@ -261,7 +266,7 @@ namespace DefyMma.Core.Game
             if (error == null && seg == CardSegment.MainCard && e.Bouts.Count(x => x.Segment == CardSegment.MainCard) >= MaxMainCard)
                 error = $"The main card is full ({MaxMainCard} bouts). Put this one on the prelims.";
             bool main = seg == CardSegment.MainCard && !e.Bouts.Any(x => x.Segment == CardSegment.MainCard);
-            return new BoutProposal
+            var pr = new BoutProposal
             {
                 Event = e, A = a, B = b, Title = title,
                 Segment = seg,
@@ -269,6 +274,8 @@ namespace DefyMma.Core.Game
                 AnswerB = error == null ? AskFighter(b, a, e, title, main, seg) : new BoutAnswer { Fighter = b },
                 Fans = Fans(a, b, title),
             };
+            if (error == null && pr.Declined) _declined[PairKey(a, b)] = Week;
+            return pr;
         }
 
         /// <summary>
@@ -306,7 +313,18 @@ namespace DefyMma.Core.Game
             var err = AddBout(pr.Event, pr.A, pr.B, pr.Title, pr.Segment);
             if (err != null) return err;
             foreach (var ans in new[] { pr.AnswerA, pr.AnswerB })
-                if (ans.Stance == BoutStance.Demand && ans.ExtraPurse > 0) Decide(HoldoutDecision(pr.Event, ans.Fighter, ans.Fighter == pr.A ? pr.B : pr.A, ans.ExtraPurse));
+            {
+                if (ans.Stance != BoutStance.Demand || ans.ExtraPurse <= 0) continue;
+                // Only a fighter with leverage holds out: a name, a belt, a mercenary, or one who's fed up with you.
+                var f = ans.Fighter;
+                bool leverage = f.Has(Trait.Mercenary) || f.Hype >= 35 || IsChampion(f) || f.Persona.MoodLabel == "Bitter";
+                if (!leverage) continue;
+                // One holdout per card is plenty of drama.
+                if (pr.Event.Bouts.Any(b => b.HoldoutAsked)) continue;
+                var bout = pr.Event.Bouts.FirstOrDefault(b => (b.AId == pr.A.Id && b.BId == pr.B.Id));
+                if (bout != null) bout.HoldoutAsked = true;
+                Decide(HoldoutDecision(pr.Event, f, f == pr.A ? pr.B : pr.A, ans.ExtraPurse));
+            }
             return null;
         }
 
@@ -318,7 +336,7 @@ namespace DefyMma.Core.Game
             foreach (char ch in f.Id + opp.Id + e.Id) h = (h ^ ch) * 16777619;
             double roll = (h % 1000) / 1000.0;
             double walkIfRefused = f.Has(Trait.Mercenary) ? 0.85 : f.Has(Trait.Hothead) ? 0.6 : f.Has(Trait.Loyal) ? 0.15 : 0.4;
-            double walkIfHalf = f.Has(Trait.Mercenary) ? 0.6 : 0.1;
+            double walkIfHalf = f.Has(Trait.Mercenary) ? 0.7 : f.Has(Trait.Hothead) ? 0.45 : f.Has(Trait.Loyal) ? 0.1 : 0.3;
             Bout? Find() => e.Done ? null : e.Bouts.FirstOrDefault(x => (x.AId == f.Id && x.BId == opp.Id) || (x.AId == opp.Id && x.BId == f.Id));
             string PullOut(Bout b)
             {

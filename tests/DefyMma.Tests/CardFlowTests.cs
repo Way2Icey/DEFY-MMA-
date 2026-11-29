@@ -70,7 +70,7 @@ namespace DefyMma.Tests
             Assert.NotNull(w.SetBoutTitle(e, 0, 1));
             Assert.Null(w.SetBoutTitle(e, 0, 2));
             Assert.Equal(5, e.Bouts[0].Rounds);
-            for (int i = 0; i < 4 && !e.Done; i++) w.AdvanceWeek();
+            for (int i = 0; i < 4 && !e.Done; i++) { foreach (var d in w.OpenDecisions.Where(d => d.Kind == "ShortCard").ToList()) w.Answer(d.Id, 1); w.AdvanceWeek(); }
             var bout = e.Bouts[0];
             if (bout.Cancelled || bout.Result!.Winner < 0) return; // a missed weight or a draw leaves it open
             var winner = bout.Result.Winner == 0 ? b : c;
@@ -113,6 +113,43 @@ namespace DefyMma.Tests
             var (a, b, _) = Trio(w);
             var e = w.NewEvent(3, Venue.All[0], 30, false);
             Assert.Equal(PlanStyle.Natural, w.CoachPlan(a, b, e)); // no coach yet
+        }
+
+        [Fact]
+        public void TheMarketHasAMiddle()
+        {
+            var w = NewWorld(11);
+            foreach (WeightClass wc in System.Enum.GetValues(typeof(WeightClass)))
+                Assert.True(w.FreeAgents.Count(f => f.WeightClass == wc && f.Attributes.Overall >= 52 && f.Attributes.Overall <= 66) >= 6, $"{wc} has no middle");
+            // Asking prices climb steadily with ability: no cliff between neighbours.
+            var mid = w.FreeAgents.Where(f => f.Attributes.Overall >= 50 && f.Attributes.Overall <= 66 && f.Hype < 35).OrderBy(f => f.Attributes.Overall).ToList();
+            Assert.All(mid, f => Assert.True(Agents.AskingShow(f, false) < 15_000, $"{f.FullName} OVR {f.Attributes.Overall} asks {Agents.AskingShow(f, false)}"));
+        }
+
+        [Fact]
+        public void AThinCardIsPushedBackOnceThenRuns()
+        {
+            var w = NewWorld(13);
+            var (_, a, b) = Trio(w);
+            var e = w.NewEvent(3, Venue.All[0], 30, false);
+            Assert.Null(w.AddBout(e, a, b, false));
+            int start = e.Week;
+            for (int i = 0; i < 12 && !e.Done; i++) w.AdvanceWeek();
+            Assert.True(e.Done);
+            Assert.Equal(start + 3, e.Week);
+            Assert.Equal(1, e.Postponed);
+        }
+
+        [Fact]
+        public void AnEmptyCardNeverRuns()
+        {
+            var w = NewWorld(14);
+            var e = w.NewEvent(3, Venue.All[0], 30, false);
+            int rep = w.Player.Reputation;
+            for (int i = 0; i < 4; i++) w.AdvanceWeek();
+            Assert.False(e.Done);
+            Assert.Equal(1, e.Postponed);
+            Assert.True(w.Player.Reputation >= rep - 1);
         }
     }
 }

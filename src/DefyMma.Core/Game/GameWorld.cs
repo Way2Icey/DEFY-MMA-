@@ -53,6 +53,8 @@ namespace DefyMma.Core.Game
         /// <summary>Fighters who have hung up the gloves.</summary>
         public List<Fighter> Retired { get; } = new List<Fighter>();
         public IEnumerable<Fighter> FreeAgents => Pros.Where(f => ContractOf(f.Id) == null);
+        /// <summary>Everything paid in weekly running costs since the start.</summary>
+        public long RunningCostsPaid { get; private set; }
         public List<NewsItem> News { get; } = new List<NewsItem>();
         /// <summary>Kids the player offered and lost to a rival. Seeds for future grudges.</summary>
         public List<(string fighterId, string promotionId, int week)> LostProspects { get; } = new List<(string, string, int)>();
@@ -338,6 +340,7 @@ namespace DefyMma.Core.Game
             ScoutsWork();
             GymWeek();
             Player.Money -= WeeklyCosts;
+            RunningCostsPaid += WeeklyCosts;
             if (Player.Money < 0 && Player.Money + WeeklyCosts >= 0)
                 Say("You're in the red. Let a scout go or drop a prospect before the bank does it for you.", true);
             RivalsRecruit();

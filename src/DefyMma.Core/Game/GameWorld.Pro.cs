@@ -67,12 +67,15 @@ namespace DefyMma.Core.Game
                 foreach (var feeder in Promotions.Where(p => p.Feeder))
                     foreach (var f in pool.Skip(3).Take(20).OrderBy(f => (f.RegionId == feeder.HomeRegionId ? 0 : 1) + _rng.NextDouble()).Take(2).ToList()) { SignAtAsking(f, feeder); pool.Remove(f); }
                 // Optionally start small: two mid-level fighters per division.
+                // (The free agent middle is topped up after the draft, below.)
                 if (starterRoster) foreach (var f in pool.Where(f => f.Attributes.Overall >= 45 && f.Attributes.Overall <= 62).OrderBy(_ => _rng.NextDouble()).Take(2).ToList())
                 {
                     SignAtAsking(f, Player);
                     pool.Remove(f);
                 }
             }
+
+            TopUpFreeAgents(12, 12);
 
             foreach (var p in Promotions.Where(p => !p.IsPlayer))
             {
@@ -83,6 +86,82 @@ namespace DefyMma.Core.Game
                 }
                 p.NextEventWeek = _rng.Range(2, 7);
             }
+        }
+
+        /// <summary>Free agents in the middle of the market: good enough to build a card around, cheap enough to afford.</summary>
+        private bool MidTier(Fighter f) => f.Attributes.Overall >= 52 && f.Attributes.Overall <= 66;
+
+        /// <summary>Keeps a few mid-level free agents in every division, so the market has a middle.</summary>
+        private void TopUpFreeAgents(int target, int maxNew)
+        {
+            foreach (WeightClass wc in Enum.GetValues(typeof(WeightClass)))
+            {
+                int have = FreeAgents.Count(f => f.WeightClass == wc && MidTier(f));
+                for (int added = 0, guard = 0; have < target && added < maxNew && guard < 400; guard++)
+                {
+                    var f = _gen.Generate(_rng.Range(23, 33));
+                    if (f.WeightClass != wc || !MidTier(f)) continue;
+                    // Journeymen with some miles on them, not unknowns.
+                    f.Hype = Math.Min(f.Hype, 30);
+                    TurnPro(f);
+                    have++; added++;
+                }
+            }
+        }
+
+        /// <summary>The first week from now when the player's roster could fill a card of this many fights.</summary>
+        public int ReadyWeek(int fights)
+        {
+            for (int w = Week + MinWeeksToSell; w < Week + 40; w++)
+            {
+                int pairs = Roster(Player).Where(f => Available(f, w) && ContractOf(f.Id)!.FightsLeft > 0 && !Upcoming.Any(o => o.Week > w - MinWeeksBetweenFights && o.Week < w + MinWeeksBetweenFights && o.Bouts.Any(b => b.AId == f.Id || b.BId == f.Id)))
+                    .GroupBy(f => f.WeightClass).Sum(g => g.Count() / 2);
+                if (pairs >= fights) return w;
+            }
+            return -1;
+        }
+
+        private void ShortCardCheck(FightNight e)
+        {
+            int live = e.Bouts.Count(b => !b.Cancelled);
+            // One push-back per card: after that it runs with what it has.
+            if (live >= MinSponsoredBouts || e.Bouts.Count == 0 || e.Postponed > 0) return;
+            e.ShortCardAsked = true;
+            Decide(new Decision
+            {
+                Kind = "ShortCard", Title = $"{e.Name} only has {live} fight{(live == 1 ? "" : "s")}",
+                Text = $"Fight week, and the card is thin. Sponsors want at least {MinSponsoredBouts} fights and fans want more than that. Push it back three weeks to fill it, or run it as it is.",
+                Options = { "Push it back three weeks", "Run it anyway" }, Default = 0,
+                ExpiresWeek = e.Week,
+                Apply = o =>
+                {
+                    if (o == 1 || e.Done) return "The card goes ahead as it is.";
+                    Postpone(e, 3);
+                    return $"{e.Name} moves to week {e.Week % 52 + 1}. Fill the card before then.";
+                },
+            });
+        }
+
+        private void Postpone(FightNight e, int weeks)
+        {
+            e.Week += weeks;
+            e.Postponed++;
+            e.FightWeekChecked = false;
+            e.ShortCardAsked = false;
+            foreach (var b in e.Bouts.Where(b => b.Cancelled).ToList()) e.Bouts.Remove(b);
+        }
+
+        private void EmptyCard(FightNight e)
+        {
+            if (e.Postponed < 2)
+            {
+                Postpone(e, 3);
+                Say($"{e.Name} has no fights on it, so it won't run. It moves to week {e.Week % 52 + 1}. Book some fights.", true);
+                return;
+            }
+            Events.Remove(e);
+            Player.Reputation = Math.Max(0, Player.Reputation - 1);
+            Say($"{e.Name} never got a card together and has been called off.", true);
         }
 
         /// <summary>Sets up a fighter's pro rating from their ability and record.</summary>
@@ -256,6 +335,22 @@ namespace DefyMma.Core.Game
 
         public double CardDraw(FightNight e) => CardDraw(e, false);
 
+        /// <summary>Roughly what each bout on the card brings in: a share of the night's money by how much it sells.</summary>
+        public List<long> BoutIncome(FightNight e, Finances f)
+        {
+            long income = f.Gate + f.TvRights + f.Merch + f.Sponsors + f.PpvRevenue;
+            var draws = new List<double>();
+            for (int i = 0; i < e.Bouts.Count; i++)
+            {
+                var b = e.Bouts[i];
+                double weight = b.Segment == CardSegment.MainCard ? (i == 0 ? 1.0 : i == 1 ? 0.6 : 0.3) : b.Segment == CardSegment.Prelims ? 0.12 : 0.05;
+                draws.Add(BoutDraw(FighterById(b.AId)!, FighterById(b.BId)!, b.TitleFight) * weight);
+            }
+            double total = draws.Sum(), n = Math.Max(1, e.Bouts.Count);
+            // Every fight fills seats and broadcast time; the big ones sell the tickets.
+            return draws.Select(d => (long)(income * (0.4 / n + (total > 0 ? 0.6 * d / total : 0.6 / n)))).ToList();
+        }
+
         /// <summary>What the card sells. Advertised = as announced, including bouts that later fell off (tickets are sold in advance).</summary>
         public double CardDraw(FightNight e, bool advertised)
         {
@@ -297,8 +392,10 @@ namespace DefyMma.Core.Game
 
             double market = Competition(e) * RegionDraw(e);
             // Nobody buys a ticket to an empty cage: the walk-up crowd scales with how many fights are on the card.
-            double baseCrowd = 170 * Math.Min(6, e.Bouts.Count);
-            double demand = (baseCrowd + sold * 80) * RepFactor(p) * market * Math.Exp(-e.TicketPrice / TicketSensitivity(sold));
+            double baseCrowd = 240 * Math.Min(6, e.Bouts.Count);
+            // An unknown promotion can't charge big-show prices, however good the card: fans pay for the name too.
+            double priceTolerance = Math.Min(1.0, 0.55 + p.Reputation / 100.0);
+            double demand = (baseCrowd + sold * 80) * RepFactor(p) * market * Math.Exp(-e.TicketPrice / (TicketSensitivity(sold) * priceTolerance));
             f.Attendance = (int)Math.Min(e.Venue.Capacity, demand);
             f.Gate = (long)f.Attendance * e.TicketPrice;
             if (live.Count == 0) f.Refunds = f.Gate;
@@ -370,11 +467,13 @@ namespace DefyMma.Core.Game
             // Commission medicals for every fighter, and the sanctioning fee: a flat rate plus 3% of title purses.
             f.Medicals = (long)live.Count * 2 * MedicalsPerFighter;
             long titlePurses = live.Where(b => b.TitleFight).Sum(b => (long)(ContractOf(b.AId)?.ShowPurse ?? 0) + (ContractOf(b.BId)?.ShowPurse ?? 0));
-            f.Sanctioning = live.Count == 0 ? 0 : 2_500 + titlePurses * 3 / 100;
+            // Small rooms pay a small flat fee.
+            f.Sanctioning = live.Count == 0 ? 0 : (e.Venue.Capacity <= 2_000 ? 800 : 2_500) + titlePurses * 3 / 100;
             return f;
         }
 
-        public int PerformanceBonus(Promotion p) => Agents.RoundMoney(1_000 + p.Reputation * p.Reputation * 6);
+        /// <summary>The default night bonus: small for a small show, big for a big one.</summary>
+        public int PerformanceBonus(Promotion p) => Agents.RoundMoney(300 + p.Reputation * p.Reputation * 2.5);
 
         // ------------------------------------------------------------------ the pro week
 
@@ -400,6 +499,9 @@ namespace DefyMma.Core.Game
             PeopleWeek();
             FightWeekPress();
             foreach (var e in Upcoming.Where(x => !x.FightWeekChecked && x.Week - Week == 1).ToList()) FightWeekInjuries(e, true);
+            foreach (var e in Upcoming.Where(x => x.PromotionId == Player.Id && !x.ShortCardAsked && x.Week - Week == 1).ToList()) ShortCardCheck(e);
+            // A card with nothing on it never runs: it's pushed back, then called off.
+            foreach (var e in Upcoming.Where(x => x.PromotionId == Player.Id && x.Week <= Week && x.Bouts.Count == 0).ToList()) EmptyCard(e);
             foreach (var e in Events.Where(x => !x.Done && x.Week <= Week).ToList()) RunEvent(e);
 
             // Rival promotions announce their cards two weeks out, so the press can cover them.
@@ -453,6 +555,7 @@ namespace DefyMma.Core.Game
                     LeaveFor(FighterById(c.FighterId)!, null);
 
             OpenFreeAgents();
+            if (Week % 4 == 0) TopUpFreeAgents(6, 1);
 
             // AI promotions fill holes from whoever is left in free agency.
             // Each rival checks one division a week and fills it if it's short, so rosters don't wither as people retire.
@@ -788,7 +891,8 @@ namespace DefyMma.Core.Game
 
         private void UpdateReputation(Promotion p, FightNight e, List<Bout> live)
         {
-            if (live.Count == 0) { p.Reputation = Math.Max(0, p.Reputation - 6); return; }
+            // An empty night hurts. If fighters were booked and fell out, the fans are less harsh.
+            if (live.Count == 0) { p.Reputation = Math.Max(0, p.Reputation - (e.Bouts.Count > 0 ? 2 : 6)); return; }
             // The fights people paid for set your name: the main card counts, prelims are where prospects learn.
             double avgOvr = CardQuality(live);
             // Running regular, well-matched shows earns a new promotion some standing of its own.
@@ -797,7 +901,7 @@ namespace DefyMma.Core.Game
             double change = (target - p.Reputation) * 0.12 + finishes * 0.4
                             + (e.Finances!.Attendance >= e.Venue.Capacity * 0.95 ? 1 : 0)
                             + CardDraw(e) / 200
-                            - (e.Bouts[0].Cancelled ? 3 : 0)
+                            - (e.Bouts[0].Cancelled ? 1 : 0)
                             - (e.Finances.Profit < -200_000 ? 1 : 0);
             p.Reputation = (int)Math.Max(0, Math.Min(100, Math.Round(p.Reputation + change)));
         }
@@ -837,6 +941,14 @@ namespace DefyMma.Core.Game
             }
             long before = e.Finances.PerformanceBonuses;
             e.ChosenFotn = fotn; e.ChosenPotn = potn;
+            // Promising bonuses and then paying none is noticed in the locker room.
+            if (fotn == -1 && potn.Count == 0 && (e.FotnBonus > 0 || e.PotnBonus > 0) && !e.StingyNoted && e.Bouts.Count(b => b.Result != null) >= 3)
+            {
+                e.StingyNoted = true;
+                foreach (var b in e.Bouts.Where(b => b.Result != null))
+                    foreach (var id in new[] { b.AId, b.BId }) { var f = FighterById(id); if (f != null && EmployerOf(f) == p) ChangeMood(f, -2); }
+                Say($"No bonuses at all for {e.Name}. The fighters noticed.", true);
+            }
             long after = NightBonusCost(e);
             e.Finances.PerformanceBonuses = after;
             p.Money -= after - before;
