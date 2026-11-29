@@ -60,7 +60,7 @@ namespace DefyMma.Core.Game
     {
         public const int OfficeOverhead = 1_000;
         public const int OverheadPerFighter = 100;
-        public const int MedicalsPerFighter = 500;
+        public const int MedicalsPerFighter = 300;
         /// <summary>Brand sponsors and networks only count a card with at least this many fights that happen.</summary>
         public const int MinSponsoredBouts = 3;
 
@@ -226,7 +226,8 @@ namespace DefyMma.Core.Game
         {
             if (!p.IsPlayer) return TvRightsPerEvent(p);
             if (Tv != null && Week <= Tv.EndWeek) return Tv.PerEvent;
-            return 6_000 + (long)(draw * 150);
+            // Local TV and streaming pay a small show something, more as the card draws.
+            return 9_000 + (long)(draw * 200);
         }
 
         private void TvWeek()
@@ -336,6 +337,8 @@ namespace DefyMma.Core.Game
             long total = 0;
             // Every brand wants a real card: at least three fights that actually happen.
             bool realCard = e.Bouts.Count(b => !b.Cancelled) >= MinSponsoredBouts;
+            // A card that was real until fighters got hurt or missed weight isn't held against you.
+            bool excused = !realCard && e.Bouts.Count >= MinSponsoredBouts;
             foreach (var d in SponsorDeals.ToList())
             {
                 bool met = realCard && d.Condition switch
@@ -349,6 +352,12 @@ namespace DefyMma.Core.Game
                 if (!settle) continue;
                 d.EventsLeft--;
                 string wanted = realCard ? d.ConditionText : $"a real card (at least {MinSponsoredBouts} fights)";
+                if (!met && excused)
+                {
+                    Say($"{d.Brand} won't pay for {e.Name}, but they know fights fall through. No strike.", false);
+                    if (d.EventsLeft <= 0) SponsorDeals.Remove(d);
+                    continue;
+                }
                 if (!met && ++d.Strikes >= 2)
                 {
                     SponsorDeals.Remove(d);

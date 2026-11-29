@@ -103,7 +103,7 @@ namespace DefyMma.Tests
             int fightsLeft = w.ContractOf(a.Id)!.FightsLeft;
             Assert.Null(w.AddBout(e, a, b, false));
             long money = w.Player.Money;
-            for (int i = 0; i < 3; i++) w.AdvanceWeek();
+            for (int i = 0; i < 3; i++) { foreach (var d in w.OpenDecisions.Where(d => d.Kind == "ShortCard").ToList()) w.Answer(d.Id, 1); w.AdvanceWeek(); }
 
             Assert.True(e.Done);
             Assert.NotNull(e.Finances);

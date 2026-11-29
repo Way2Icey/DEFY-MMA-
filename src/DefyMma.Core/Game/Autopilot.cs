@@ -241,6 +241,7 @@ namespace DefyMma.Core.Game
                     case "Tampering": pick = _careful && _w.Player.Money > 100_000 ? 0 : 1; break;
                     case "Raise": pick = _careful ? 1 : d.Default; break;
                     case "Injury": pick = 0; break;
+                    case "ShortCard": pick = 1; break; // keep the schedule
                 }
                 _w.Answer(d.Id, Math.Min(pick, d.Options.Count - 1));
             }

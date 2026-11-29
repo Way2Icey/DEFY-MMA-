@@ -88,7 +88,10 @@ namespace DefyMma.Web
                 roster = p.Contracts.Count,
                 scouts = w.Scouts.Count,
                 ppvUnlocked = p.Reputation >= 45,
-                nextEvent = next == null ? null : new { next.Name, weeksOut = next.Week - w.Week, bouts = next.Bouts.Count },
+                nextEvent = next == null || w.Bankrupt ? null : new { next.Name, weeksOut = next.Week - w.Week, bouts = next.Bouts.Count },
+                readyWeek = w.Bankrupt ? -1 : w.ReadyWeek(GameWorld.FullCardBouts),
+                eventProfitTotal = w.Events.Where(x => x.PromotionId == p.Id && x.Done && x.Finances != null).Sum(x => x.Finances!.Profit),
+                runningCostsPaid = w.RunningCostsPaid,
                 hasResults = w.LastPlayerEvent != null,
                 news = w.News.Skip(Math.Max(0, w.News.Count - 60)).Reverse().Select(n => new { n.Week, n.Text, n.Important, label = $"Y{n.Week / 52 + 1} W{n.Week % 52 + 1}" }).ToList(),
                 investor = GameWorld.InvestorName, investment = GameWorld.StartingInvestment,
@@ -551,7 +554,7 @@ namespace DefyMma.Web
         public static string Wants(string weightClass) => Guard(() => new
         {
             // Fights that can actually go on the card you're building come first; the rest say when they'd be ready.
-            fights = W.FanWishlist(W.Player, Wc(weightClass), 16)
+            fights = W.FanWishlist(W.Player, Wc(weightClass), 16).Where(x => x.fans.Score >= 30)
                 .Select(x => new { x, ready = Ready(x.a) && Ready(x.b), readyWeek = Math.Max(ReadyWeek(x.a), ReadyWeek(x.b)) })
                 .OrderByDescending(y => y.ready).Take(12)
                 .Select(y => new { a = ProRow(y.x.a), b = ProRow(y.x.b), fans = Fans(y.x.fans), y.ready, readyLabel = y.ready ? null : WeekLabel(y.readyWeek) }).ToList(),
@@ -608,9 +611,11 @@ namespace DefyMma.Web
         {
             var e = Next;
             if (e == null) return new { none = true };
+            var proj = W.Project(e);
+            var shares = W.BoutIncome(e, proj);
             return new
             {
-                none = false, e.Id, e.Name, week = e.Week % 52 + 1, absoluteWeek = e.Week, label = Label(e.Week), weeksOut = e.Week - W.Week, venue = e.Venue.Name, capacity = e.Venue.Capacity,
+                none = false, e.Id, e.Name, week = e.Week % 52 + 1, absoluteWeek = e.Week, postponed = e.Postponed, label = Label(e.Week), weeksOut = e.Week - W.Week, venue = e.Venue.Name, capacity = e.Venue.Capacity,
                 venueIndex = Array.IndexOf(Venue.All, e.Venue),
                 region = e.RegionId == "" ? W.Player.HomeRegionId : e.RegionId, competition = Math.Round(W.Competition(e), 2),
                 ticket = e.TicketPrice, ppv = e.Ppv, ppvPrice = e.PpvPrice, draw = Math.Round(W.CardDraw(e)),
@@ -632,9 +637,12 @@ namespace DefyMma.Web
                         fans = Fans(W.Fans(a, c, b.TitleFight)),
                         planA = b.PlanA.ToString(), planB = b.PlanB.ToString(), cornerA = b.CornerA.ToString(), cornerB = b.CornerB.ToString(),
                         coachA = W.CoachOf(a)?.Name, coachB = W.CoachOf(c)?.Name,
+                        // What this fight costs (purses, expected win bonus, extras) and roughly what it brings in.
+                        cost = sa + sc + (long)(wa * W.WinChance(a, c) + wc * (1 - W.WinChance(a, c))) + b.ExtraA + b.ExtraB,
+                        earns = shares[i],
                     };
                 }).ToList(),
-                money = Money(W.Project(e)),
+                money = Money(proj),
             };
         }
 

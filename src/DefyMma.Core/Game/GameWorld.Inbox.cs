@@ -34,7 +34,7 @@ namespace DefyMma.Core.Game
     {
         public List<Decision> Inbox { get; } = new List<Decision>();
         /// <summary>Decisions that always matter: money deals, the investor, losing a star or a gym, a hurt fighter on a card.</summary>
-        private static readonly HashSet<string> BigKinds = new HashSet<string> { "TvDeal", "Bailout", "GymOutbid", "Injury", "MainEvent", "Raise" };
+        private static readonly HashSet<string> BigKinds = new HashSet<string> { "TvDeal", "Bailout", "GymOutbid", "Injury", "MainEvent", "Raise", "ShortCard" };
         /// <summary>Quiet-week decisions come at most this often, so the inbox stays about big calls, not chores.</summary>
         public const int QuietDecisionGapWeeks = 5;
         private int _lastQuietDecision = -100;
@@ -91,7 +91,8 @@ namespace DefyMma.Core.Game
             if (pick == 0)
             {
                 // A fighter feels underpaid.
-                var f = roster.Where(x => ContractOf(x.Id)!.FightsLeft > 0 && ContractOf(x.Id)!.ShowPurse < Agents.AskingShow(x, IsChampion(x)) * 0.8)
+                var f = roster.Where(x => ContractOf(x.Id)!.FightsLeft > 0 && ContractOf(x.Id)!.ShowPurse < Agents.AskingShow(x, IsChampion(x)) * 0.8
+                                          && x.Fights.Count > 0 && x.Fights[^1].Result == "W" && (x.Hype >= 25 || x.Attributes.Overall >= 60))
                     .OrderByDescending(x => x.Hype).FirstOrDefault();
                 if (f != null) { Decide(RaiseDecision(f)); return; }
             }
