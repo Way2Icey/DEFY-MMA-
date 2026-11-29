@@ -89,9 +89,11 @@ namespace DefyMma.Core.Game
         private double TrainingQuality(Fighter f)
         {
             var c = CoachOf(f);
-            if (c != null) return c.Skill;
             var emp = EmployerOf(f);
-            return emp == null ? 0.4 : emp.IsPlayer ? 0.45 : 0.6;
+            // The performance institute lifts everyone on the roster.
+            double lift = emp?.IsPlayer == true ? 0.06 * Level("institute") : 0;
+            if (c != null) return Math.Min(1, c.Skill + lift);
+            return emp == null ? 0.4 : emp.IsPlayer ? 0.45 + lift : 0.6;
         }
 
         private TrainingFocus FocusOf(Fighter f)

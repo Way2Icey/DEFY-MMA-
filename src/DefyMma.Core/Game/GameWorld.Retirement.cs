@@ -18,7 +18,8 @@ namespace DefyMma.Core.Game
             foreach (var f in Pros.ToList())
             {
                 if (f.UnavailableUntilWeek > Week) continue;
-                double risk = 0.004 * (f.Has(Trait.InjuryProne) ? 2.2 : f.Has(Trait.Durable) ? 0.4 : 1) * (f.Age >= 33 ? 1.5 : 1);
+                double risk = 0.004 * (f.Has(Trait.InjuryProne) ? 2.2 : f.Has(Trait.Durable) ? 0.4 : 1) * (f.Age >= 33 ? 1.5 : 1)
+                              * (EmployerOf(f)?.IsPlayer == true ? 1 - 0.15 * Level("institute") : 1);
                 if (!_rng.Chance(risk)) continue;
                 bool serious = _rng.Chance(0.15);
                 int weeks = serious ? _rng.Range(12, 30) : _rng.Range(2, 8);
@@ -90,6 +91,7 @@ namespace DefyMma.Core.Game
             Personas.Add(f, Week, MomentKind.Retired, $"Retired at {f.Age}, {f.Record}.", big: true);
             f.CoachId = "";
             Retired.Add(f);
+            HallOfFameCheck(f);
 
             string why = f.Age >= 37 ? $"at {f.Age}" : f.SeriousInjuries >= 2 ? "after one injury too many" : f.CareerDamage > Development.ChinWearThreshold * 3 ? "after years of damage" : "on their own terms";
             bool big = f.TitleFights > 0 || f.Hype >= 45 || emp?.IsPlayer == true;

@@ -390,7 +390,16 @@ namespace DefyMma.Core.Game
 
             var options = new List<(double w, Action go)>();
             bool babyBoom = Roster(Player).Any(x => x.Persona.ParentSinceWeek >= 0 && Week - x.Persona.ParentSinceWeek < 26);
-            if (pick.Age >= 23 && pick.Persona.ParentSinceWeek < 0) options.Add(((pick.Age >= 27 ? 1.6 : 0.8) * (babyBoom ? 0.2 : 1), () => Decide(BabyDecision(pick))));
+            // A baby is only a call to make when it clashes with a booked fight; otherwise they just go home for a bit.
+            if (pick.Age >= 23 && pick.Persona.ParentSinceWeek < 0) options.Add(((pick.Age >= 27 ? 1.6 : 0.8) * (babyBoom ? 0.2 : 1), () =>
+            {
+                if (booked != null && booked.Week - Week <= 8) { Decide(BabyDecision(pick)); return; }
+                pick.Persona.ParentSinceWeek = Week;
+                Personas.Add(pick, Week, MomentKind.LifeEvent, "Became a parent.", big: true);
+                Remember(pick, MemoryKind.Respect, "the time off when their baby came", 6);
+                pick.UnavailableUntilWeek = Math.Max(pick.UnavailableUntilWeek, Week + 4);
+                Say($"LIFE: {pick.FullName} became a parent this week. They're taking a month at home.", true);
+            }));
             options.Add((pick.Has(Trait.Hothead) || pick.Has(Trait.PartyAnimal) ? 1.6 : 0.25, () => Decide(LegalDecision(pick))));
             if (pick.RegionId != Player.HomeRegionId) options.Add((pick.Has(Trait.Loyal) ? 2.0 : 0.7, () => Decide(HomeFightDecision(pick))));
             if (pick.Has(Trait.PartyAnimal) && booked != null && booked.Week - Week <= 6) options.Add((2.5, () => Decide(NightOutDecision(pick, booked))));

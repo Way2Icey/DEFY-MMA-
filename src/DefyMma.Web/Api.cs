@@ -102,6 +102,8 @@ namespace DefyMma.Web
                 teamCoaches = w.TeamCoaches(p).Count(), coachedFighters = w.Roster(p).Count(f => f.CoachId != ""),
                 runwayWeeks = w.WeeklyCosts <= 0 ? 999 : (int)Math.Max(0, p.Money / w.WeeklyCosts),
                 theaterAt = Venue.All[1].MinReputation, arenaAt = Venue.All[2].MinReputation, ppvAt = 45,
+                rival = w.Nemesis == null ? null : new { w.Nemesis.Name, w.Nemesis.Short, w.Nemesis.Reputation },
+                facilities = w.Facilities.Values.Sum(), frontOffice = w.FrontOffice,
                 brandSponsors = w.SponsorDeals.Count, goalsDone = w.Goals.Count(g => g.Done), goalsTotal = w.Goals.Count,
                 promotions = w.Promotions.Select(x => new { x.Id, x.Name, x.Short, x.Tagline, x.Reputation, x.IsPlayer, x.Feeder, home = W.RegionName(x.HomeRegionId), roster = x.Contracts.Count, prospects = x.Deals.Count, champions = x.Champions.Count, x.EventsHeld }).ToList(),
             };
@@ -276,6 +278,8 @@ namespace DefyMma.Web
                 available = W.Available(f, W.Week),
                 outWeeks = Math.Max(0, Math.Max(f.UnavailableUntilWeek, f.LastFightWeek < 0 ? 0 : f.LastFightWeek + GameWorld.MinWeeksBetweenFights) - W.Week),
                 asking = W.AskFor(f, GameWorld.PreferredLength(f)),
+                legacy = new { score = W.Legacy(f).Score, tier = W.Legacy(f).Tier, tierIndex = W.Legacy(f).TierIndex },
+                builtHere = emp == W.Player && W.BuiltHere(f),
             };
         }
 
@@ -353,6 +357,9 @@ namespace DefyMma.Web
                 arcs = W.ArcsOf(f, activeOnly: false).OrderByDescending(a => a.Active).ThenByDescending(a => a.StartWeek).Take(6).Select(ArcOut).ToList(),
                 calledOut = W.Callouts.TryGetValue(f.Id, out var co) ? W.FighterById(co)?.FullName : null,
                 person = PersonOut(f),
+                legacy = LegacyOut(f),
+                reigns = W.Reigns.Where(r => r.FighterId == f.Id).OrderByDescending(r => r.StartWeek).Select(ReignOut).ToList(),
+                builtHere = W.EmployerOf(f) == W.Player && W.BuiltHere(f), fightsForYou = W.FightsForYou(f),
                 attitude = f.Has(Trait.Mercenary) ? "Follows the money." : f.Has(Trait.FrontRunner) ? "Protective of their record." : f.Has(Trait.Clutch) ? "Wants the big fights." : "",
             };
         });
@@ -435,7 +442,7 @@ namespace DefyMma.Web
         [JSExport]
         public static string Venues() => Guard(() => Venue.All.Select((v, i) => new
         {
-            index = i, v.Name, v.Capacity, v.Rent, v.Production, v.MinReputation, unlocked = v.MinReputation <= W.Player.Reputation,
+            index = i, v.Name, v.Capacity, v.Rent, v.Production, v.MinReputation, unlocked = W.VenueOpen(v), ownedLevel = v.OwnedLevel,
         }).ToList());
 
         private static int _selected;
@@ -601,6 +608,7 @@ namespace DefyMma.Web
         {
             f.Attendance, f.Gate, f.PpvBuys, f.PpvRevenue, f.TvRights, f.Sponsors, f.Merch,
             f.Purses, f.WinBonuses, f.PerformanceBonuses, f.VenueRent, f.Production, f.Travel, f.Refunds, f.Medicals, f.Sanctioning,
+            f.PpvPoints, f.Marketing,
             f.Income, f.Costs, f.Profit,
         };
 
@@ -619,6 +627,7 @@ namespace DefyMma.Web
                 venueIndex = Array.IndexOf(Venue.All, e.Venue),
                 region = e.RegionId == "" ? W.Player.HomeRegionId : e.RegionId, competition = Math.Round(W.Competition(e), 2),
                 ticket = e.TicketPrice, ppv = e.Ppv, ppvPrice = e.PpvPrice, draw = Math.Round(W.CardDraw(e)),
+                marketing = e.Marketing, marketingLevels = GameWorld.MarketingLevels, buzz = Math.Round((W.Buzz(e) - 1) * 100), mediaLevel = W.Level("media"),
                 fotnBonus = e.FotnBonus, potnBonus = e.PotnBonus, potnCount = e.PotnCount, generousBonuses = W.GenerousBonuses(e),
                 normalBonus = W.PerformanceBonus(W.Player), maxBouts = GameWorld.MaxBouts, maxMainCard = GameWorld.MaxMainCard,
                 bouts = e.Bouts.Select((b, i) =>

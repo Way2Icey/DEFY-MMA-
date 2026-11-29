@@ -64,12 +64,13 @@ namespace DefyMma.Tests
         {
             var w = Legacy();
             for (int i = 0; i < 20; i++) w.AdvanceWeek();
-            Assert.True(w.Inbox.Count >= 2, $"20 weeks should bring a few decisions, got {w.Inbox.Count}");
-            Assert.True(w.Inbox.Count <= 12, $"20 weeks shouldn't bury you in chores, got {w.Inbox.Count}");
+            // With nothing booked and nobody famous, a quiet promotion has quiet weeks: no chores to fill them.
+            Assert.True(w.Inbox.Count <= 8, $"20 weeks shouldn't bury you in chores, got {w.Inbox.Count}");
+            Assert.DoesNotContain(w.Inbox, d => d.Kind == "Camp" || d.Kind == "CoPromotion");
             // Only the calls that really matter are flagged big, so the big ones stand out.
             Assert.True(w.Inbox.Count(x => x.Big) <= 6, $"{w.Inbox.Count(x => x.Big)} big calls in 20 weeks is too many to stand out");
-            var d = w.OpenDecisions.FirstOrDefault() ?? w.Inbox.Last();
-            if (!d.Resolved)
+            var d = w.OpenDecisions.FirstOrDefault() ?? w.Inbox.LastOrDefault();
+            if (d != null && !d.Resolved)
             {
                 var msg = w.Answer(d.Id, d.Default);
                 Assert.False(string.IsNullOrEmpty(msg));
@@ -217,6 +218,7 @@ namespace DefyMma.Tests
             var star = w.Roster(w.Player).OrderByDescending(f => f.Attributes.Overall).First();
             star.Hype = 70;
             star.Elo += 300; // a real contender, so the big shows notice
+            w.Player.Champions[star.WeightClass] = star.Id; // and your champion: only names like that reach the inbox
             w.ContractOf(star.Id)!.FightsLeft = 1;
             for (int i = 0; i < 8 && !w.Inbox.Any(d => d.Kind == "Tampering"); i++) w.AdvanceWeek();
             var d = w.Inbox.FirstOrDefault(x => x.Kind == "Tampering");

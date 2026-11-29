@@ -84,7 +84,7 @@ namespace DefyMma.Core.Game
         private readonly HashSet<string> _regionsVisited = new HashSet<string>();
         private readonly HashSet<string> _talkedTo = new HashSet<string>();
 
-        public int Overhead => OfficeOverhead + Player.Contracts.Count * OverheadPerFighter;
+        public int Overhead => OfficeOverhead + Player.Contracts.Count * OverheadPerFighter + FrontOffice + FacilityUpkeep;
 
         // ------------------------------------------------------------------ belt prestige
 
@@ -188,7 +188,7 @@ namespace DefyMma.Core.Game
         public static readonly Threshold[] TvTiers =
         {
             new Threshold { Name = "Regional TV", Reputation = 22, RealCards = 4, Revenue = 200_000, Crowd = 1_300 },
-            new Threshold { Name = "National TV", Reputation = 55, RealCards = 10, Revenue = 2_000_000, Crowd = 6_000 },
+            new Threshold { Name = "National TV", Reputation = 55, RealCards = 10, Revenue = 2_000_000, Crowd = 5_000 },
             new Threshold { Name = "Global streamer", Reputation = 75, RealCards = 18, Revenue = 8_000_000, Crowd = 14_000 },
         };
 
@@ -246,17 +246,11 @@ namespace DefyMma.Core.Game
             if (Tv != null || OpenDecisions.Any(d => d.Kind == "TvDeal")) return;
             int tier = TierReached(TvTiers, record);
             if (tier == 0 || Week % 4 != 0) return;
-            var deal = new TvDeal
-            {
-                Tier = tier,
-                Network = tier == 3 ? "Horizon+" : tier == 2 ? "FightNation" : "Coastline Sports",
-                PerEvent = Agents.RoundMoney(tier == 3 ? 300_000 + Player.Reputation * 3_500 : tier == 2 ? 70_000 + Player.Reputation * 1_300 : 12_000 + Player.Reputation * 500),
-                MinEventsPerYear = tier == 3 ? 10 : tier == 2 ? 8 : 6,
-            };
+            var deal = NewTvDeal(tier);
             Decide(new Decision
             {
                 Kind = "TvDeal", Title = $"TV offer from {deal.Network}", ExpiresWeek = Week + 3,
-                Text = $"{deal.Network}, {(tier == 3 ? "the global streamer" : tier == 2 ? "a national sports network" : "a regional network")}, will pay ${deal.PerEvent:N0} per event for a year, if you hold at least {deal.MinEventsPerYear} events. Miss that and they walk, and it hurts your name.",
+                Text = $"{deal.Network}, {TvBlurb(tier)}, will pay ${deal.PerEvent:N0} per event for a year, if you hold at least {deal.MinEventsPerYear} events. Miss that and they walk, and it hurts your name.",
                 Options = { "Sign it", "Hold out for more", "Pass" }, Default = 0,
                 Apply = o =>
                 {
@@ -292,7 +286,7 @@ namespace DefyMma.Core.Game
             if (Player.EventsHeld == 0 || Week < _nextSponsorOffer || OpenDecisions.Any(d => d.Kind == "Sponsor")) return;
             int reached = TierReached(SponsorTiers, Proven());
             if (reached == 0) return;
-            _nextSponsorOffer = Week + _rng.Range(4, 9);
+            _nextSponsorOffer = Week + _rng.Range(6, 12);
             var open = SponsorBrands.Where(x => SponsorTierOf(x.category) < reached && SponsorDeals.All(d => d.Category != x.category)).ToList();
             if (open.Count == 0) return;
             var (category, brands) = open[_rng.Range(0, open.Count)];
@@ -307,6 +301,15 @@ namespace DefyMma.Core.Game
                 Brand = brands[_rng.Range(0, brands.Length)], Category = category, Condition = cond,
                 PerEvent = Agents.RoundMoney(per), SigningBonus = Agents.RoundMoney(per * 0.5), EventsLeft = _rng.Range(4, 9),
             };
+            if (cond == SponsorCondition.None)
+            {
+                // No strings: there's nothing to decide, so it just signs.
+                deal.Id = ++_sponsorIds;
+                SponsorDeals.Add(deal);
+                Player.Money += deal.SigningBonus;
+                Say($"SPONSOR: {deal.Brand} ({category.ToLowerInvariant()}) signs on at ${deal.PerEvent:N0} per event for {deal.EventsLeft} events, no strings, with ${deal.SigningBonus:N0} up front.", true);
+                return;
+            }
             Decide(new Decision
             {
                 Kind = "Sponsor", Title = $"{deal.Brand} wants to sponsor you", ExpiresWeek = Week + 3,
@@ -442,9 +445,18 @@ namespace DefyMma.Core.Game
                     bool star = f.Hype >= 45 || (wr > 0 && wr <= 15);
                     if (!star || c.FightsLeft > 2 || c.FightsLeft <= 0) continue;
                     if (_tamperAsked.TryGetValue(f.Id, out int asked) && Week - asked < 20) continue;
+                    // One of these at a time is plenty.
+                    if (OpenDecisions.Any(d => d.Kind == "Tampering" || d.Kind == "Raid")) break;
                     var rival = Promotions.Where(p => !p.IsPlayer && Wants(p, f)).OrderByDescending(p => p.Spend).FirstOrDefault();
                     if (rival == null) continue;
                     _tamperAsked[f.Id] = Week;
+                    if (!(IsChampion(f) && (wr > 0 && wr <= 10 || Legacy(f).TierIndex >= 3) || Legacy(f).TierIndex >= 4))
+                    {
+                        // Not a big enough name to fight over: it plays out, and you hear about it.
+                        _tampered[f.Id] = rival.Id;
+                        Say($"{rival.Name} has been talking to {f.FullName}'s camp. Expect a bid when the deal ends.", true);
+                        continue;
+                    }
                     int show = Agents.RoundMoney(Agents.AskingShow(f, IsChampion(f)) * 1.1), win = Agents.RoundMoney(Agents.AskingWin(f, IsChampion(f)) * 1.1);
                     Decide(new Decision
                     {
@@ -474,7 +486,7 @@ namespace DefyMma.Core.Game
                     .Where(x => x.camp.Quality >= 0.6 && Relationship(x.camp, Player) >= 40 && !OpenDecisions.Any(d => d.Kind == "GymOutbid"))
                     .OrderByDescending(x => x.camp.Quality).FirstOrDefault();
                 var rival = Promotions.Where(p => !p.IsPlayer && p.Spend >= 1.0).OrderByDescending(p => p.Spend).FirstOrDefault();
-                if (target.camp != null && rival != null && _rng.Chance(0.35))
+                if (target.camp != null && target.camp.Quality >= 0.7 && rival != null && _rng.Chance(0.25))
                 {
                     var (sp, camp) = target;
                     int match = Agents.RoundMoney(sp.Weekly * 1.3);
@@ -497,13 +509,15 @@ namespace DefyMma.Core.Game
             // (b) Big rivals book against your best cards.
             foreach (var e in Upcoming.Where(e => e.Week - Week >= 2 && e.Week - Week <= 5 && !_counterProgrammed.Contains(e.Id)).ToList())
             {
-                if (CardDraw(e) < 35) continue;
-                var theirs = Events.FirstOrDefault(x => !x.Done && x.PromotionId != Player.Id && !PromotionById(x.PromotionId).Feeder && Math.Abs(x.Week - e.Week) <= 2 && x.Week != e.Week && x.Week > Week + 1);
+                var nem = Nemesis;
+                if (CardDraw(e) < (nem != null ? 20 : 35)) continue;
+                var theirs = Events.Where(x => !x.Done && x.PromotionId != Player.Id && !PromotionById(x.PromotionId).Feeder && Math.Abs(x.Week - e.Week) <= 2 && x.Week != e.Week && x.Week > Week + 1)
+                    .OrderByDescending(x => x.PromotionId == NemesisId).FirstOrDefault();
                 _counterProgrammed.Add(e.Id);
-                if (theirs == null || !_rng.Chance(0.6)) continue;
+                if (theirs == null || !_rng.Chance(theirs.PromotionId == NemesisId ? 0.8 : 0.5)) continue;
                 theirs.Week = e.Week;
                 var p = PromotionById(theirs.PromotionId);
-                Say($"COUNTER-PROGRAMMED: {p.Name} has moved {theirs.Name} onto the same night as {e.Name}. Expect a smaller crowd.", true);
+                RivalMove(p, $"COUNTER-PROGRAMMED: {p.Name} has moved {theirs.Name} onto the same night as {e.Name}. Expect a smaller crowd.");
             }
         }
 
@@ -518,7 +532,8 @@ namespace DefyMma.Core.Game
                 var p = PromotionById(x.PromotionId);
                 // A regional league only matters if it's running a show in the same country.
                 if (p.Feeder) { if (p.HomeRegionId == where) k *= 0.95; continue; }
-                k *= p.Spend >= 1.2 ? 0.75 : 0.88;
+                double bite = p.Spend >= 1.2 ? 0.25 : 0.12;
+                k *= 1 - bite * (1 - 0.25 * Level("global"));
             }
             return k;
         }
@@ -551,12 +566,13 @@ namespace DefyMma.Core.Game
         private void Leak(Fighter f)
         {
             if (f.Retired || ContractOf(f.Id) != null || MarketFor(f) != null || f.Attributes.Overall < 55 || Referrals.Any(x => x.FighterId == f.Id)) return;
-            if (!StoryRng("word" + f.Id).Chance(0.5)) return;
+            if (!StoryRng("word" + f.Id).Chance(Nemesis != null ? 0.75 : 0.5)) return;
             var m = new MarketEntry { FighterId = f.Id, OpenedWeek = Week, DecideWeek = Week + FreeAgentWindowWeeks };
             RivalBids(m, f);
             if (m.Bids.Count == 0) return;
             Market.Add(m);
-            Say($"Word got out you're talking to {f.FullName}. {PromotionById(m.Bids[0].PromotionId).Name} has put in a bid.", true);
+            var bidder = PromotionById(m.Bids[0].PromotionId);
+            RivalMove(bidder, $"Word got out you're talking to {f.FullName}. {bidder.Name} has put in a bid.");
         }
 
         // ------------------------------------------------------------------ goals
@@ -576,6 +592,13 @@ namespace DefyMma.Core.Game
             G("world-top5", "World class", "Have a world top-5 fighter on your roster.", "+3 reputation", () => Roster(Player).Any(f => WorldRank(f) is int r && r > 0 && r <= 5), () => Player.Reputation += 3);
             G("global", "Going global", "Hold events in three different regions.", "+4 reputation", () => _regionsVisited.Count >= 3, () => Player.Reputation += 4);
             G("profit", "In the black", "Reach $1,000,000 in the bank.", $"+3 reputation, and {InvestorName} forgives any debt", () => Player.Money >= 1_000_000, () => { Debt = 0; Player.Reputation = Math.Min(100, Player.Reputation + 3); });
+            G("pass-guerreiro", "Bigger than Guerreiro", "Pass Liga Guerreiro in reputation.", "+1 reputation", () => Player.Reputation > PromotionById("guerreiro").Reputation, () => Player.Reputation += 1);
+            G("pass-bastion", "Number two", "Pass Bastion Fight League in reputation.", "+2 reputation", () => Player.Reputation > PromotionById("bastion").Reputation, () => Player.Reputation += 2);
+            G("national-tv", "Coast to coast", "Sign a national TV deal.", "+2 reputation", () => Tv != null && Tv.Tier >= 2, () => Player.Reputation += 2);
+            G("built-champ", "Built here", "Take a fighter who was a nobody when you signed them, make them your champion, and make them a star.", "+2 reputation",
+                () => Reigns.Any(r => r.BuiltHere && !r.Interim && FighterById(r.FighterId) is Fighter f && Legacy(f).TierIndex >= 3), () => Player.Reputation += 2);
+            G("five-defenses", "A real reign", "Have one of your champions defend their belt five times.", "+2 reputation", () => Reigns.Any(r => r.Defenses >= 5), () => Player.Reputation += 2);
+            G("hall-of-fame", "Hall of Famer", "Induct a fighter into your Hall of Fame.", "+2 reputation", () => HallOfFame.Count > 0, () => Player.Reputation += 2);
             G("pass-monarch", "Top of the sport", "Pass Monarch Fighting Championship in reputation.", "You've won the long game", () => Player.Reputation > PromotionById("monarch").Reputation, () => { });
         }
 
@@ -607,6 +630,7 @@ namespace DefyMma.Core.Game
         /// <summary>Your events in other regions draw locals when their fighters are on the card, but cost more to stage.</summary>
         private double RegionDraw(FightNight e) =>
             e.RegionId == "" || e.RegionId == PromotionById(e.PromotionId).HomeRegionId ? 1
-                : e.Bouts.Where(b => b.Segment == CardSegment.MainCard).Any(b => FighterById(b.AId)!.RegionId == e.RegionId || FighterById(b.BId)!.RegionId == e.RegionId) ? 1.2 : 0.85;
+                : (e.Bouts.Where(b => b.Segment == CardSegment.MainCard).Any(b => FighterById(b.AId)!.RegionId == e.RegionId || FighterById(b.BId)!.RegionId == e.RegionId) ? 1.2 : 0.85)
+                  + (PromotionById(e.PromotionId).IsPlayer ? 0.1 * Level("global") : 0);
     }
 }

@@ -190,7 +190,7 @@ namespace DefyMma.Tests
             var w = NewWorld(7);
             for (int i = 0; i < 104; i++) w.AdvanceWeek();
             var life = w.Inbox.Where(d => d.Kind == "Life").ToList();
-            var news = w.News.Where(n => n.Text.StartsWith("BEEF:") || n.Text.StartsWith("LOCKER ROOM:") || n.Text.StartsWith("GOOD PRESS:") || n.Text.StartsWith("PRESS: ")).ToList();
+            var news = w.News.Where(n => n.Text.StartsWith("BEEF:") || n.Text.StartsWith("LIFE:") || n.Text.StartsWith("LOCKER ROOM:") || n.Text.StartsWith("GOOD PRESS:") || n.Text.StartsWith("PRESS: ")).ToList();
             Assert.True(life.Count + news.Count >= 3, $"{life.Count} life decisions and {news.Count} stories in two years");
             Assert.InRange(life.Count, 0, 12);
             // Life events are spaced out, not a soap opera every week.

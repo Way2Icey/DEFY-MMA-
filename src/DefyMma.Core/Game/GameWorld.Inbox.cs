@@ -34,9 +34,9 @@ namespace DefyMma.Core.Game
     {
         public List<Decision> Inbox { get; } = new List<Decision>();
         /// <summary>Decisions that always matter: money deals, the investor, losing a star or a gym, a hurt fighter on a card.</summary>
-        private static readonly HashSet<string> BigKinds = new HashSet<string> { "TvDeal", "Bailout", "GymOutbid", "Injury", "MainEvent", "Raise", "ShortCard" };
+        private static readonly HashSet<string> BigKinds = new HashSet<string> { "TvDeal", "Bailout", "GymOutbid", "Injury", "MainEvent", "Raise", "ShortCard", "Raid" };
         /// <summary>Quiet-week decisions come at most this often, so the inbox stays about big calls, not chores.</summary>
-        public const int QuietDecisionGapWeeks = 5;
+        public const int QuietDecisionGapWeeks = 8;
         private int _lastQuietDecision = -100;
         public IEnumerable<Decision> OpenDecisions => Inbox.Where(d => !d.Resolved);
         private int _decisionIds;
@@ -83,53 +83,27 @@ namespace DefyMma.Core.Game
             if (Inbox.Count > 300) Inbox.RemoveRange(0, Inbox.Count - 300);
         }
 
-        /// <summary>Something small but real to decide when nothing else is going on.</summary>
+        /// <summary>
+        /// Quiet weeks only bring a call when it's about someone who matters: a proven winner who's
+        /// underpaid, or how to sell a main event worth selling. Chores don't reach the inbox.
+        /// </summary>
         private void QuietWeekDecision()
         {
             var roster = Roster(Player).ToList();
-            int pick = _rng.Range(0, 4);
-            if (pick == 0)
+            // A name fighter who feels underpaid.
+            var f = roster.Where(x => ContractOf(x.Id)!.FightsLeft > 0 && ContractOf(x.Id)!.ShowPurse < Agents.AskingShow(x, IsChampion(x)) * 0.8
+                                      && x.Fights.Count > 0 && x.Fights[^1].Result == "W" && (IsChampion(x) || x.Hype >= 40 || Legacy(x).TierIndex >= 3))
+                .OrderByDescending(x => x.Hype).FirstOrDefault();
+            if (f != null && _rng.Chance(0.5)) { Decide(RaiseDecision(f)); return; }
+            // Media only matters when there's a big fight to sell: a title fight or two names at the top of your next card.
+            var next = Upcoming.OrderBy(e => e.Week).FirstOrDefault(e => e.Bouts.Count > 0 && e.Week - Week <= 4);
+            if (next != null)
             {
-                // A fighter feels underpaid.
-                var f = roster.Where(x => ContractOf(x.Id)!.FightsLeft > 0 && ContractOf(x.Id)!.ShowPurse < Agents.AskingShow(x, IsChampion(x)) * 0.8
-                                          && x.Fights.Count > 0 && x.Fights[^1].Result == "W" && (x.Hype >= 25 || x.Attributes.Overall >= 60))
-                    .OrderByDescending(x => x.Hype).FirstOrDefault();
-                if (f != null) { Decide(RaiseDecision(f)); return; }
+                var main = next.Bouts[0];
+                var a = FighterById(main.AId)!; var b = FighterById(main.BId)!;
+                if (main.TitleFight || Math.Min(a.Hype, b.Hype) >= 30) { Decide(MediaDecision(a, b, next)); return; }
             }
-            if (pick <= 1)
-            {
-                // Media only matters when there's a fight to sell: the headliner of your next card.
-                var next = Upcoming.OrderBy(e => e.Week).FirstOrDefault(e => e.Bouts.Count > 0 && e.Week - Week <= 4);
-                if (next != null)
-                {
-                    var main = next.Bouts[0];
-                    Decide(MediaDecision(FighterById(main.AId)!, FighterById(main.BId)!, next));
-                    return;
-                }
-                pick = 2;
-            }
-            if (pick == 2)
-            {
-                var f = roster.Where(x => x.Fights.Count > 0 && x.Fights[^1].Result == "L").OrderBy(_ => _rng.NextDouble()).FirstOrDefault()
-                        ?? roster.OrderBy(_ => _rng.NextDouble()).First();
-                Decide(CampDecision(f));
-                return;
-            }
-            // A local promoter wants to co-promote: quick money, a little less prestige.
-            int cash = Agents.RoundMoney(15_000 + Player.Reputation * 500);
-            Decide(new Decision
-            {
-                Kind = "CoPromotion", Title = "A local promoter wants your fighters",
-                Text = $"A regional show will pay ${cash:N0} to put two of your prospects on their card. Easy money, but it says you're small-time.",
-                Options = { $"Take the ${cash:N0}", "No thanks" }, Default = 1,
-                Apply = o =>
-                {
-                    if (o == 1) return "You passed.";
-                    Player.Money += cash;
-                    Player.Reputation = Math.Max(0, Player.Reputation - 1);
-                    return $"You take ${cash:N0}. Reputation slips a point.";
-                },
-            });
+            if (f != null) Decide(RaiseDecision(f));
         }
 
         private Decision RaiseDecision(Fighter f)

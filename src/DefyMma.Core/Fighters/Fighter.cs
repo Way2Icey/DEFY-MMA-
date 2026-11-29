@@ -173,6 +173,8 @@ namespace DefyMma.Core.Fighters
         public bool Upset { get; set; }
         /// <summary>True if it headlined the card.</summary>
         public bool MainEvent { get; set; }
+        /// <summary>The opponent's overall on the night, so a win over somebody counts for more than a win over nobody. 0 if unknown.</summary>
+        public int OppOverall { get; set; }
     }
 
     public sealed class Fighter

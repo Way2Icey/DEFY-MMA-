@@ -125,7 +125,7 @@ namespace DefyMma.Core.Game
                 bool won = r.Winner == i, lost = r.Winner == 1 - i;
                 f.Fights.Add(new ProFight
                 {
-                    Week = Week, OpponentId = opp.Id, OpponentName = opp.FullName,
+                    Week = Week, OpponentId = opp.Id, OpponentName = opp.FullName, OppOverall = opp.Attributes.Overall,
                     Result = won ? "W" : lost ? "L" : "D", Method = r.MethodText, Round = r.Round,
                     Event = e.Name, Title = b.TitleFight, Finish = r.IsFinish, Upset = won && exp < 0.3, MainEvent = b.IsMainEvent,
                 });

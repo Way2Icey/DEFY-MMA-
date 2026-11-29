@@ -185,6 +185,7 @@ namespace DefyMma.Core.Game
             if ((Week > 0 || p.IsPlayer) && before != p)
             {
                 f.Persona.Morale = Personas.Baseline(f) + 4;
+                if (p.IsPlayer) JoinedPlayer(f);
                 Personas.Add(f, Week, MomentKind.Signed, $"Signed with {p.Name}{(before != null ? $", leaving {before.Name}" : "")}.");
             }
             foreach (var other in Promotions) other.Contracts.RemoveAll(c => c.FighterId == f.Id);
@@ -256,12 +257,13 @@ namespace DefyMma.Core.Game
 
         // ------------------------------------------------------------------ booking
 
-        public Venue[] VenuesAvailable => Venue.All.Where(v => v.MinReputation <= Player.Reputation).ToArray();
+        public Venue[] VenuesAvailable => Venue.All.Where(v => VenueOpen(v)).ToArray();
+        public bool VenueOpen(Venue v) => v.OwnedLevel > 0 ? Level("arena") >= v.OwnedLevel : v.MinReputation <= Player.Reputation;
 
         public FightNight NewEvent(int weeksOut, Venue venue, int ticketPrice, bool ppv, int ppvPrice = 50)
         {
             if (weeksOut < 2) throw new ArgumentException("Give it at least 2 weeks to sell tickets.");
-            if (venue.MinReputation > Player.Reputation) throw new ArgumentException($"The {venue.Name} won't book a promotion with reputation under {venue.MinReputation}.");
+            if (!VenueOpen(venue)) throw new ArgumentException(venue.OwnedLevel > 0 ? "You don't own an arena yet." : $"The {venue.Name} won't book a promotion with reputation under {venue.MinReputation}.");
             if (ppv && Player.Reputation < 45) throw new ArgumentException("No PPV distributor will carry you until your reputation reaches 45.");
             var e = new FightNight
             {
@@ -326,7 +328,8 @@ namespace DefyMma.Core.Game
         /// <summary>How much a single bout sells, from hype, stakes and rivalry heat.</summary>
         public double BoutDraw(Fighter a, Fighter b, bool title)
         {
-            double hype = (a.Hype + b.Hype) / 2.0 + Math.Min(a.Hype, b.Hype) * 0.3;
+            double fa = a.Hype + LegacyDraw(a), fb = b.Hype + LegacyDraw(b);
+            double hype = (fa + fb) / 2.0 + Math.Min(fa, fb) * 0.3;
             var p = EmployerOf(a);
             bool contenders = p != null && Rankings(p, a.WeightClass).Take(5).Contains(a) && Rankings(p, a.WeightClass).Take(5).Contains(b);
             double stakes = title ? TitleStakes(p, a.WeightClass) : contenders ? 1.2 : 1.0;
@@ -385,12 +388,13 @@ namespace DefyMma.Core.Game
         {
             var p = PromotionById(e.PromotionId);
             var f = new Finances();
-            double draw = CardDraw(e) * luck;
+            double buzz = Buzz(e);
+            double draw = CardDraw(e) * luck * buzz;
             var live = e.Bouts.Where(b => !b.Cancelled).ToList();
             // Tickets are sold on the card as announced. Bouts that fall off cost refunds, not the presale.
-            double sold = CardDraw(e, true) * luck;
+            double sold = CardDraw(e, true) * luck * buzz;
 
-            double market = Competition(e) * RegionDraw(e);
+            double market = Competition(e) * RegionDraw(e) * (e.Venue.OwnedLevel > 0 ? 1.1 : 1);
             // Nobody buys a ticket to an empty cage: the walk-up crowd scales with how many fights are on the card.
             double baseCrowd = 240 * Math.Min(6, e.Bouts.Count);
             // An unknown promotion can't charge big-show prices, however good the card: fans pay for the name too.
@@ -420,7 +424,8 @@ namespace DefyMma.Core.Game
                 foreach (var id in new[] { main.AId, main.BId })
                 {
                     var star = FighterById(id)!;
-                    double points = Math.Max(0, Math.Min(0.15, (star.Hype - 50) / 250.0));
+                    // A real star wants a real share: up to 20% each at the very top.
+                    double points = Math.Max(0, Math.Min(0.2, (star.Hype + LegacyDraw(star) - 45) / 200.0));
                     f.PpvPoints += (long)(f.PpvRevenue * points);
                 }
             }
@@ -459,11 +464,13 @@ namespace DefyMma.Core.Game
                 else f.PerformanceBonuses = NightBonusCost(e);
             }
             f.VenueRent = e.Venue.Rent;
-            f.Production = e.Venue.Production;
+            // International offices stage away shows for a third less.
+            f.Production = (long)(e.Venue.Production * (p.IsPlayer && e.RegionId != "" ? 1 - Level("global") / 3.0 : 1));
+            f.Marketing = e.Marketing;
             // Fighters from the event's region drive in; everyone else flies. Road shows cost more.
             string where = e.RegionId == "" ? p.HomeRegionId : e.RegionId;
             double flights = live.SelectMany(b => new[] { b.AId, b.BId }).Sum(id => FighterById(id)!.RegionId == where ? 0.25 : 1.0);
-            f.Travel = (long)(flights * e.Venue.TravelPerFighter * (e.RegionId == "" ? 1 : 1.5));
+            f.Travel = (long)(flights * e.Venue.TravelPerFighter * (e.RegionId == "" ? 1 : p.IsPlayer && Owns("global") ? 1.0 : 1.5));
             // Commission medicals for every fighter, and the sanctioning fee: a flat rate plus 3% of title purses.
             f.Medicals = (long)live.Count * 2 * MedicalsPerFighter;
             long titlePurses = live.Where(b => b.TitleFight).Sum(b => (long)(ContractOf(b.AId)?.ShowPurse ?? 0) + (ContractOf(b.BId)?.ShowPurse ?? 0));
@@ -495,6 +502,7 @@ namespace DefyMma.Core.Game
             TvWeek();
             SponsorWeek();
             RivalReactions();
+            GrowthWeek();
             InboxWeek();
             PeopleWeek();
             FightWeekPress();
@@ -514,6 +522,7 @@ namespace DefyMma.Core.Game
 
             Contracts();
             MovingUp();
+            ReignsWeek();
             GoalsWeek();
         }
 
@@ -521,7 +530,9 @@ namespace DefyMma.Core.Game
         public double HypeCeiling(Fighter f)
         {
             var emp = EmployerOf(f);
-            return emp == null ? 60 : 40 + emp.Reputation * 0.6;
+            double baseCap = emp == null ? 60 : 40 + emp.Reputation * 0.6 + (emp.IsPlayer ? TvReach : 0);
+            // A great career outgrows any audience.
+            return baseCap + Math.Min(8, Math.Max(0, Legacy(f).Score - LegacyTiers[2].at) / 12.0);
         }
 
         /// <summary>Hype above what the promotion's audience supports fades a little each week.</summary>
@@ -852,6 +863,7 @@ namespace DefyMma.Core.Game
             }
 
             TellStories(p, e, b, a, c, expA, wasChampA, wasChampC);
+            LegacyAfterFight(p, e, b, a, c, wasChampA, wasChampC);
             PeopleAfterFight(p, e, b, a, c, expA, wasChampA, wasChampC);
             CoachCredit(a, r.Winner == 0, b.TitleFight);
             CoachCredit(c, r.Winner == 1, b.TitleFight);
@@ -900,7 +912,8 @@ namespace DefyMma.Core.Game
             int finishes = live.Count(b => b.Result!.IsFinish);
             double change = (target - p.Reputation) * 0.12 + finishes * 0.4
                             + (e.Finances!.Attendance >= e.Venue.Capacity * 0.95 ? 1 : 0)
-                            + CardDraw(e) / 200
+                            // A hot card helps, but a name is built on more than one big night.
+                            + Math.Min(1.5, CardDraw(e) / 200)
                             - (e.Bouts[0].Cancelled ? 1 : 0)
                             - (e.Finances.Profit < -200_000 ? 1 : 0);
             p.Reputation = (int)Math.Max(0, Math.Min(100, Math.Round(p.Reputation + change)));
