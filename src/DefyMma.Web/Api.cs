@@ -656,16 +656,25 @@ namespace DefyMma.Web
         }
 
         [JSExport]
-        public static string Results() => Guard(() =>
+        public static string Results() => Guard(() => ResultsFor(W.LastPlayerEvent));
+
+        /// <summary>The full results of any of your past cards (or the last one, for id below 0).</summary>
+        [JSExport]
+        public static string ResultsOf(int id) => Guard(() => ResultsFor(id < 0 ? W.LastPlayerEvent : PastEvent(id)));
+
+        private static FightNight PastEvent(int id) =>
+            W.EventById(id) is FightNight e && e.Done && e.PromotionId == W.Player.Id ? e : throw new InvalidOperationException("No past card of yours with that id.");
+
+        private static object ResultsFor(FightNight? e)
         {
-            var e = W.LastPlayerEvent;
             if (e == null) return new { none = true };
             var (fotn, potn) = W.AwardsAll(e);
+            bool last = e == W.LastPlayerEvent;
             return new
             {
-                none = false, e.Id, e.Name, week = e.Week % 52 + 1, venue = e.Venue.Name,
+                none = false, e.Id, e.Name, week = e.Week % 52 + 1, label = Label(e.Week), venue = e.Venue.Name, last,
                 fotnBonus = e.FotnBonus, potnBonus = e.PotnBonus, potnCount = e.PotnCount,
-                canChoose = W.Week <= e.Week + 3, chosen = e.ChosenFotn != null || e.ChosenPotn != null,
+                canChoose = last && W.Week <= e.Week + 3, chosen = e.ChosenFotn != null || e.ChosenPotn != null,
                 fotnIndex = fotn == null ? -1 : e.Bouts.IndexOf(fotn), potnIndexes = potn.Select(x => e.Bouts.IndexOf(x)).ToList(),
                 bouts = e.Bouts.Select((b, i) =>
                 {
@@ -685,7 +694,7 @@ namespace DefyMma.Web
                 }).ToList(),
                 money = e.Finances == null ? null : Money(e.Finances),
             };
-        });
+        }
 
         private static object InsightOut(Insight x) => new { kind = x.Kind, side = x.Side, text = x.Text, verdict = x.Verdict };
 
@@ -717,9 +726,14 @@ namespace DefyMma.Web
 
         /// <summary>The full play-by-play of a bout from the last fight night.</summary>
         [JSExport]
-        public static string Watch(int boutIndex) => Guard(() =>
+        public static string Watch(int boutIndex) => Guard(() => WatchFor(W.LastPlayerEvent ?? throw new InvalidOperationException("No fight night yet."), boutIndex));
+
+        /// <summary>The play-by-play of a bout from any of your past cards.</summary>
+        [JSExport]
+        public static string WatchIn(int eventId, int boutIndex) => Guard(() => WatchFor(PastEvent(eventId), boutIndex));
+
+        private static object WatchFor(FightNight e, int boutIndex)
         {
-            var e = W.LastPlayerEvent ?? throw new InvalidOperationException("No fight night yet.");
             var b = e.Bouts[boutIndex];
             if (b.Cancelled || b.Result == null) throw new InvalidOperationException("That bout never happened.");
             var a = W.FighterById(b.AId)!; var c = W.FighterById(b.BId)!;
@@ -734,7 +748,7 @@ namespace DefyMma.Web
                 hl = d.Highlights.Select(h => new { r = h.Round, t = h.SecondsLeft, a = h.Actor, text = h.Text, kind = h.Kind }).ToList(),
                 insights = W.Insights(b).Select(InsightOut).ToList(),
             };
-        });
+        }
 
         /// <summary>
         /// An exhibition between any two pros, stepped tick by tick so the UI gets live gas and damage.
@@ -850,7 +864,7 @@ namespace DefyMma.Web
             .OrderByDescending(c => W.SponsorshipOf(c) != null).ThenByDescending(c => W.Relationship(c, W.Player)).ThenByDescending(c => c.Quality)
             .Select(c => new
             {
-                c.Id, c.Name, c.City, c.Country, coaching = c.QualityLabel, quality = (int)Math.Round(c.Quality * 100), ovr = (int)Math.Round(c.Quality * 80 + Math.Min(100, c.Kids.Count * 4) * 0.2), style = FighterGenerator.StyleName(c.Style), kids = c.Kids.Count,
+                c.Id, c.Name, c.City, c.Country, coaching = c.QualityLabel, best = BestClass(c), quality = (int)Math.Round(c.Quality * 100), ovr = (int)Math.Round(c.Quality * 80 + Math.Min(100, c.Kids.Count * 4) * 0.2), style = FighterGenerator.StyleName(c.Style), kids = c.Kids.Count,
                 rate = GameWorld.SponsorRate(c), sponsoring = W.SponsorshipOf(c)?.Weekly,
                 relationship = Math.Round(W.Relationship(c, W.Player)), label = GameWorld.RelationshipLabel(W.Relationship(c, W.Player)),
                 rivals = W.Promotions.Where(p => !p.IsPlayer && c.Relationships.TryGetValue(p.Id, out var r) && r >= 25).Select(p => p.Short).ToList(),
