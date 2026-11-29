@@ -84,6 +84,7 @@ namespace DefyMma.Core.Game
             foreach (var arc in Arcs.Where(a => a.Active && a.Involves(f.Id)).ToList())
                 EndArc(arc, $"{f.LastName} has retired.");
             Pros.Remove(f);
+            Touch();
             f.Retired = true;
             f.RetiredWeek = Week;
             Personas.Add(f, Week, MomentKind.Retired, $"Retired at {f.Age}, {f.Record}.", big: true);

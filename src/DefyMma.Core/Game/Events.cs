@@ -15,7 +15,7 @@ namespace DefyMma.Core.Game
 
         public static readonly Venue[] All =
         {
-            new Venue { Name = "Community hall", Capacity = 1_500, Rent = 4_000, Production = 8_000, MinReputation = 0, TravelPerFighter = 800 },
+            new Venue { Name = "Community hall", Capacity = 1_500, Rent = 3_000, Production = 5_000, MinReputation = 0, TravelPerFighter = 800 },
             new Venue { Name = "Theater", Capacity = 4_000, Rent = 35_000, Production = 40_000, MinReputation = 30, TravelPerFighter = 1_500 },
             new Venue { Name = "Arena", Capacity = 14_000, Rent = 160_000, Production = 150_000, MinReputation = 55, TravelPerFighter = 3_000 },
             new Venue { Name = "Stadium", Capacity = 45_000, Rent = 650_000, Production = 450_000, MinReputation = 80, TravelPerFighter = 5_000 },
@@ -27,6 +27,9 @@ namespace DefyMma.Core.Game
 
     public sealed class Bout
     {
+        /// <summary>The drama read of a finished fight, kept so it isn't re-read every time.</summary>
+        internal DefyMma.Core.Fight.Drama? DramaCache { get; set; }
+
         public string AId { get; set; } = "";
         public string BId { get; set; } = "";
         public WeightClass WeightClass { get; set; }
@@ -84,6 +87,8 @@ namespace DefyMma.Core.Game
         public List<Bout> Bouts { get; set; } = new List<Bout>();
         public bool Done { get; set; }
         public Finances? Finances { get; set; }
+        /// <summary>Fight-week injuries have been rolled (a week out for the player's cards, so there's time to react).</summary>
+        public bool FightWeekChecked { get; set; }
     }
 
     /// <summary>The money for one event. Positive is income, costs are stored as positive numbers.</summary>
@@ -107,7 +112,9 @@ namespace DefyMma.Core.Game
         public long Sanctioning { get; set; }
 
         public long Income => Gate + PpvRevenue + TvRights + Sponsors + Merch;
-        public long Costs => Purses + WinBonuses + PerformanceBonuses + VenueRent + Production + Travel + Refunds + Medicals + Sanctioning;
+        /// <summary>The main event stars' cut of pay-per-view money.</summary>
+        public long PpvPoints { get; set; }
+        public long Costs => Purses + WinBonuses + PerformanceBonuses + PpvPoints + VenueRent + Production + Travel + Refunds + Medicals + Sanctioning;
         public long Profit => Income - Costs;
     }
 }

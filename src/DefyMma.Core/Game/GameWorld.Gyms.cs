@@ -139,15 +139,20 @@ namespace DefyMma.Core.Game
         private Camp CampById(string id) => Camps.First(c => c.Id == id);
 
         /// <summary>The head coach points out the kid they rate highest, and you get a free look at them.</summary>
+        private readonly HashSet<string> _tipped = new HashSet<string>();
+
         private void CoachTip(Camp c, double relationship)
         {
             var kid = c.Kids.Where(k => DealFor(k.Id) == null)
                 .OrderByDescending(k => k.Potential + _rng.Gaussian() * (1 - c.Quality) * 12).FirstOrDefault();
             if (kid == null) return;
+            // A coach doesn't tip you about the same kid twice: a repeat is a quiet extra look instead.
+            bool repeat = !_tipped.Add(kid.Id);
             var coach = new Scout { Id = "coach-" + c.Id, Name = $"the {c.Name} head coach", HomeRegionId = c.RegionId, Skill = Math.Min(0.85, 0.35 + c.Quality * 0.5) };
             var intel = IntelFor(kid.Id);
             Scouting.Observe(coach, kid, intel, c.RegionId, Week, false, _rng);
             intel.Starred = true;
+            if (repeat) return;
             Say($"GYM TIP: the head coach at {c.Name} says keep an eye on {kid.FullName} ({kid.Age}). You've added them to your watch list.", true);
         }
 
@@ -158,9 +163,10 @@ namespace DefyMma.Core.Game
             var f = _gen.Generate(_rng.Range(20, 24), c.RegionId, c.Style, Math.Min(0.5, c.TalentDensity + c.Quality * 0.2));
             f.HomegrownBy = Player.Id;
             Pros.Add(f);
+            Touch();
             TurnPro(f);
             Referrals.Add(new Referral { FighterId = f.Id, CampId = c.Id, ExpiresWeek = Week + 6 });
-            Say($"RECRUIT: {c.Name} is sending you {f.FullName} ({f.Age}, {f.Style}, {f.WeightClass}, {f.Record} amateur-to-pro). They'll sign with you at a discount for the next 6 weeks. Their agent asks ${Agents.AskingShow(f, false):N0} to show.", true);
+            Say($"RECRUIT: {c.Name} is sending you {f.FullName} ({f.Age}, {f.Style}, {f.WeightClass}, {f.Record} amateur-to-pro). They'll sign with you at a discount for the next 6 weeks. Their agent asks ${AskFor(f, PreferredLength(f)):N0} to show.", true);
         }
 
         /// <summary>How much a gym referral knocks off what the fighter wants from you.</summary>

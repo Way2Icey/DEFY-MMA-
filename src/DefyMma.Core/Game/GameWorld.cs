@@ -102,6 +102,7 @@ namespace DefyMma.Core.Game
                 ScoutingQuality = 0.55, ProspectCap = 10, RosterTarget = 4, Spend = 0.9, KeepRate = 0.5, EventGapMin = 4, EventGapMax = 6,
             });
             foreach (var p in w.Promotions) if (!w.Regions.Any(r => r.Id == p.HomeRegionId)) p.HomeRegionId = w.Regions[0].Id;
+            foreach (var p in w.Promotions) { p.StartReputation = p.Reputation; p.ReputationExact = p.Reputation; }
 
             w.Scouts.Add(w.NewScout(playerRegion, 0.5, null));
             w.Scouts.Add(w.NewScout(w.RandomRegion(), rng.Range(0.35, 0.6), w.RandomSpecialty()));
@@ -207,7 +208,16 @@ namespace DefyMma.Core.Game
 
         public Camp? CampOf(Fighter f) => Camps.FirstOrDefault(c => c.Kids.Contains(f));
 
-        public Fighter? FighterById(string id) => AllKids.FirstOrDefault(f => f.Id == id) ?? Pros.FirstOrDefault(f => f.Id == id) ?? Retired.FirstOrDefault(f => f.Id == id);
+        // Fighters never leave the world (kids turn pro, pros retire), so an id always finds the same object.
+        private readonly Dictionary<string, Fighter> _byId = new Dictionary<string, Fighter>();
+
+        public Fighter? FighterById(string id)
+        {
+            if (_byId.TryGetValue(id, out var hit)) return hit;
+            var f = AllKids.FirstOrDefault(x => x.Id == id) ?? Pros.FirstOrDefault(x => x.Id == id) ?? Retired.FirstOrDefault(x => x.Id == id);
+            if (f != null) _byId[id] = f;
+            return f;
+        }
 
         /// <summary>Finds kids by id or part of their name.</summary>
         public List<Fighter> Find(string query)

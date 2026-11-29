@@ -66,7 +66,8 @@ namespace DefyMma.Tests
             for (int i = 0; i < 20; i++) w.AdvanceWeek();
             Assert.True(w.Inbox.Count >= 2, $"20 weeks should bring a few decisions, got {w.Inbox.Count}");
             Assert.True(w.Inbox.Count <= 12, $"20 weeks shouldn't bury you in chores, got {w.Inbox.Count}");
-            Assert.True(w.Inbox.Count(x => x.Big) * 2 >= w.Inbox.Count, "most decisions should be big ones");
+            // Only the calls that really matter are flagged big, so the big ones stand out.
+            Assert.True(w.Inbox.Count(x => x.Big) <= 6, $"{w.Inbox.Count(x => x.Big)} big calls in 20 weeks is too many to stand out");
             var d = w.OpenDecisions.FirstOrDefault() ?? w.Inbox.Last();
             if (!d.Resolved)
             {
@@ -84,6 +85,7 @@ namespace DefyMma.Tests
             var w = Legacy();
             w.Player.Reputation = 40;
             w.Player.EventsHeld = 5;
+            ProveBusiness(w, cards: 5, gatePerCard: 60_000, crowd: 1_500);
             for (int i = 0; i < 24 && (w.Tv == null || w.SponsorDeals.Count == 0); i++)
             {
                 w.AdvanceWeek();
@@ -92,6 +94,62 @@ namespace DefyMma.Tests
             Assert.NotEmpty(w.SponsorDeals);
             Assert.NotNull(w.Tv);
             Assert.True(w.Tv!.PerEvent >= 20_000);
+        }
+
+        /// <summary>Gives the player a history of finished, full cards.</summary>
+        private static void ProveBusiness(GameWorld w, int cards, long gatePerCard, int crowd)
+        {
+            for (int i = 0; i < cards; i++)
+            {
+                var e = new FightNight { PromotionId = w.Player.Id, Done = true, Finances = new Finances { Gate = gatePerCard, Attendance = crowd } };
+                for (int b = 0; b < GameWorld.FullCardBouts; b++) e.Bouts.Add(new Bout());
+                w.Events.Add(e);
+            }
+        }
+
+        [Fact]
+        public void NoMoneyBrandsOrTvBeforeYouHaveProvedAnything()
+        {
+            // A big name with no history: reputation alone doesn't get TV or sponsors to call.
+            var w = Legacy();
+            w.Player.Reputation = 60;
+            w.Player.EventsHeld = 5;
+            for (int i = 0; i < 24; i++)
+            {
+                w.AdvanceWeek();
+                foreach (var d in w.OpenDecisions.Where(d => d.Kind == "Sponsor" || d.Kind == "TvDeal").ToList()) w.Answer(d.Id, 0);
+            }
+            Assert.Empty(w.SponsorDeals);
+            Assert.Null(w.Tv);
+        }
+
+        [Fact]
+        public void BiggerBrandsWaitForBiggerNumbers()
+        {
+            var w = Legacy();
+            w.Player.Reputation = 40;
+            ProveBusiness(w, cards: 3, gatePerCard: 60_000, crowd: 1_300);
+            var r = w.Proven();
+            Assert.Equal(3, r.RealCards);
+            Assert.True(GameWorld.SponsorTiers[1].Met(w.Player, r), "drinks brands should talk after three solid cards");
+            Assert.False(GameWorld.SponsorTiers[2].Met(w.Player, r), "national brands need more than that");
+            Assert.False(GameWorld.TvTiers[0].Met(w.Player, r), "TV needs four real cards");
+        }
+
+        [Fact]
+        public void AnEmptyCardPaysNothing()
+        {
+            var w = Fresh();
+            var picks = w.FreeAgents.Where(f => f.WeightClass == WeightClass.Lightweight).OrderBy(f => Agents.AskingShow(f, false)).Take(2).ToList();
+            foreach (var f in picks) w.SignContract(f, w.Player, Agents.AskingShow(f, false), Agents.AskingWin(f, false), 4);
+            var e = w.NewEventOn(w.Week + 6, Venue.All[0], 30, false);
+            Assert.Null(w.AddBout(e, picks[0], picks[1], false));
+            e.Bouts[0].Cancelled = true;
+            var money = w.Project(e);
+            Assert.Equal(money.Gate, money.Refunds);
+            Assert.Equal(0L, money.TvRights);
+            Assert.Equal(0L, money.Sponsors);
+            Assert.True(money.Profit < 0, $"an empty night should only cost money, got {money.Profit}");
         }
 
         [Fact]

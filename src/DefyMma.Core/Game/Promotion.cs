@@ -19,6 +19,11 @@ namespace DefyMma.Core.Game
         public string HomeRegionId { get; set; } = "";
         /// <summary>0 to 100. Kids want to sign with promotions they've heard of.</summary>
         public int Reputation { get; set; } = 30;
+        /// <summary>Rivals only: reputation as a fraction, so small moves add up, and where they started.</summary>
+        public double ReputationExact { get; set; }
+        public int StartReputation { get; set; }
+        /// <summary>Rivals only: the usual quality of their main cards, a slow running average.</summary>
+        public double BaseQuality { get; set; }
         public long Money { get; set; }
         public bool IsPlayer { get; set; }
         /// <summary>AI only: how well their scouts read talent, 0 to 1.</summary>

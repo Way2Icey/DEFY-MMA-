@@ -61,6 +61,8 @@ namespace DefyMma.Core.Game
         public const int OfficeOverhead = 1_000;
         public const int OverheadPerFighter = 100;
         public const int MedicalsPerFighter = 500;
+        /// <summary>Brand sponsors and networks only count a card with at least this many fights that happen.</summary>
+        public const int MinSponsoredBouts = 3;
 
         public List<SponsorDeal> SponsorDeals { get; } = new List<SponsorDeal>();
         public TvDeal? Tv { get; private set; }
@@ -72,6 +74,7 @@ namespace DefyMma.Core.Game
         public Dictionary<string, Dictionary<WeightClass, double>> BeltPrestige { get; } = new Dictionary<string, Dictionary<WeightClass, double>>();
 
         private bool _bailedOut;
+        private long? _lastQuarterMoney;
         private int _weeksInRed;
         private int _sponsorIds;
         private int _nextSponsorOffer = 6;
@@ -131,6 +134,91 @@ namespace DefyMma.Core.Game
             Say($"The {SanctioningShort} bills ${fee:N0} in yearly sanctioning fees for your {Player.Belts.Count} belt{(Player.Belts.Count == 1 ? "" : "s")}.", true);
         }
 
+        // ------------------------------------------------------------------ proving the business
+
+        /// <summary>
+        /// What the promotion has proven as a business: real cards held, money through the door, and its
+        /// biggest crowd. Brands and networks only call once these clear their bar, so there's no TV or
+        /// sponsor money until the shows are real.
+        /// </summary>
+        public sealed class BusinessRecord
+        {
+            /// <summary>Events where at least <see cref="FullCardBouts"/> fights actually happened.</summary>
+            public int RealCards { get; set; }
+            /// <summary>Lifetime ticket and pay-per-view money, after refunds.</summary>
+            public long Revenue { get; set; }
+            public int BestCrowd { get; set; }
+        }
+
+        /// <summary>A bar a promotion has to clear before a kind of deal will call.</summary>
+        public sealed class Threshold
+        {
+            public string Name { get; set; } = "";
+            public int Reputation { get; set; }
+            public int RealCards { get; set; }
+            public long Revenue { get; set; }
+            public int Crowd { get; set; }
+            public bool Met(Promotion p, BusinessRecord r) =>
+                p.Reputation >= Reputation && r.RealCards >= RealCards && r.Revenue >= Revenue && r.BestCrowd >= Crowd;
+        }
+
+        public BusinessRecord Proven()
+        {
+            var r = new BusinessRecord();
+            foreach (var e in Events)
+            {
+                if (e.PromotionId != Player.Id || !e.Done || e.Finances == null) continue;
+                if (e.Bouts.Count(b => !b.Cancelled) >= FullCardBouts) r.RealCards++;
+                r.Revenue += e.Finances.Gate + e.Finances.PpvRevenue - e.Finances.Refunds;
+                r.BestCrowd = Math.Max(r.BestCrowd, e.Finances.Attendance);
+            }
+            return r;
+        }
+
+        /// <summary>Sponsor tiers: which kinds of brand will talk to you, from local supplements up to national trucks.</summary>
+        public static readonly Threshold[] SponsorTiers =
+        {
+            new Threshold { Name = "Local brands (supplements, apparel)", RealCards = 1, Crowd = 600 },
+            new Threshold { Name = "Drinks (energy drinks, beer)", RealCards = 3, Revenue = 150_000, Crowd = 1_200 },
+            new Threshold { Name = "National brands (phones, sportsbooks)", Reputation = 35, RealCards = 6, Revenue = 500_000, Crowd = 2_500 },
+            new Threshold { Name = "Big money (trucks)", Reputation = 45, RealCards = 10, Revenue = 1_500_000, Crowd = 4_000 },
+        };
+
+        /// <summary>TV tiers: regional, national, global.</summary>
+        public static readonly Threshold[] TvTiers =
+        {
+            new Threshold { Name = "Regional TV", Reputation = 22, RealCards = 4, Revenue = 200_000, Crowd = 1_300 },
+            new Threshold { Name = "National TV", Reputation = 55, RealCards = 10, Revenue = 2_000_000, Crowd = 6_000 },
+            new Threshold { Name = "Global streamer", Reputation = 75, RealCards = 18, Revenue = 8_000_000, Crowd = 14_000 },
+        };
+
+        private static int SponsorTierOf(string category) => category switch
+        {
+            "Supplements" => 0, "Apparel" => 0,
+            "Energy drink" => 1, "Beer" => 1,
+            "Phones" => 2, "Sportsbook" => 2,
+            _ => 3,
+        };
+
+        /// <summary>The highest tier met, from 0 (none) to the tier count.</summary>
+        private int TierReached(Threshold[] tiers, BusinessRecord r)
+        {
+            int n = 0;
+            while (n < tiers.Length && tiers[n].Met(Player, r)) n++;
+            return n;
+        }
+
+        private int _sponsorTierSeen, _tvTierSeen;
+
+        /// <summary>Tells the player when a new tier of brands or networks starts taking calls.</summary>
+        private void AnnounceUnlocks(BusinessRecord r)
+        {
+            int st = TierReached(SponsorTiers, r);
+            while (_sponsorTierSeen < st) Say($"UNLOCKED: {SponsorTiers[_sponsorTierSeen++].Name} will now take your calls about sponsorship.", true);
+            int tt = TierReached(TvTiers, r);
+            while (_tvTierSeen < tt) Say($"UNLOCKED: {TvTiers[_tvTierSeen++].Name} networks are watching. Expect an offer.", true);
+        }
+
         // ------------------------------------------------------------------ TV
 
         /// <summary>TV money for one event: the deal's fee, or a little streaming money without one.</summary>
@@ -138,34 +226,37 @@ namespace DefyMma.Core.Game
         {
             if (!p.IsPlayer) return TvRightsPerEvent(p);
             if (Tv != null && Week <= Tv.EndWeek) return Tv.PerEvent;
-            return 5_000 + (long)(draw * 120);
+            return 6_000 + (long)(draw * 150);
         }
 
         private void TvWeek()
         {
             if (Tv != null && Week > Tv.EndWeek)
             {
-                int held = Events.Count(e => e.PromotionId == Player.Id && e.Done && e.Week >= Tv.StartWeek && e.Week <= Tv.EndWeek);
+                // Only real cards count toward the network's minimum.
+                int held = Events.Count(e => e.PromotionId == Player.Id && e.Done && e.Week >= Tv.StartWeek && e.Week <= Tv.EndWeek && e.Bouts.Count(b => !b.Cancelled) >= MinSponsoredBouts);
                 bool kept = held >= Tv.MinEventsPerYear;
                 Say(kept ? $"Your deal with {Tv.Network} has run its year. Expect a new offer." : $"{Tv.Network} won't renew: you held {held} events, the deal needed {Tv.MinEventsPerYear}.", true);
                 if (!kept) Player.Reputation = Math.Max(0, Player.Reputation - 2);
                 Tv = null;
             }
+            var record = Proven();
+            AnnounceUnlocks(record);
             if (Tv != null || OpenDecisions.Any(d => d.Kind == "TvDeal")) return;
-            int tier = Player.Reputation >= 75 && Player.EventsHeld >= 15 ? 3 : Player.Reputation >= 55 && Player.EventsHeld >= 8 ? 2 : Player.Reputation >= 25 && Player.EventsHeld >= 3 ? 1 : 0;
+            int tier = TierReached(TvTiers, record);
             if (tier == 0 || Week % 4 != 0) return;
             var deal = new TvDeal
             {
                 Tier = tier,
                 Network = tier == 3 ? "Horizon+" : tier == 2 ? "FightNation" : "Coastline Sports",
-                PerEvent = Agents.RoundMoney(tier == 3 ? 350_000 + Player.Reputation * 4_000 : tier == 2 ? 100_000 + Player.Reputation * 1_500 : 20_000 + Player.Reputation * 700),
+                PerEvent = Agents.RoundMoney(tier == 3 ? 300_000 + Player.Reputation * 3_500 : tier == 2 ? 70_000 + Player.Reputation * 1_300 : 12_000 + Player.Reputation * 500),
                 MinEventsPerYear = tier == 3 ? 10 : tier == 2 ? 8 : 6,
             };
             Decide(new Decision
             {
                 Kind = "TvDeal", Title = $"TV offer from {deal.Network}", ExpiresWeek = Week + 3,
                 Text = $"{deal.Network}, {(tier == 3 ? "the global streamer" : tier == 2 ? "a national sports network" : "a regional network")}, will pay ${deal.PerEvent:N0} per event for a year, if you hold at least {deal.MinEventsPerYear} events. Miss that and they walk, and it hurts your name.",
-                Options = { "Sign it", "Hold out for more", "Pass" }, Default = 2,
+                Options = { "Sign it", "Hold out for more", "Pass" }, Default = 0,
                 Apply = o =>
                 {
                     if (o == 2) return "You passed on the TV deal.";
@@ -198,8 +289,10 @@ namespace DefyMma.Core.Game
         private void SponsorWeek()
         {
             if (Player.EventsHeld == 0 || Week < _nextSponsorOffer || OpenDecisions.Any(d => d.Kind == "Sponsor")) return;
+            int reached = TierReached(SponsorTiers, Proven());
+            if (reached == 0) return;
             _nextSponsorOffer = Week + _rng.Range(4, 9);
-            var open = SponsorBrands.Where(x => SponsorDeals.All(d => d.Category != x.category)).ToList();
+            var open = SponsorBrands.Where(x => SponsorTierOf(x.category) < reached && SponsorDeals.All(d => d.Category != x.category)).ToList();
             if (open.Count == 0) return;
             var (category, brands) = open[_rng.Range(0, open.Count)];
             var last = LastPlayerEvent;
@@ -207,7 +300,7 @@ namespace DefyMma.Core.Game
             var cond = (SponsorCondition)_rng.Range(0, 4);
             if (cond == SponsorCondition.PayPerView && Player.Reputation < 45) cond = SponsorCondition.None;
             if (cond == SponsorCondition.TitleFight && Player.Belts.Count == 0) cond = SponsorCondition.BigCrowd;
-            double per = (1_500 + Player.Reputation * Player.Reputation * 6 + crowd * 1.2) * _rng.Range(0.8, 1.2) * (cond == SponsorCondition.None ? 1 : 1.4);
+            double per = (1_500 + Player.Reputation * Player.Reputation * 3 + crowd * 0.8) * _rng.Range(0.8, 1.2) * (cond == SponsorCondition.None ? 1 : 1.4) * (0.7 + SponsorTierOf(category) * 0.3);
             var deal = new SponsorDeal
             {
                 Brand = brands[_rng.Range(0, brands.Length)], Category = category, Condition = cond,
@@ -218,7 +311,7 @@ namespace DefyMma.Core.Game
                 Kind = "Sponsor", Title = $"{deal.Brand} wants to sponsor you", ExpiresWeek = Week + 3,
                 Text = $"{deal.Brand} ({category.ToLowerInvariant()}) offers ${deal.PerEvent:N0} per event for {deal.EventsLeft} events, plus ${deal.SigningBonus:N0} up front. " +
                        (cond == SponsorCondition.None ? "No strings." : $"They want {deal.ConditionText} every time, or the event pays nothing; miss twice and they walk."),
-                Options = { "Sign", "Ask for 25% more", "Pass" }, Default = 2,
+                Options = { "Sign", "Ask for 25% more", "Pass" }, Default = 0,
                 Apply = o =>
                 {
                     if (o == 2) return $"You passed on {deal.Brand}.";
@@ -241,9 +334,11 @@ namespace DefyMma.Core.Game
         {
             if (e.PromotionId != Player.Id) return 0;
             long total = 0;
+            // Every brand wants a real card: at least three fights that actually happen.
+            bool realCard = e.Bouts.Count(b => !b.Cancelled) >= MinSponsoredBouts;
             foreach (var d in SponsorDeals.ToList())
             {
-                bool met = d.Condition switch
+                bool met = realCard && d.Condition switch
                 {
                     SponsorCondition.BigCrowd => f.Attendance >= e.Venue.Capacity * 0.7,
                     SponsorCondition.TitleFight => e.Bouts.Any(b => b.TitleFight && !b.Cancelled),
@@ -253,13 +348,14 @@ namespace DefyMma.Core.Game
                 if (met) total += d.PerEvent;
                 if (!settle) continue;
                 d.EventsLeft--;
+                string wanted = realCard ? d.ConditionText : $"a real card (at least {MinSponsoredBouts} fights)";
                 if (!met && ++d.Strikes >= 2)
                 {
                     SponsorDeals.Remove(d);
-                    Say($"{d.Brand} has pulled its sponsorship: you missed {d.ConditionText} twice.", true);
+                    Say($"{d.Brand} has pulled its sponsorship: you missed {wanted} twice.", true);
                     continue;
                 }
-                if (!met) Say($"{d.Brand} won't pay for {e.Name}: they wanted {d.ConditionText}. One more miss and they walk.", true);
+                if (!met) Say($"{d.Brand} won't pay for {e.Name}: they wanted {wanted}. One more miss and they walk.", true);
                 if (d.EventsLeft <= 0)
                 {
                     SponsorDeals.Remove(d);
@@ -300,7 +396,14 @@ namespace DefyMma.Core.Game
             else if (Week % 13 == 0 && Week > 0 && _weeksInRed == 0)
             {
                 long made = Player.Money - StartingInvestment;
-                Say($"{InvestorName}'s quarterly call: " + (made >= 0 ? $"\"You're up ${made:N0} on my money. Keep going.\"" : Player.Money > 150_000 ? $"\"You've burned ${-made:N0}. I want to see a plan.\"" : $"\"${Player.Money:N0} left. This is getting close.\""), true);
+                long quarter = Player.Money - (_lastQuarterMoney ?? StartingInvestment);
+                _lastQuarterMoney = Player.Money;
+                // The investor talks about the trend: a good quarter is praised, and a bad one only worries him when you're down overall.
+                string line = quarter >= 0
+                    ? (made >= 0 ? $"\"Up ${quarter:N0} this quarter, ${made:N0} on my money overall. Keep going.\"" : $"\"Up ${quarter:N0} this quarter. Still ${-made:N0} short of my money, but that's the right direction.\"")
+                    : made >= 0 ? $"\"Down ${-quarter:N0} this quarter, still ${made:N0} up overall. Don't make it a habit.\""
+                    : Player.Money > 150_000 ? $"\"You burned ${-quarter:N0} this quarter. I want to see a plan.\"" : $"\"${Player.Money:N0} left. This is getting close.\"";
+                Say($"{InvestorName}'s quarterly call: " + line, made < 0 && quarter < 0);
             }
             else if (_weeksInRed == 4)
                 Say($"{InvestorName}: \"Four weeks in the red. I'm not a charity. Fix it.\"", true);
@@ -336,7 +439,7 @@ namespace DefyMma.Core.Game
                     int show = Agents.RoundMoney(Agents.AskingShow(f, IsChampion(f)) * 1.1), win = Agents.RoundMoney(Agents.AskingWin(f, IsChampion(f)) * 1.1);
                     Decide(new Decision
                     {
-                        Kind = "Tampering", Title = $"{rival.Name} is circling {f.FullName}", FighterIds = { f.Id }, ExpiresWeek = Week + 3,
+                        Kind = "Tampering", Big = IsChampion(f) || (wr > 0 && wr <= 5), Title = $"{rival.Name} is circling {f.FullName}", FighterIds = { f.Id }, ExpiresWeek = Week + 3,
                         Text = $"Word is {rival.Name} has been talking to {f.LastName}'s camp. {c.FightsLeft} fight{(c.FightsLeft == 1 ? "" : "s")} left on the deal. Extend now: 4 more fights at ${show:N0} + ${win:N0}?",
                         Options = { "Extend now", "Let it play out" }, Default = 1,
                         Apply = o =>
@@ -448,7 +551,7 @@ namespace DefyMma.Core.Game
             void G(string id, string title, string desc, string reward, Func<bool> check, Action grant) =>
                 Goals.Add(new Goal { Id = id, Title = title, Description = desc, Reward = reward, Check = check, Grant = grant });
             var mine = (Func<IEnumerable<FightNight>>)(() => Events.Where(e => e.PromotionId == Player.Id && e.Done));
-            G("first-night", "Opening night", "Hold your first event.", "+2 reputation", () => Player.EventsHeld >= 1, () => Player.Reputation += 2);
+            G("first-night", "Opening night", $"Hold your first real card ({FullCardBouts} or more fights).", "+2 reputation", () => Proven().RealCards >= 1, () => Player.Reputation += 2);
             G("first-champ", "Crown a champion", "Win a title fight on your own card.", "+3 reputation", () => Player.Champions.Count >= 1, () => Player.Reputation += 3);
             G("sellout", "Sold out", "Fill a venue to 95% or more.", $"$25,000 bonus from {InvestorName}", () => mine().Any(e => e.Finances != null && e.Finances.Attendance >= e.Venue.Capacity * 0.95), () => Player.Money += 25_000);
             G("tv", "On TV", "Sign a TV deal.", "+3 reputation", () => Tv != null, () => Player.Reputation += 3);
@@ -457,7 +560,7 @@ namespace DefyMma.Core.Game
             G("ppv", "Pay-per-view power", "Sell 100,000 PPV buys for one event.", $"$100,000 bonus from {InvestorName}", () => mine().Any(e => e.Finances != null && e.Finances.PpvBuys >= 100_000), () => Player.Money += 100_000);
             G("world-top5", "World class", "Have a world top-5 fighter on your roster.", "+3 reputation", () => Roster(Player).Any(f => WorldRank(f) is int r && r > 0 && r <= 5), () => Player.Reputation += 3);
             G("global", "Going global", "Hold events in three different regions.", "+4 reputation", () => _regionsVisited.Count >= 3, () => Player.Reputation += 4);
-            G("profit", "In the black", "Reach $1,000,000 in the bank.", $"{InvestorName} forgives any debt", () => Player.Money >= 1_000_000, () => Debt = 0);
+            G("profit", "In the black", "Reach $1,000,000 in the bank.", $"+3 reputation, and {InvestorName} forgives any debt", () => Player.Money >= 1_000_000, () => { Debt = 0; Player.Reputation = Math.Min(100, Player.Reputation + 3); });
             G("pass-monarch", "Top of the sport", "Pass Monarch Fighting Championship in reputation.", "You've won the long game", () => Player.Reputation > PromotionById("monarch").Reputation, () => { });
         }
 

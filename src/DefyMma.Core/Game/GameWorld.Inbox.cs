@@ -34,7 +34,7 @@ namespace DefyMma.Core.Game
     {
         public List<Decision> Inbox { get; } = new List<Decision>();
         /// <summary>Decisions that always matter: money deals, the investor, losing a star or a gym, a hurt fighter on a card.</summary>
-        private static readonly HashSet<string> BigKinds = new HashSet<string> { "Life", "TvDeal", "Sponsor", "Bailout", "Tampering", "GymOutbid", "Injury", "FightWeek", "Raise", "Camp" };
+        private static readonly HashSet<string> BigKinds = new HashSet<string> { "TvDeal", "Bailout", "GymOutbid", "Injury", "MainEvent", "Raise" };
         /// <summary>Quiet-week decisions come at most this often, so the inbox stays about big calls, not chores.</summary>
         public const int QuietDecisionGapWeeks = 5;
         private int _lastQuietDecision = -100;

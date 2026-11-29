@@ -183,8 +183,16 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
   ask for. Pay their demand (or most of it; mercenaries want every dollar) to close the bout.
 - **Fight night money.** Gate (demand falls with ticket price, rises with the card's draw), PPV
   once your reputation reaches 45, TV rights, sponsors and merch, against purses, bonuses,
-  venue, production and travel. Injuries can wreck a card, and a cancelled main event means
-  refunds. Close and controversial fights build rivalries that sell the rematch.
+  venue, production and travel. PPV reach grows slowly in the middle and fast at the top, and
+  main-event stars with real hype take PPV points (up to 15% of the PPV money each). Close and
+  controversial fights build rivalries that sell the rematch.
+- **Empty nights don't pay.** Tickets are sold on the card you advertised. If fights fall
+  through, fans want money back: a card where nothing happens refunds the whole gate, pays no TV
+  or sponsor money and costs 6 reputation; a card that loses fights refunds part of the gate
+  (more if the main event goes). TV pays in full only for a real card (4 or more fights).
+- **Fight week.** A week before your event, injuries are checked. If the main event falls out,
+  it's a big call: promote the next bout, or pay a short-notice replacement 50% more.
+- **Rest.** Fighters need 5 weeks between fights.
 - **Rivals.** Three AI promotions run their own cards, crown champions and sign free agents.
 
 ## Stories and the press
@@ -275,15 +283,30 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
   roster) on top of scouts, coaches and gym sponsorships. Every event pays commission medicals
   ($500 per fighter) and the sanctioning fee ($2,500 plus 3% of title-fight purses). Each year the
   WCSC bills 10% of each belt's price to keep it sanctioned.
+- **You have to prove the business first.** TV and sponsors only call once you've shown you can
+  sell. They look at your reputation, how many real cards you've held (4 or more fights that
+  actually happened), your total ticket and PPV money, and your biggest crowd. The Business page
+  shows each threshold and how close you are, and the news says when a new tier unlocks.
+
+  | Deal | Reputation | Real cards | Ticket + PPV money | Biggest crowd |
+  |---|---|---|---|---|
+  | Local sponsors (supplements, apparel) | - | 1 | - | 600 |
+  | Drinks sponsors (energy drinks, beer) | - | 3 | $150,000 | 1,200 |
+  | National sponsors (phones, sportsbooks) | 35 | 6 | $500,000 | 2,500 |
+  | Big-money sponsors (trucks) | 45 | 10 | $1,500,000 | 4,000 |
+  | Regional TV | 22 | 4 | $200,000 | 1,300 |
+  | National TV | 55 | 10 | $2,000,000 | 6,000 |
+  | Global streamer | 75 | 18 | $8,000,000 | 14,000 |
+
 - **No TV money until you earn it.** Without a TV deal your events only stream, for a few thousand
-  dollars (more for a card people want to see). Networks call once you've held a few events: a regional deal at reputation 25 after
-  3 events, a national one at 55 after 8, a global streamer at 75 after 15. Each runs a year
-  and needs a minimum number of events, or they walk and it hurts your name. You can sign or
-  hold out for more (they might walk).
-- **Promotion sponsors.** Once you've held an event, brands (energy drinks, apparel, sportsbooks,
-  beer, trucks, phones, supplements) offer deals: money per event for a few events, plus a signing
-  bonus. Some want a condition every time: a venue at least 70% full, a title fight, or PPV.
-  Miss it and that event pays nothing; miss twice and they pull out. `sponsors`.
+  dollars (more for a card people want to see). Each TV deal runs a year and needs a minimum
+  number of real cards, or they walk and it hurts your name. You can sign or hold out for more
+  (they might walk).
+- **Promotion sponsors.** Brands offer money per event for a few events, plus a signing bonus.
+  Some want a condition every time: a venue at least 70% full, a title fight, or PPV. Even
+  without one, a card with fewer than 3 fights pays them nothing and counts as a strike. Miss
+  twice and they pull out. Walk-up banner money from local businesses also waits until local
+  brands will talk to you. `sponsors`.
 - **Rubio and going broke.** Go into the red and Rubio offers one bailout: $150,000 now for
   $225,000 back, taken from half of every event's profit. Stay in the red for 10 weeks, or go
   $300,000 under, and it's over: bankrupt, game over. Rubio checks in every quarter.
@@ -326,7 +349,10 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 
 - **Fewer, bigger calls.** Your `inbox` holds the decisions that matter: sponsor and TV offers, the
   investor, a rival tampering with a star, a gym being courted, a hurt fighter on a card, a raise, an
-  elite camp (five ratings up 2 each). A quiet stretch can bring one more, at most every five weeks,
+  elite camp (five ratings up 2 each). Only the ones that can make or break you are marked *Big
+  call*: a TV deal, the bailout, a gym being bought out, an injured main event or fighter, a raise,
+  and tampering with a champion or world top-5 fighter. Life events (a new baby, a fight at home)
+  come at most every 8 weeks. In the browser, *Skip 4 weeks* stops early when a new decision lands. A quiet stretch can bring one more, at most every five weeks,
   such as how to sell your next main event (a heated build adds hype and bad blood but can blow up).
   The browser marks each one *Big call* or *Minor*. Answer with `decide <#> <option>`; unanswered
   ones take a default when they run out.
@@ -339,7 +365,7 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 - **Every result explains itself.** Under each bout (`results` in the console, Last results in the
   browser) you see what the game plans and corners actually did, from the fight's own numbers:
   "Wrestle plan: 4 of 10 takedowns and 9:05 of control. It worked." or "Corner (Chase the finish)
-  after round 2: output up 32% in round 3." Lines are marked as working, backfiring or neutral.
+  after round 2: their share of the action up 9 points in round 3." Lines are marked as working, backfiring or neutral.
   `watch` and the browser replay add the coach: their grades, and how much the fighter has improved
   since joining them. Plans matter: a grappler on a wrestle plan wins about 74% against a
   comparable striker, and about 49% if told to keep it standing.
@@ -357,19 +383,20 @@ tough ones; every fight wears down the chin; after the peak, speed and cardio go
 `balance` runs an autopilot owner through whole seasons on several seeds. It plays fair through the
 public API: signs cheap free agents, books a card every five weeks at the most profitable venue and
 price, pays reasonable demands, re-signs good fighters and takes sponsor and TV money. Current
-numbers over 10 seeds and 3 seasons:
+numbers over 8 seeds and 3 seasons:
 
 | Owner | Needed the bailout | Bankrupt | Typical bank after year 1 | After year 3 |
 | --- | --- | --- | --- | --- |
-| Invests (4 belts, a gym) | 0 of 10 | 0 | $170k to $600k | $1.6M to $5.9M |
-| Lean (1 belt, no gym) | 0 of 10 | 0 | $200k to $890k | $0.35M to $4.9M |
+| Invests (4 belts, a gym) | 1 of 8 | 1 | $8k to $610k | $2.1M to $8.5M |
+| Lean (1 belt, no gym) | 2 of 8 | 2 | $100k to $940k | $0.3M to $2.3M |
 
-Before this pass, 8 of 8 invest runs needed the bailout and all 8 went bankrupt. Now year 1 is
-tight (the bank dips to between $110k and $250k from the $350,000 start), money grows once a TV
-deal lands and reputation passes 30, and pay-per-view takes off around reputation 45. Investing in
-belts and a gym costs you in year 1 and pays back by year 3. The autopilot prices every card for
-profit, so a player who doesn't will have it harder. Fame has a ceiling: a fighter's hype
-drifts down toward what their promotion's audience supports (40 plus 0.6 times its reputation).
+Year 1 is meant to hurt now. Sponsors and TV only call once you've proved you can sell, so the
+first few hall shows usually lose money and live off the gate. Money grows once regional TV and
+drinks sponsors land, and pay-per-view takes off past reputation 50, with the stars taking their
+points. The autopilot prices every card for profit but books blindly, so a player who builds
+cards around draws should do better, and one who books empty nights will go broke. Fame has a
+ceiling: a fighter's hype drifts down toward what their promotion's audience supports (40 plus
+0.6 times its reputation).
 
 ## Roadmap
 

@@ -193,7 +193,9 @@ namespace DefyMma.Tests
             var news = w.News.Where(n => n.Text.StartsWith("BEEF:") || n.Text.StartsWith("LOCKER ROOM:") || n.Text.StartsWith("GOOD PRESS:") || n.Text.StartsWith("PRESS: ")).ToList();
             Assert.True(life.Count + news.Count >= 3, $"{life.Count} life decisions and {news.Count} stories in two years");
             Assert.InRange(life.Count, 0, 12);
-            Assert.All(life, d => Assert.True(d.Big));
+            // Life events are spaced out, not a soap opera every week.
+            var weeks = life.Select(d => d.Week).OrderBy(x => x).ToList();
+            for (int i = 1; i < weeks.Count; i++) Assert.True(weeks[i] - weeks[i - 1] >= GameWorld.LifeEventGapWeeks, $"life events in weeks {weeks[i - 1]} and {weeks[i]}");
             Assert.All(life.Where(d => d.Resolved), d => Assert.False(string.IsNullOrEmpty(d.Outcome)));
         }
 

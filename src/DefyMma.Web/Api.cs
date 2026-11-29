@@ -82,7 +82,7 @@ namespace DefyMma.Web
                 money = p.Money,
                 weeklyCosts = w.WeeklyCosts,
                 reputation = p.Reputation,
-                eventsHeld = p.EventsHeld,
+                eventsHeld = p.EventsHeld, realCards = W.Proven().RealCards, fullCard = GameWorld.FullCardBouts,
                 champions = p.Champions.Count,
                 prospects = p.Deals.Count,
                 roster = p.Contracts.Count,
@@ -260,7 +260,7 @@ namespace DefyMma.Web
                 contract = c == null ? null : new { show = c.ShowPurse, win = c.WinBonus, c.FightsLeft },
                 available = W.Available(f, W.Week),
                 outWeeks = Math.Max(0, Math.Max(f.UnavailableUntilWeek, f.LastFightWeek < 0 ? 0 : f.LastFightWeek + GameWorld.MinWeeksBetweenFights) - W.Week),
-                asking = Agents.AskingShow(f, W.IsChampion(f)),
+                asking = W.AskFor(f, GameWorld.PreferredLength(f)),
             };
         }
 
@@ -310,6 +310,10 @@ namespace DefyMma.Web
                 attitude = f.Has(Trait.Mercenary) ? "Follows the money." : f.Has(Trait.FrontRunner) ? "Protective of their record." : f.Has(Trait.Clutch) ? "Wants the big fights." : "",
             };
         });
+
+        private static int CardWeek => Next?.Week ?? W.Week + 4;
+        private static int ReadyWeek(Fighter f) => Math.Max(f.UnavailableUntilWeek, f.LastFightWeek < 0 ? 0 : f.LastFightWeek + GameWorld.MinWeeksBetweenFights);
+        private static bool Ready(Fighter f) => W.Available(f, CardWeek) && !(Next?.Bouts.Any(b => !b.Cancelled && (b.AId == f.Id || b.BId == f.Id)) ?? false);
 
         private static string WeekLabel(int week) => week < 0 ? "Before" : $"Y{week / 52 + 1} W{week % 52 + 1}";
 
@@ -486,7 +490,11 @@ namespace DefyMma.Web
         [JSExport]
         public static string Wants(string weightClass) => Guard(() => new
         {
-            fights = W.FanWishlist(W.Player, Wc(weightClass), 12).Select(x => new { a = ProRow(x.a), b = ProRow(x.b), fans = Fans(x.fans) }).ToList(),
+            // Fights that can actually go on the card you're building come first; the rest say when they'd be ready.
+            fights = W.FanWishlist(W.Player, Wc(weightClass), 16)
+                .Select(x => new { x, ready = Ready(x.a) && Ready(x.b), readyWeek = Math.Max(ReadyWeek(x.a), ReadyWeek(x.b)) })
+                .OrderByDescending(y => y.ready).Take(12)
+                .Select(y => new { a = ProRow(y.x.a), b = ProRow(y.x.b), fans = Fans(y.x.fans), y.ready, readyLabel = y.ready ? null : WeekLabel(y.readyWeek) }).ToList(),
             asks = W.Roster(W.Player).Select(f => new { f, w = W.Wants(f) }).Where(x => x.w.Count > 0).OrderByDescending(x => x.f.Hype).Take(10)
                 .Select(x => new { x.f.Id, name = x.f.FullName, wants = x.w }).ToList(),
         });
@@ -832,6 +840,25 @@ namespace DefyMma.Web
         public static string SetEventRegion(string regionId) => Guard(() => Edit(W.SetRegion(Sel, regionId)));
 
         /// <summary>Brand sponsors, the TV deal and what you owe the investor.</summary>
+        private static object Proven() { var r = W.Proven(); return new { r.RealCards, r.Revenue, r.BestCrowd, fullCard = GameWorld.FullCardBouts }; }
+
+        /// <summary>One unlock tier: what it needs and how close you are.</summary>
+        private static object Tier(GameWorld.Threshold t)
+        {
+            var r = W.Proven(); var p = W.Player;
+            return new
+            {
+                t.Name, met = t.Met(p, r),
+                needs = new[]
+                {
+                    new { what = "Reputation", have = (long)p.Reputation, need = (long)t.Reputation },
+                    new { what = "Real cards held", have = (long)r.RealCards, need = (long)t.RealCards },
+                    new { what = "Ticket and PPV money", have = r.Revenue, need = t.Revenue },
+                    new { what = "Biggest crowd", have = (long)r.BestCrowd, need = (long)t.Crowd },
+                }.Where(x => x.need > 0).ToList(),
+            };
+        }
+
         [JSExport]
         public static string Business() => Guard(() => new
         {
@@ -839,6 +866,9 @@ namespace DefyMma.Web
             tv = W.Tv == null ? null : new { W.Tv.Network, W.Tv.PerEvent, W.Tv.StartWeek, W.Tv.EndWeek, W.Tv.MinEventsPerYear, W.Tv.Tier },
             debt = W.Debt, bankrupt = W.Bankrupt, overhead = W.Overhead, weeklyCosts = W.WeeklyCosts, money = W.Player.Money,
             beltPrestige = W.Player.Belts.Select(wc => new { weightClass = wc.ToString(), prestige = Math.Round(W.Prestige(W.Player, wc)), stakes = Math.Round(W.TitleStakes(W.Player, wc), 2) }).ToList(),
+            proven = Proven(),
+            sponsorTiers = GameWorld.SponsorTiers.Select(t => Tier(t)).ToList(),
+            tvTiers = GameWorld.TvTiers.Select(t => Tier(t)).ToList(),
         });
 
         [JSExport]

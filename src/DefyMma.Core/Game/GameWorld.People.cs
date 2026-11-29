@@ -371,18 +371,25 @@ namespace DefyMma.Core.Game
 
         // ------------------------------------------------------------------ life outside the cage
 
+        private int _lastLifeEvent = -100;
+        public const int LifeEventGapWeeks = 8;
+
         private void LifeWeek()
         {
             var roster = Roster(Player).Where(f => Week - f.Persona.LastLifeEventWeek >= 30).ToList();
             if (roster.Count < 3) return;
+            // Life happens, but not all at once: at most one story every few weeks across the roster.
+            if (Week - _lastLifeEvent < LifeEventGapWeeks) return;
             var rng = StoryRng("life");
             if (!rng.Chance(0.07)) return;
             var pick = roster[rng.Weighted(roster.Select(f => 1.0 + (f.Has(Trait.Hothead) || f.Has(Trait.PartyAnimal) ? 1.5 : 0) + (f.Has(Trait.Showman) ? 0.8 : 0) + f.Hype / 60.0).ToArray())];
             pick.Persona.LastLifeEventWeek = Week;
+            _lastLifeEvent = Week;
             var booked = Upcoming.Where(e => e.Bouts.Any(b => !b.Cancelled && (b.AId == pick.Id || b.BId == pick.Id))).OrderBy(e => e.Week).FirstOrDefault();
 
             var options = new List<(double w, Action go)>();
-            if (pick.Age >= 23 && pick.Persona.ParentSinceWeek < 0) options.Add((pick.Age >= 27 ? 1.6 : 0.8, () => Decide(BabyDecision(pick))));
+            bool babyBoom = Roster(Player).Any(x => x.Persona.ParentSinceWeek >= 0 && Week - x.Persona.ParentSinceWeek < 26);
+            if (pick.Age >= 23 && pick.Persona.ParentSinceWeek < 0) options.Add(((pick.Age >= 27 ? 1.6 : 0.8) * (babyBoom ? 0.2 : 1), () => Decide(BabyDecision(pick))));
             options.Add((pick.Has(Trait.Hothead) || pick.Has(Trait.PartyAnimal) ? 1.6 : 0.25, () => Decide(LegalDecision(pick))));
             if (pick.RegionId != Player.HomeRegionId) options.Add((pick.Has(Trait.Loyal) ? 2.0 : 0.7, () => Decide(HomeFightDecision(pick))));
             if (pick.Has(Trait.PartyAnimal) && booked != null && booked.Week - Week <= 6) options.Add((2.5, () => Decide(NightOutDecision(pick, booked))));
@@ -398,7 +405,7 @@ namespace DefyMma.Core.Game
         {
             return new Decision
             {
-                Kind = "Life", Big = true, Title = $"{f.FullName} is going to be a parent", FighterIds = { f.Id },
+                Kind = "Life", Title = $"{f.FullName} is going to be a parent", FighterIds = { f.Id },
                 Text = $"{f.FirstName}'s partner is due any day. They'd like six weeks at home. Booked fights would wait.",
                 Options = { "Give them six weeks with the family", "Keep them on schedule" }, Default = 0,
                 Apply = o =>
@@ -461,7 +468,7 @@ namespace DefyMma.Core.Game
             bool canTravel = Player.Reputation >= AwayShowReputation;
             return new Decision
             {
-                Kind = "Life", Big = true, Title = $"{f.FullName} wants to fight at home", FighterIds = { f.Id },
+                Kind = "Life", Title = $"{f.FullName} wants to fight at home", FighterIds = { f.Id },
                 Text = $"{f.LastName} wants to fight in front of a home crowd in {country}. Promise them a show there and they'll love you for it, if you deliver."
                        + (canTravel ? "" : $" You need reputation {AwayShowReputation} before you can take a show abroad."),
                 Options = { $"Promise a show in {country} within six months", "Not right now" }, Default = 1,

@@ -12,7 +12,9 @@ namespace DefyMma.Core.Game
     /// </summary>
     public sealed partial class GameWorld
     {
-        public const int MinWeeksBetweenFights = 6;
+        public const int MinWeeksBetweenFights = 5;
+        /// <summary>How far past the promotion's hype ceiling a fighter can run, briefly, after a big night.</summary>
+        public const int HypeOvershoot = 6;
         public const int ContractGraceWeeks = 6;
 
         /// <summary>Rivalry heat between two fighters, 0 to 100. Heat sells tickets.</summary>
@@ -84,6 +86,7 @@ namespace DefyMma.Core.Game
         {
             f.Elo = 1000 + f.Attributes.Overall * 10 + (f.Record.Wins - f.Record.Losses) * 6;
             if (!Pros.Contains(f)) Pros.Add(f);
+            Touch();
             Personas.EnsureNickname(f);
             if (Week == 0) Personas.SeedHistory(f);
             else if (f.Persona.Timeline.Count == 0)
@@ -102,6 +105,7 @@ namespace DefyMma.Core.Game
                 Personas.Add(f, Week, MomentKind.Signed, $"Signed with {p.Name}{(before != null ? $", leaving {before.Name}" : "")}.");
             }
             foreach (var other in Promotions) other.Contracts.RemoveAll(c => c.FighterId == f.Id);
+            Touch();
             var c = new Contract { FighterId = f.Id, PromotionId = p.Id, ShowPurse = show, WinBonus = win, FightsLeft = fights, SignedWeek = Week };
             p.Contracts.Add(c);
             return c;
@@ -109,7 +113,25 @@ namespace DefyMma.Core.Game
 
         // ------------------------------------------------------------------ lookups
 
-        public Contract? ContractOf(string fighterId) => Promotions.SelectMany(p => p.Contracts).FirstOrDefault(c => c.FighterId == fighterId);
+        // Lookups that run thousands of times a week are indexed; anything that changes who is signed,
+        // who is a pro, or anyone's Elo calls Touch() so the indexes rebuild on next use.
+        private Dictionary<string, Contract>? _contractIndex;
+        private readonly Dictionary<WeightClass, List<Fighter>> _worldRankCache = new Dictionary<WeightClass, List<Fighter>>();
+        private int _worldRankWeek = -1;
+
+        internal void Touch() { _contractIndex = null; _worldRankCache.Clear(); }
+
+        public Contract? ContractOf(string fighterId)
+        {
+            if (_contractIndex == null)
+            {
+                _contractIndex = new Dictionary<string, Contract>();
+                foreach (var p in Promotions)
+                    foreach (var c in p.Contracts)
+                        if (!_contractIndex.ContainsKey(c.FighterId)) _contractIndex[c.FighterId] = c;
+            }
+            return _contractIndex.TryGetValue(fighterId, out var hit) ? hit : null;
+        }
 
         public Promotion? EmployerOf(Fighter f)
         {
@@ -117,7 +139,7 @@ namespace DefyMma.Core.Game
             return c == null ? null : PromotionById(c.PromotionId);
         }
 
-        public IEnumerable<Fighter> Roster(Promotion p) => p.Contracts.Select(c => Pros.First(f => f.Id == c.FighterId));
+        public IEnumerable<Fighter> Roster(Promotion p) => p.Contracts.Select(c => FighterById(c.FighterId)!);
 
         public List<Fighter> Rankings(Promotion p, WeightClass wc) =>
             Roster(p).Where(f => f.WeightClass == wc).OrderByDescending(f => f.Elo).ToList();
@@ -141,6 +163,7 @@ namespace DefyMma.Core.Game
         public string Release(Fighter f)
         {
             int n = Player.Contracts.RemoveAll(c => c.FighterId == f.Id);
+            Touch();
             if (n > 0)
                 foreach (var (friend, _) in Friends(f).Where(x => EmployerOf(x.f)?.IsPlayer == true))
                     Remember(friend, MemoryKind.Snub, $"releasing their friend {f.FullName}", friend.Has(Trait.Loyal) ? -8 : -4);
@@ -227,10 +250,13 @@ namespace DefyMma.Core.Game
             return (hype + 3) * stakes * (1 + HeatBetween(a, b) / 100);
         }
 
-        public double CardDraw(FightNight e)
+        public double CardDraw(FightNight e) => CardDraw(e, false);
+
+        /// <summary>What the card sells. Advertised = as announced, including bouts that later fell off (tickets are sold in advance).</summary>
+        public double CardDraw(FightNight e, bool advertised)
         {
             double total = 0;
-            var live = e.Bouts.Where(b => !b.Cancelled).ToList();
+            var live = e.Bouts.Where(b => advertised || !b.Cancelled).ToList();
             for (int i = 0; i < live.Count; i++)
             {
                 double weight = live[i].Segment == CardSegment.MainCard ? (i == 0 ? 1.0 : i == 1 ? 0.6 : 0.3)
@@ -241,6 +267,15 @@ namespace DefyMma.Core.Game
         }
 
         private double RepFactor(Promotion p) => 0.5 + p.Reputation / 100.0;
+
+        /// <summary>A card needs this many fights that actually happen to earn its full TV fee.</summary>
+        public const int FullCardBouts = 4;
+
+        /// <summary>How fast ticket demand falls with price. A hot card holds its price better, but only so far.</summary>
+        private static double TicketSensitivity(double draw) => 21 + Math.Min(draw, 140) * 0.3;
+
+        /// <summary>Chance that a beats c, from Elo.</summary>
+        public double WinChance(Fighter a, Fighter c) => 1 / (1 + Math.Pow(10, (c.Elo - a.Elo) / 400));
 
         public long TvRightsPerEvent(Promotion p) => 20_000 + (long)p.Reputation * p.Reputation * 25;
 
@@ -253,28 +288,52 @@ namespace DefyMma.Core.Game
             var f = new Finances();
             double draw = CardDraw(e) * luck;
             var live = e.Bouts.Where(b => !b.Cancelled).ToList();
+            // Tickets are sold on the card as announced. Bouts that fall off cost refunds, not the presale.
+            double sold = CardDraw(e, true) * luck;
 
             double market = Competition(e) * RegionDraw(e);
-            double demand = (1_000 + draw * 80) * RepFactor(p) * market * Math.Exp(-e.TicketPrice / (25 + Math.Min(draw, 150) * 0.5));
+            // Nobody buys a ticket to an empty cage: the walk-up crowd scales with how many fights are on the card.
+            double baseCrowd = 170 * Math.Min(6, e.Bouts.Count);
+            double demand = (baseCrowd + sold * 80) * RepFactor(p) * market * Math.Exp(-e.TicketPrice / TicketSensitivity(sold));
             f.Attendance = (int)Math.Min(e.Venue.Capacity, demand);
             f.Gate = (long)f.Attendance * e.TicketPrice;
+            if (live.Count == 0) f.Refunds = f.Gate;
+            else if (sold > 0 && draw < sold)
+            {
+                // Fans who came for the fights that fell off want their money back; losing the main event stings most.
+                double lost = 1 - draw / sold;
+                f.Refunds = (long)(f.Gate * lost * 0.6);
+                if (e.Bouts.Count > 0 && e.Bouts[0].Cancelled) f.Refunds = Math.Max(f.Refunds, f.Gate / 6);
+            }
 
             if (e.Ppv && live.Count > 0)
             {
                 var main = live[0];
                 double mainDraw = BoutDraw(FighterById(main.AId)!, FighterById(main.BId)!, main.TitleFight) * luck;
                 // PPV is a star's game: buys follow the main event's draw squared, and a big name promotion sells far more.
-                double repK = p.Reputation / 100.0;
-                f.PpvBuys = (long)((Math.Pow(mainDraw, 1.7) + draw * 5) * Math.Pow(repK, 4) * 70 * (market < 1 ? 0.8 : 1) * Math.Exp(-(e.PpvPrice - 50) / 40.0));
+                // Reach grows with reputation, slowly in the middle and fast at the top: a mid-size promotion shouldn't print money, a giant should.
+                double repK = 0.0625 * Math.Pow(p.Reputation / 50.0, 3.5);
+                f.PpvBuys = (long)((Math.Pow(mainDraw, 1.7) + draw * 5) * repK * 35 * (market < 1 ? 0.8 : 1) * Math.Exp(-(e.PpvPrice - 50) / 40.0));
                 f.PpvRevenue = (long)(f.PpvBuys * e.PpvPrice * 0.5);
+                // Stars in the main event take PPV points: up to 15% of the PPV money each, by how famous they are.
+                foreach (var id in new[] { main.AId, main.BId })
+                {
+                    var star = FighterById(id)!;
+                    double points = Math.Max(0, Math.Min(0.15, (star.Hype - 50) / 250.0));
+                    f.PpvPoints += (long)(f.PpvRevenue * points);
+                }
             }
-            // Prelims fill broadcast hours: a little more TV and sponsor money for each.
+            // Prelims fill broadcast hours: a little more TV and sponsor money for each. Broadcasters pay for a
+            // full card: fewer than four fights that actually happen and the fee is cut pro rata; none, and it's zero.
             int prelims = Math.Min(6, live.Count(b => b.Segment != CardSegment.MainCard));
-            long tv = TvMoney(p, draw);
+            double broadcast = Math.Min(1.0, live.Count / (double)FullCardBouts);
+            long tv = (long)(TvMoney(p, draw) * broadcast);
             f.TvRights = tv + prelims * tv / 25;
             // Local ads and banners, plus whatever brand deals the promotion has signed.
-            f.Sponsors = p.IsPlayer ? 1_000 + (long)(draw * 120) + prelims * 300 + SponsorMoney(e, f, false) : 5_000 + (long)(draw * 400) + prelims * 1_000;
-            f.Merch = f.Attendance * 6L + f.PpvBuys / 2;
+            if (live.Count == 0) f.Sponsors = 0;
+            // Walk-up banner money from local businesses only starts once local brands take you seriously.
+            else f.Sponsors = p.IsPlayer ? (TierReached(SponsorTiers, Proven()) > 0 ? 1_000 + (long)(draw * 120) + prelims * 300 : 0) + SponsorMoney(e, f, false) : 5_000 + (long)(draw * 400) + prelims * 1_000;
+            f.Merch = live.Count == 0 ? 0 : (long)((f.Attendance - f.Refunds / Math.Max(1, e.TicketPrice)) * 6L) + f.PpvBuys / 2;
 
             foreach (var b in live)
             {
@@ -283,7 +342,12 @@ namespace DefyMma.Core.Game
                 f.Purses += (ca?.ShowPurse ?? 0) + (cb?.ShowPurse ?? 0) + b.ExtraA + b.ExtraB;
                 int winA = (ca?.WinBonus ?? 0) + b.ExtraWinA, winB = (cb?.WinBonus ?? 0) + b.ExtraWinB;
                 int w = winnerOf == null ? -2 : winnerOf(b);
-                if (w == -2) f.WinBonuses += (winA + winB) / 2;
+                if (w == -2)
+                {
+                    // Projection: weight each bonus by that fighter's chance of winning.
+                    double pa = WinChance(FighterById(b.AId)!, FighterById(b.BId)!);
+                    f.WinBonuses += (long)(winA * pa + winB * (1 - pa));
+                }
                 else if (w == 0) f.WinBonuses += winA;
                 else if (w == 1) f.WinBonuses += winB;
             }
@@ -331,6 +395,7 @@ namespace DefyMma.Core.Game
             InboxWeek();
             PeopleWeek();
             FightWeekPress();
+            foreach (var e in Upcoming.Where(x => !x.FightWeekChecked && x.Week - Week == 1).ToList()) FightWeekInjuries(e, true);
             foreach (var e in Events.Where(x => !x.Done && x.Week <= Week).ToList()) RunEvent(e);
 
             // Rival promotions announce their cards two weeks out, so the press can cover them.
@@ -358,7 +423,8 @@ namespace DefyMma.Core.Game
             foreach (var f in Pros)
             {
                 int cap = (int)HypeCeiling(f);
-                if (f.Hype > cap) f.Hype = Math.Max(cap, f.Hype - Math.Max(1, (int)Math.Round((f.Hype - cap) * 0.1)));
+                // Hype above what the audience supports fades fast, and never runs more than a little past it.
+                if (f.Hype > cap) f.Hype = Math.Min(cap + HypeOvershoot, Math.Max(cap, f.Hype - Math.Max(1, (int)Math.Round((f.Hype - cap) * 0.25))));
             }
         }
 
@@ -372,7 +438,7 @@ namespace DefyMma.Core.Game
                     // Bitter fighters are already listening to other offers.
                     if (p.IsPlayer && f.Persona.Morale < 30) _unhappy.Add(f.Id);
                     if (p.IsPlayer)
-                        Say($"{f.FullName}'s contract is up. You have {ContractGraceWeeks} weeks to re-sign them before they hit free agency. Their agent wants ${Agents.AskingShow(f, IsChampion(f)):N0} to show.", true);
+                        Say($"{f.FullName}'s contract is up. You have {ContractGraceWeeks} weeks to re-sign them before they hit free agency. Their agent wants ${AskFor(f, PreferredLength(f)):N0} to show.", true);
                     OpenEndingDeal(f, p, c);
                 }
 
@@ -384,13 +450,15 @@ namespace DefyMma.Core.Game
             OpenFreeAgents();
 
             // AI promotions fill holes from whoever is left in free agency.
+            // Each rival checks one division a week and fills it if it's short, so rosters don't wither as people retire.
             foreach (var p in Promotions.Where(p => !p.IsPlayer))
             {
-                if (!_rng.Chance(0.25)) continue;
+                if (!_rng.Chance(0.6)) continue;
                 var wc = (WeightClass)_rng.Range(0, 8);
                 if (Rankings(p, wc).Count >= p.RosterTarget) continue;
-                var fa = FreeAgents.Where(f => f.WeightClass == wc && MarketFor(f) == null && !Referrals.Any(x => x.FighterId == f.Id)).OrderByDescending(f => f.Elo).FirstOrDefault();
-                if (fa != null && fa.Attributes.Overall >= 50)
+                var fa = FreeAgents.Where(f => f.WeightClass == wc && f.Age < 36 && MarketFor(f) == null && !Referrals.Any(x => x.FighterId == f.Id))
+                    .OrderByDescending(f => f.Attributes.Overall + Math.Max(0, 26 - f.Age) * 0.6).FirstOrDefault();
+                if (fa != null && fa.Attributes.Overall >= 46)
                 {
                     SignAtAsking(fa, p);
                     if (fa.Hype >= 40) Say($"{p.Name} signed free agent {fa.FullName}.", false);
@@ -444,28 +512,88 @@ namespace DefyMma.Core.Game
 
         // ------------------------------------------------------------------ fight night
 
+        /// <summary>
+        /// Camp injuries in the last week before a card. On the player's card a lost main event comes with a
+        /// call to make: move the next fight up, or bring in a short-notice replacement.
+        /// </summary>
+        private void FightWeekInjuries(FightNight e, bool warn)
+        {
+            e.FightWeekChecked = true;
+            foreach (var b in e.Bouts.ToList())
+                foreach (var id in new[] { b.AId, b.BId })
+                {
+                    if (b.Cancelled || _hurtFighters.Contains(id)) continue;
+                    var f = FighterById(id)!;
+                    double risk = f.Has(Trait.InjuryProne) ? 0.1 : f.Has(Trait.Durable) ? 0.02 : 0.04;
+                    if (!_rng.Chance(risk)) continue;
+                    b.Cancelled = true;
+                    b.CancelReason = $"{f.FullName} pulled out injured";
+                    f.UnavailableUntilWeek = Week + _rng.Range(4, 13);
+                    if (!warn) continue;
+                    bool main = e.Bouts.IndexOf(b) == 0;
+                    Say($"FIGHT WEEK: {f.FullName} is hurt and out of {(main ? "the main event of " : "")}{e.Name}.", true);
+                    if (main) Decide(MainEventDecision(e, b, f));
+                }
+        }
+
+        private Decision MainEventDecision(FightNight e, Bout b, Fighter hurt)
+        {
+            var other = FighterById(b.AId == hurt.Id ? b.BId : b.AId)!;
+            var sub = Roster(Player).Where(x => x.WeightClass == b.WeightClass && x != hurt && x != other && Available(x, e.Week)
+                                               && !Upcoming.Any(u => u.Bouts.Any(y => !y.Cancelled && (y.AId == x.Id || y.BId == x.Id))))
+                .OrderByDescending(x => x.Elo).FirstOrDefault();
+            var next = e.Bouts.Skip(1).FirstOrDefault(x => !x.Cancelled);
+            var options = new List<string> { next == null ? "Run the card without it" : $"Move {FighterById(next.AId)!.LastName} vs {FighterById(next.BId)!.LastName} up to headline" };
+            int extra = 0;
+            if (sub != null)
+            {
+                extra = Agents.RoundMoney((ContractOf(sub.Id)?.ShowPurse ?? 0) * 0.5 + 1_000);
+                options.Add($"Short notice: {sub.FullName} steps in (+${extra:N0})");
+            }
+            return new Decision
+            {
+                Kind = "MainEvent", Title = $"{e.Name} has lost its main event", FighterIds = { hurt.Id }, ExpiresWeek = e.Week,
+                Text = $"{hurt.FullName} is out. Tickets were sold on that fight, so some fans will want refunds." +
+                       (sub != null ? $" {sub.FullName} ({sub.Record}) is cleared and could take the fight with {other.LastName} on a week's notice." : " Nobody on your roster is cleared to step in."),
+                Options = options, Default = 0,
+                Apply = o =>
+                {
+                    if (e.Done || !e.Bouts.Contains(b)) return "Too late: the card has run.";
+                    if (o == 1 && sub != null && Available(sub, e.Week))
+                    {
+                        if (b.AId == hurt.Id) { b.AId = sub.Id; b.ExtraA = extra; } else { b.BId = sub.Id; b.ExtraB = extra; }
+                        b.Cancelled = false; b.CancelReason = "";
+                        // A title can't change hands without the champion in the cage.
+                        bool champOut = b.TitleFight && IsChampion(hurt);
+                        if (champOut) b.TitleFight = false;
+                        return $"{sub.LastName} takes the fight on short notice. The main event is saved{(champOut ? ", but with the champion out it's no longer for the belt" : "")}.";
+                    }
+                    // Move the lost fight to the bottom so the next one headlines.
+                    e.Bouts.Remove(b); e.Bouts.Add(b);
+                    Reorder(e);
+                    return next == null ? "The card goes ahead without it." : $"{FighterById(next.AId)!.LastName} vs {FighterById(next.BId)!.LastName} is your new main event.";
+                },
+            };
+        }
+
         private void RunEvent(FightNight e)
         {
             var p = PromotionById(e.PromotionId);
             e.Done = true;
             p.EventsHeld++;
 
-            // Fight week: someone always gets hurt in camp.
-            foreach (var b in e.Bouts)
-            {
+            // Fight week: someone always gets hurt in camp. The player's cards rolled this a week out.
+            if (!e.FightWeekChecked) FightWeekInjuries(e, false);
+            foreach (var b in e.Bouts.Where(b => !b.Cancelled))
                 foreach (var id in new[] { b.AId, b.BId })
-                {
-                    var f = FighterById(id)!;
-                    double risk = f.Has(Trait.InjuryProne) ? 0.1 : f.Has(Trait.Durable) ? 0.02 : 0.04;
-                    if (_hurtFighters.Remove(f.Id)) risk = 1; // the injury didn't hold up
-                    if (!b.Cancelled && _rng.Chance(risk))
+                    if (_hurtFighters.Remove(id) && !b.Cancelled)
                     {
+                        // The injury they fought through didn't hold up.
+                        var f = FighterById(id)!;
                         b.Cancelled = true;
                         b.CancelReason = $"{f.FullName} pulled out injured";
                         f.UnavailableUntilWeek = Week + _rng.Range(4, 13);
                     }
-                }
-            }
 
             var live = e.Bouts.Where(b => !b.Cancelled).ToList();
             foreach (var b in live)
@@ -488,7 +616,6 @@ namespace DefyMma.Core.Game
 
             Recap(p, e);
             e.Finances = Money(e, _rng.Range(0.9, 1.1), b => b.Result?.Winner ?? -1);
-            if (e.Bouts.Count > 0 && e.Bouts[0].Cancelled) e.Finances.Refunds = e.Finances.Gate / 6;
             if (p.IsPlayer)
             {
                 long projected = SponsorMoney(e, e.Finances, false);
@@ -497,6 +624,7 @@ namespace DefyMma.Core.Game
             }
 
 
+            if (!p.IsPlayer) RivalReputation(p, e, live);
             if (p.IsPlayer)
             {
                 p.Money += e.Finances.Profit;
@@ -530,6 +658,7 @@ namespace DefyMma.Core.Game
             double k = 40 * (r.IsFinish ? 1.25 : 1);
             a.Elo += k * (scoreA - expA);
             c.Elo -= k * (scoreA - expA);
+            Touch();
 
             foreach (var (f, i) in new[] { (a, 0), (c, 1) })
             {
@@ -572,12 +701,45 @@ namespace DefyMma.Core.Game
             CoachCredit(c, r.Winner == 1, b.TitleFight);
         }
 
+        /// <summary>Average overall of the fighters on the main card (top five bouts that happened), headliners weighted more.</summary>
+        private double CardQuality(List<Bout> live)
+        {
+            var main = live.Where(b => b.Segment == CardSegment.MainCard).Take(5).ToList();
+            if (main.Count == 0) main = live.Take(2).ToList();
+            double sum = 0, weight = 0;
+            for (int i = 0; i < main.Count; i++)
+            {
+                double w = i == 0 ? 2 : i == 1 ? 1.5 : 1;
+                sum += w * (FighterById(main[i].AId)!.Attributes.Overall + FighterById(main[i].BId)!.Attributes.Overall) / 2.0;
+                weight += w;
+            }
+            return sum / weight;
+        }
+
+        /// <summary>
+        /// Rival promotions' names move too, slowly: toward where they started, adjusted for the quality of
+        /// their cards against their usual level, and they lose ground when the player outgrows them.
+        /// </summary>
+        private void RivalReputation(Promotion p, FightNight e, List<Bout> live)
+        {
+            if (live.Count == 0) { p.ReputationExact -= 1; p.Reputation = (int)Math.Round(p.ReputationExact); return; }
+            if (p.BaseQuality == 0) p.BaseQuality = CardQuality(live);
+            p.BaseQuality = p.BaseQuality * 0.97 + CardQuality(live) * 0.03;
+            double quality = CardQuality(live) - p.BaseQuality;
+            double target = p.StartReputation + quality * 1.5 + (Roster(p).Count() - p.RosterTarget * 8) * 0.25;
+            if (Player.Reputation > p.ReputationExact) target -= Math.Min(8, (Player.Reputation - p.ReputationExact) * 0.3);
+            p.ReputationExact += (target - p.ReputationExact) * 0.05;
+            p.ReputationExact = Math.Max(5, Math.Min(98, p.ReputationExact));
+            p.Reputation = (int)Math.Round(p.ReputationExact);
+        }
+
         private void UpdateReputation(Promotion p, FightNight e, List<Bout> live)
         {
-            if (live.Count == 0) { p.Reputation = Math.Max(0, p.Reputation - 3); return; }
-            double avgOvr = live.SelectMany(b => new[] { b.AId, b.BId }).Average(id => FighterById(id)!.Attributes.Overall);
+            if (live.Count == 0) { p.Reputation = Math.Max(0, p.Reputation - 6); return; }
+            // The fights people paid for set your name: the main card counts, prelims are where prospects learn.
+            double avgOvr = CardQuality(live);
             // Running regular, well-matched shows earns a new promotion some standing of its own.
-            double target = Math.Max(5, Math.Min(100, (avgOvr - 38) * 2 + (p.IsPlayer ? Math.Min(8, p.EventsHeld * 0.4) : 0)));
+            double target = Math.Max(5, Math.Min(100, (avgOvr - 42) * 2 + (p.IsPlayer ? Math.Min(8, p.EventsHeld * 0.4) : 0)));
             int finishes = live.Count(b => b.Result!.IsFinish);
             double change = (target - p.Reputation) * 0.12 + finishes * 0.4
                             + (e.Finances!.Attendance >= e.Venue.Capacity * 0.95 ? 1 : 0)
