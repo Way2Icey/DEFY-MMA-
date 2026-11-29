@@ -208,6 +208,34 @@ details.more summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px
 @keyframes in{from{opacity:0;transform:translateY(4px)}}
 @media(prefers-reduced-motion:reduce){.ln{animation:none}#dots *{transition:none!important}}
 @media(max-width:480px){.hud{grid-template-columns:minmax(0,1fr) 110px minmax(0,1fr)}.oct{width:110px;height:110px}.trow{grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);font-size:14px}.adv,.sum{padding-left:0}.ln{grid-template-columns:52px minmax(0,1fr)}.arow{grid-template-columns:100px minmax(0,1fr) 28px}}
+
+/* results: every card you've run, and bold winners */
+.evcs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(250px,300px);gap:12px;overflow-x:auto;padding:2px 2px 10px;scroll-snap-type:x proximity}
+.evc{display:grid;gap:6px;align-content:start;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:0;scroll-snap-align:start;font-weight:500}
+.evc.on{background:var(--panel2);border-color:var(--red);box-shadow:inset 0 0 0 1px var(--red);color:var(--ink)}
+.evc-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.evc-top b{font:400 19px var(--display);letter-spacing:.02em}
+.evc-main{font-size:14px;line-height:1.35}
+.mb{display:inline-block;font:700 12px var(--cond);letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);white-space:nowrap;vertical-align:1px}
+.mb.ko{background:var(--red);border-color:var(--red);color:#fff}.mb.sub{background:var(--blue);border-color:var(--blue);color:#fff}.mb.dec{color:var(--ink)}.mb.draw{color:var(--mute)}
+.res{display:grid;gap:6px}
+.res-w{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.res-n{font:400 24px/1.1 var(--display);letter-spacing:.02em}.res-n.win{color:var(--gold)}
+.res-v{font:600 13px var(--body);color:var(--mute);text-transform:uppercase;letter-spacing:.08em}
+.res-l{font:600 17px var(--body);color:var(--mute)}
+.res-m{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+.res.off .res-n{color:var(--mute);text-decoration:line-through}
+.item.rb{align-items:start}
+/* gyms */
+.gbest{padding:0 16px;font-size:14px}.gbest b{color:var(--gold)}
+/* calendar */
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(200px,100%),1fr));gap:10px}
+.calw{display:grid;gap:8px;align-content:start;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;min-height:118px;font-weight:500}
+.calw-d{display:flex;justify-content:space-between;align-items:baseline;gap:6px}.calw-d b{font:400 22px var(--display);letter-spacing:.02em}
+.calw-ev{display:grid;gap:2px}.calw-ev b{font-size:16px}
+.calw.mine{border-color:var(--red);background:color-mix(in srgb,var(--red) 12%,var(--panel))}
+.calw.open .calw-book{color:var(--mute);font-weight:600}.calw.open:hover .calw-book{color:var(--ink)}
+.calw.past{opacity:.55}
+.calw-riv{display:flex;flex-wrap:wrap;gap:2px}
 </style>
 <style>
 .boot{min-height:70vh;display:grid;place-items:center;text-align:center}
@@ -658,7 +686,7 @@ details.pbp .feed{min-height:0;max-height:480px;padding:4px 0}
   <div class="mgroup"><span class="k">Calendar</span><div class="mgrid"><button type="button" data-adv="1">Next week</button><button type="button" data-adv="4">Skip 4 weeks</button></div></div>
   <div class="mhubs">
     <div class="mgroup"><span class="k">HQ</span><div class="mgrid"><a href="#hq">Overview</a><a href="#inbox">Inbox <b class="badge inline" id="inboxBadge2" hidden></b></a><a href="#news">News</a></div></div>
-    <div class="mgroup"><span class="k">Fight night</span><div class="mgrid"><a href="#event">Book a card</a><a href="#results">Last results</a><a href="#stories">Stories and press</a></div></div>
+    <div class="mgroup"><span class="k">Fight night</span><div class="mgrid"><a href="#event">Book a card</a><a href="#calendar">Calendar</a><a href="#results">Results</a></div></div>
     <div class="mgroup"><span class="k">Fighters</span><div class="mgrid"><a href="#roster">My roster</a><a href="#fa">Free agents</a><a href="#market">Contract watch</a><a href="#coaches">Coaches</a></div></div>
     <div class="mgroup"><span class="k">Scouting</span><div class="mgrid"><a href="#prospects">Prospects</a><a href="#scouts">Scouts</a><a href="#camps">Gyms</a></div></div>
     <div class="mgroup"><span class="k">The sport</span><div class="mgrid"><a href="#legacy">Legacy</a><a href="#rankings">Rankings</a><a href="#belts">Belts</a><a href="#world">Promotions</a><a href="#retired">Retired</a></div></div>
@@ -868,7 +896,7 @@ function firstSteps(){
     ['Growing','Bigger rooms, pay-per-view and more divisions. Reputation unlocks each one.',[
       [S.reputation>=S.theaterAt,`Reach reputation ${S.theaterAt} for the Theater`,'Reputation follows the quality of your fighters, finishes and full houses. Sign better fighters as money allows.','fa','Sign fighters'],
       [S.belts.length>=2,'Own a second belt','A second division means more title fights and a deeper card.','belts','Belts'],
-      [S.reputation>=S.ppvAt,`Reach reputation ${S.ppvAt} for pay-per-view`,'PPV is where stars make real money. A heated main event between two famous fighters sells the most.','stories','Stories'],
+      [S.reputation>=S.ppvAt,`Reach reputation ${S.ppvAt} for pay-per-view`,'PPV is where stars make real money. A heated main event between two famous fighters sells the most.','news','News'],
       [S.reputation>=S.arenaAt,`Reach reputation ${S.arenaAt} for an arena`,'Arenas hold 14,000. Only book one when the card can fill it: check projected profit first.','event','Fight night'],
     ]],
   ];
@@ -933,10 +961,18 @@ function hqLegacy(){
 }
 function vNews(){
   const show=pref('newsShow',''),qq=pref('newsQ','');
-  const l=S.news.filter(n=>(show!=='imp'||n.important)&&(show!=='mine'||has(n.text,S.name))&&has(n.text,qq));
-  app.innerHTML=head('News','The last 60 things that happened in the world.')+bar(dd('newsShow','Show',[['','Everything'],['imp','Headlines only'],['mine','Mentions '+S.name]],''),searchBox('newsQ','Fighter, promotion, title...'))+
-    (l.length?`<section class="card news">${l.map(n=>`<div class="n ${n.important?'imp':''}"><time>${esc(n.label)}</time><p>${esc(n.text)}</p></div>`).join('')}</section>`:empty('Nothing matches.'));
+  let press=[];try{press=call('PressList',show==='press')}catch(e){}
+  const kl=k=>k.replace('PressConference','Press conference').replace('WeighIn','Weigh-ins');
+  const items=[
+    ...S.news.filter(n=>show!=='press'&&(show!=='imp'||n.important)&&(show!=='mine'||has(n.text,S.name))&&has(n.text,qq)).map(n=>({label:n.label,html:`<p>${esc(n.text)}</p>`,imp:n.important,ord:wkOrd(n.label)})),
+    ...(show===''||show==='press'?press.filter(x=>has(x.headline,qq)).map(x=>({label:x.label,imp:x.mine,ord:wkOrd(x.label)+0.5,html:`<div><span class="pill">${esc(kl(x.kind))}</span> <button class="link" data-press="${x.id}" style="text-align:left">${esc(x.headline)}</button>${openPress===x.id?`<div class="report">${x.body.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:''}</div>`})):[]),
+  ].sort((a,b)=>b.ord-a.ord);
+  app.innerHTML=head('News','What happened in the world: results, storylines, signings, and what the press is writing.')+bar(dd('newsShow','Show',[['','Everything'],['imp','Headlines only'],['mine','Mentions '+S.name],['press','Press only']],''),searchBox('newsQ','Fighter, promotion, title...'))+
+    (items.length?`<section class="card news">${items.map(n=>`<div class="n ${n.imp?'imp':''}"><time>${esc(n.label)}</time>${n.html}</div>`).join('')}</section>`:empty('Nothing matches.'));
+  app.querySelectorAll('[data-press]').forEach(x=>x.onclick=()=>{openPress=openPress===+x.dataset.press?null:+x.dataset.press;rerender()});
 }
+// "Y2 W14" as a number to sort by.
+function wkOrd(l){const m=/Y(\d+) W(\d+)/.exec(l||'');return m?(+m[1])*52+(+m[2]):0}
 
 /* ---------- scouts ---------- */
 function vScouts(){
@@ -958,9 +994,15 @@ function vCamps(){
   const camps=call('Gyms','');
   const refs=call('Referrals');
   const countries=[...new Set(camps.map(c=>c.country))].sort(),styles=[...new Set(camps.map(c=>c.style))].sort();
-  const co=pref('campCountry',''),st=pref('campStyle',''),so=pref('campSort','rel'),qq=pref('campQ',''),show=pref('campShow','');
-  const SORT={rel:['Relationship',c=>-c.relationship],coach:['Coaching',c=>-c.rate],country:['Country',c=>c.country+c.name],name:['Name',c=>c.name],kids:['Most kids',c=>-c.kids],cost:['Cheapest to sponsor',c=>c.rate]};
-  const list=sortBy(camps.filter(c=>(!co||c.country===co)&&(!st||c.style===st)&&has(c.name,qq)&&(!show||(show==='mine'?c.sponsoring:show==='rival'?c.rivals.length:c.relationship>=25))),SORT,so);
+  const co=pref('campCountry',''),st=pref('campStyle',''),so=pref('campSort','spec'),qq=pref('campQ',''),show=pref('campShow',''),bw=pref('campWc','');
+  const bs=c=>c.best?c.best.score:0;
+  const SORT={spec:['Specialty, then strongest',c=>c.style+String(999-bs(c)).padStart(3,'0')],wc:['Weight class, then strongest',c=>(c.best?String(WC.indexOf(c.best.weightClass)):'9')+String(999-bs(c)).padStart(3,'0')],best:['Strongest kids',c=>-bs(c)],rel:['Relationship',c=>-c.relationship],coach:['Coaching',c=>-c.rate],country:['Country',c=>c.country+c.name],name:['Name',c=>c.name],kids:['Most kids',c=>-c.kids],cost:['Cheapest to sponsor',c=>c.rate]};
+  const list=sortBy(camps.filter(c=>(!co||c.country===co)&&(!st||c.style===st)&&(!bw||(c.best&&c.best.weightClass===bw))&&has(c.name,qq)&&(!show||(show==='mine'?c.sponsoring:show==='rival'?c.rivals.length:c.relationship>=25))),SORT,so);
+  // Grouped under a heading when sorted by specialty or weight class, so "the BJJ gyms" or "the best lightweight gyms" read at a glance.
+  const groupKey=so==='spec'?(c=>c.style):so==='wc'?(c=>c.best?wcName(c.best.weightClass):'No kids yet'):null;
+  const shown=list.slice(0,60);
+  const gymGrid=rows=>`<div class="fcards">${rows.map(gymCard).join('')}</div>`;
+  const gymBody=groupKey?[...new Set(shown.map(groupKey))].map(k=>`<section class="wcgroup"><h2>${esc(k)} <span class="muted small">${shown.filter(c=>groupKey(c)===k).length}</span></h2>${gymGrid(shown.filter(c=>groupKey(c)===k))}</section>`).join(''):gymGrid(shown);
   const mine=camps.filter(c=>c.sponsoring);
   app.innerHTML=head('Gyms','Gyms and youth camps around the world. Sponsor a gym to put your name on the wall. As the relationship grows, coaches tip you off about kids, and gyms that treat you like family send you fighters.')+`
   ${refs.length?`<section class="card"><h2>Fighters gyms sent you</h2><p class="muted small" style="margin:0">They'll sign with you for about 20% less while the offer lasts.</p>
@@ -970,9 +1012,8 @@ function vCamps(){
       :'<p class="muted" style="margin:0">None yet. Pick a gym below and open it to sponsor it.</p>'}
     <div class="tiers small"><span><b>Friendly</b> (25+): coach tips about kids</span><span><b>Close</b> (50+): more tips</span><span><b>Family</b> (75+): they send you fighters</span></div>
   </section>`+
-  bar(dd('campShow','Show',[['','Every gym'],['mine','Sponsored by you'],['warm','Friendly or better'],['rival','Close to a rival']],''),dd('campCountry','Country',[['','All countries'],...countries.map(c=>[c,c])],''),dd('campStyle','Teaches',[['','Any style'],...styles.map(c=>[c,c])],''),dd('campSort','Sort by',sortOpts(SORT),'rel'),searchBox('campQ','Gym name'))+
-  `<div class="between" style="justify-content:flex-end">${viewSeg('campView')}</div>`+
-  (list.length&&pref('campView','cards')==='cards'?`<div class="fcards">${list.slice(0,60).map(gymCard).join('')}</div>${list.length>60?`<p class="muted small">Showing 60 of ${list.length}. Filter to narrow it down.</p>`:''}`:list.length?`<section class="card"><div class="tbl"><table><thead><tr><th class="l">Gym</th><th class="l">Country</th><th class="l">Teaches</th><th class="l">Coaching</th><th class="l">With you</th><th class="l">Close to</th><th>Going rate</th><th>Kids</th></tr></thead><tbody>
+  bar(dd('campShow','Show',[['','Every gym'],['mine','Sponsored by you'],['warm','Friendly or better'],['rival','Close to a rival']],''),dd('campCountry','Country',[['','All countries'],...countries.map(c=>[c,c])],''),dd('campStyle','Specialty',[['','Any specialty'],...styles.map(c=>[c,c])],''),dd('campWc','Best weight class',[['','Any class'],...WC.map(w=>[w,wcName(w)])],''),dd('campSort','Sort by',sortOpts(SORT),'spec'),searchBox('campQ','Gym name'))+
+    (list.length?`${gymBody}${list.length>60?`<p class="muted small">Showing 60 of ${list.length}. Filter to narrow it down.</p>`:''}`:list.length?`<section class="card"><div class="tbl"><table><thead><tr><th class="l">Gym</th><th class="l">Country</th><th class="l">Teaches</th><th class="l">Coaching</th><th class="l">With you</th><th class="l">Close to</th><th>Going rate</th><th>Kids</th></tr></thead><tbody>
   ${list.map(c=>`<tr class="click" data-camp="${esc(c.id)}" tabindex="0"><td class="l"><b>${esc(c.name)}</b>${c.sponsoring?' <span class="pill gold">Sponsored</span>':''}</td><td class="l">${esc(c.country)}</td><td class="l">${esc(c.style)}</td><td class="l">${esc(c.coaching)}</td><td class="l">${esc(c.label)}</td><td class="l">${c.rivals.map(r=>`<span class="pill">${esc(r)}</span>`).join('')||'<span class="muted">Nobody</span>'}</td><td>${money(c.rate)}/wk</td><td>${c.kids}</td></tr>`).join('')}
   </tbody></table></div></section>`:empty('No gyms match.'));
 }
@@ -1018,8 +1059,9 @@ function gymCard(c){
       <div class="fc-top"><div class="fc-mono y" aria-hidden="true">${esc(initials(c.name))}</div>
         <div class="fc-who"><div class="fc-name">${esc(c.name)}</div><div class="muted small">${esc(c.city?c.city+', ':'')}${esc(c.country)}</div></div>
         <div class="fc-ovr" title="Overall: mostly coaching, plus how many kids train there"><b>${c.ovr}</b><span>OVR</span></div></div>
-      <div class="fc-sub"><span class="fc-style">${esc(c.style)}</span><span class="fc-wc">${c.kids} kids &middot; ${esc(c.coaching)} coaching</span></div>
+      <div class="fc-sub"><span class="fc-style">${esc(c.style)} specialists</span><span class="fc-wc">${c.kids} kids &middot; ${esc(c.coaching)} coaching</span></div>
     </div>
+    <div class="gbest">${c.best?`<span class="k">Best at</span> <b>${esc(wcName(c.best.weightClass))}</b> <span class="muted small">${c.best.kids} kid${c.best.kids===1?'':'s'} there</span>`:'<span class="muted small">No kids training here yet</span>'}</div>
     <div class="fc-tags">${c.sponsoring?'<span class="pill gold">Sponsored by you</span>':''}${c.rivals.length?c.rivals.map(r=>`<span class="pill bad">Close to ${esc(r)}</span>`).join(''):'<span class="pill hid">No rival ties</span>'}</div>
     <div class="fc-meters">${xmeter('Coaching',c.quality,'blue')}${xmeter('With you',c.relationship,tiers)}</div>
     <div class="muted small">${esc(c.label)}${c.relationship>=75?': they send you fighters.':c.relationship>=50?': plenty of tips about kids.':c.relationship>=25?': the coach tips you off about kids.':'. Sponsor them to build a relationship.'}</div>
@@ -1073,11 +1115,10 @@ function vCamp(id){
   const c=call('Camp',id,DEV);if(c.error){app.innerHTML=`<p class="err">${esc(c.error)}</p>`;return}
   const l=kidFilter(c.kids,'campKid');
   app.innerHTML=`<button class="link" data-go="camps" style="justify-self:start">Back to gyms</button>`+head(c.name,`${esc(c.city)}, ${esc(c.country)}. Teaches ${esc(c.style)}. Coaching: ${esc(c.coaching)}.${c.scout?' Your scout here: '+esc(c.scout)+'.':' None of your scouts are here.'}`)+sponsorPanel(c)+kidControls(c.kids,'campKid')+
-    `<div class="between" style="justify-content:flex-end">${viewSeg('campKidView')}</div>`+
     (l.length?kidList(l,'campKidView'):empty(c.kids.length?'No kids match these filters.':'No kids seen here yet. Send a scout.'));
   wireSponsor(c);
 }
-function kidList(rows,key){return pref(key,'cards')==='cards'?`<div class="fcards">${rows.map(kidCard).join('')}</div>`:`<section class="card">${kidTable(rows)}</section>`}
+function kidList(rows,key){return true?`<div class="fcards">${rows.map(kidCard).join('')}</div>`:`<section class="card">${kidTable(rows)}</section>`}
 function vProspects(){
   const p=call('Prospects',DEV);
   const signed=p.signed.map(x=>x.row),all=signed.concat(p.top.filter(k=>!signed.some(s=>s.id===k.id)));
@@ -1123,7 +1164,8 @@ function vKid(id){
 /* ---------- pros ---------- */
 const wr=f=>f.worldRank?`<span class="pill wr">#${f.worldRank}</span>`:'';
 const promoTag=f=>f.promotionShort?`<span class="pill">${esc(f.promotionShort)}</span>`:'<span class="pill hid">FA</span>';
-const viewSeg=key=>`<div class="seg" role="group" aria-label="View">${[['cards','Cards'],['table','Table']].map(([v,t])=>`<button type="button" data-tab="${key}" data-val="${v}" class="${pref(key,'cards')===v?'on':''}" aria-pressed="${pref(key,'cards')===v}">${t}</button>`).join('')}</div>`;
+// Lists are cards everywhere: no table switch.
+const viewSeg=()=>'';
 const formMini=f=>(f.recent||[]).slice().reverse().map(x=>`<i class="fr ${x.r==='W'?'w':x.r==='L'?'l':'d'}">${x.r}</i>`).join('');
 function proTable(rows,opts={}){
   return `<div class="tbl"><table><thead><tr><th class="l">Fighter</th><th>Age</th><th>Record</th><th class="l">Style</th>${opts.wc?'<th class="l">Class</th>':''}<th>OVR</th><th>Hype</th><th class="l">Form</th><th class="l">${opts.asking?'Asking':'Contract'}</th><th class="l">Status</th></tr></thead><tbody>
@@ -1139,7 +1181,7 @@ function vRoster(){
   const wc=pref('rosterWc',''),qq=pref('rosterQ','');
   const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&statusOk(f,pref('rosterSt',''))&&has(f.name,qq)),PRO_SORT,pref('rosterSort','ovr'));
   const groups=wc?[[wc,l]]:WC.map(w=>[w,l.filter(f=>f.weightClass===w)]).filter(g=>g[1].length);
-  const view=pref('rosterView','cards');
+  const view='cards';
   app.innerHTML=head('Roster',`${all.length} fighters under contract. Tap a fighter for their profile, contract talks and an exhibition fight.`)+wcTabs('rosterWc',{rows:all})+
     bar(dd('rosterSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','fights','name']),'ovr'),dd('rosterSt','Show',STATUS,''),searchBox('rosterQ','Fighter name'))+
     `<div class="between"><p class="muted small" style="margin:0">${l.length} of ${all.length} fighters</p>${viewSeg('rosterView')}</div>`+
@@ -1151,8 +1193,8 @@ function vFA(){
   const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&ageOk(f.age,pref('faAge',''))&&(pref('faMkt','')!=='market'||f.onMarket)&&has(f.name,pref('faQ',''))),PRO_SORT,pref('faSort','ovr'));
   app.innerHTML=head('Free agents','Unsigned pros. Agents price their fighter from ability, hype and record. Ones marked On market have rival bids already.')+wcTabs('faWc',{rows:all})+
     bar(dd('faSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','asking','name']),'ovr'),dd('faAge','Age',AGES,''),dd('faMkt','Show',[['','Everyone'],['market','Being bid on']],''),searchBox('faQ','Fighter name'))+
-    `<div class="between"><p class="muted small" style="margin:0">${l.length} of ${all.length} free agents${l.length>60&&pref('faView','cards')==='cards'?', best 60 shown':''}</p>${viewSeg('faView')}</div>`+
-    (!l.length?empty('Nobody matches these filters.'):pref('faView','cards')==='cards'?`<div class="fcards">${l.slice(0,60).map(fighterCard).join('')}</div>`:`<section class="card">${proTable(l,{wc:!wc,asking:true})}</section>`);
+    `<div class="between"><p class="muted small" style="margin:0">${l.length} of ${all.length} free agents${l.length>60?', best 60 shown':''}</p>${viewSeg('faView')}</div>`+
+    (!l.length?empty('Nobody matches these filters.'):true?`<div class="fcards">${l.slice(0,60).map(fighterCard).join('')}</div>`:`<section class="card">${proTable(l,{wc:!wc,asking:true})}</section>`);
 }
 // A fighter's card: who they are first, then the numbers, then how they've been doing lately.
 function formStrip(f){
@@ -1605,7 +1647,7 @@ const CORNERS=[['Adapt','Adapt'],['StayTheCourse','Stay the course'],['ProtectTh
 const SEGS=[['MainCard','Main card'],['Prelims','Prelims'],['EarlyPrelims','Early prelims']];
 const segName=x=>(SEGS.find(s=>s[0]===x)||[0,x])[1];
 const wkLabel=w=>`Year ${Math.floor(w/52)+1}, week ${w%52+1}`;
-let evNew=false,evMsg=null,openPurse=null,sureRemove=null,sureCancel=false;
+let BOOK_WEEK=null,evNew=false,evMsg=null,openPurse=null,sureRemove=null,sureCancel=false;
 // Weeks you can book: from 2 weeks out to half a year, minus weeks you already have a show.
 function weekOptions(taken,cur){
   const rivals={};try{call('PromotionsInfo').forEach(p=>{if(!p.isPlayer&&p.nextEventWeek!=null)(rivals[p.nextEventWeek]=rivals[p.nextEventWeek]||[]).push(p.short)})}catch(e){}
@@ -1621,7 +1663,7 @@ function bookForm(evs){
   const v=call('Venues');const taken=evs.map(e=>e.week);
   return `<section class="card form"><h2>Book a fight night</h2>
     <label><span class="k">Name (optional)</span><input type="text" id="bn" maxlength="60" placeholder="Leave blank for the next numbered event"></label>
-    <label><span class="k">Date</span><select id="bw">${weekOptions(taken,S.readyWeek>=S.week+2&&S.readyWeek<=S.week+26?Math.max(S.readyWeek,S.week+3):S.week+4)}</select></label>
+    <label><span class="k">Date</span><select id="bw">${weekOptions(taken,BOOK_WEEK!=null&&BOOK_WEEK>=S.week+2&&BOOK_WEEK<=S.week+26&&!taken.includes(BOOK_WEEK)?BOOK_WEEK:S.readyWeek>=S.week+2&&S.readyWeek<=S.week+26?Math.max(S.readyWeek,S.week+3):S.week+4)}</select></label>
     <p class="small ${S.readyWeek<0?'warnbar':'muted'}" style="margin:0">${S.readyWeek<0?'You don\'t have enough fighters for a 4-fight card yet. Sign a few more first.':S.readyWeek<=S.week+2?'Your roster can fill a 4-fight card on any date.':`Your fighters can fill a 4-fight card from ${esc(wkLabel(S.readyWeek))}. Earlier and some of them are still recovering.`}</p>
     ${venueCards(v,0,'bv')}
     <div class="steppers">${numStep('bt','Ticket price',40,5,250,5)}${numStep('bpp','PPV price',50,10,150,5,{disabled:!S.ppvUnlocked,hint:S.ppvUnlocked?'':'Needs reputation 45'})}</div>
@@ -1631,8 +1673,8 @@ function bookForm(evs){
 }
 function wireBook(){
   $('book').onclick=()=>{const r=act('BookOn',+$('bw').value,+(app.querySelector('input[name=bv]:checked')||{value:0}).value,+$('bt').value,$('bp').checked,+$('bpp').value,$('bn').value.trim());
-    if(r.error){toast(r.error);return}evNew=false;toast(`${r.name} booked for ${r.label}.`);refresh();vEvent()};
-  if($('bookx'))$('bookx').onclick=()=>{evNew=false;vEvent()};
+    if(r.error){toast(r.error);return}evNew=false;BOOK_WEEK=null;toast(`${r.name} booked for ${r.label}.`);refresh();vEvent()};
+  if($('bookx'))$('bookx').onclick=()=>{evNew=false;BOOK_WEEK=null;vEvent()};
 }
 function boutRow(b,c){
   const own=(S.belts||[]).includes(b.weightClass);
@@ -1800,13 +1842,36 @@ function wirePending(){
   if($('pdrop'))$('pdrop').onclick=()=>{act('DropBout');pending=null;vEvent()};
 }
 const whyList=xs=>xs&&xs.length?`<div class="why">${xs.map(x=>`<div class="${x.verdict>0?'good':x.verdict<0?'bad':'meh'}">${esc(x.text)}</div>`).join('')}</div>`:'';
+let RES_ID=null;
+// How a fight ended, as a coloured badge: knockouts red, submissions blue, decisions plain.
+function methodKind(m){m=String(m||'');return /draw/i.test(m)?'draw':/sub/i.test(m)&&!/decision/i.test(m)?'sub':/decision/i.test(m)?'dec':/KO|knock|stoppage|corner|doctor/i.test(m)?'ko':'dec'}
+function methodShort(m){const k=methodKind(m);return k==='ko'?(/TKO/i.test(m)?'TKO':/KO|knock/i.test(m)?'KO':'Stoppage'):k==='sub'?'Submission':k==='draw'?'Draw':/split/i.test(m)?'Split decision':/majority/i.test(m)?'Majority decision':'Decision'}
+function boutResult(w,l,method,round,time,opts={}){
+  if(opts.cancelled)return `<div class="res off"><div class="res-w"><span class="res-n">${esc(w)}</span> <span class="res-v">vs</span> <span class="res-l">${esc(l)}</span></div><div class="muted small">Cancelled${opts.reason?': '+esc(opts.reason):''}</div></div>`;
+  if(opts.draw)return `<div class="res"><div class="res-w"><span class="res-n">${esc(w)}</span> <span class="res-v">and</span> <span class="res-n">${esc(l)}</span> <span class="res-v">draw</span></div><div class="res-m"><span class="mb draw">Draw</span><span>${esc(method||'')}</span></div></div>`;
+  const k=methodKind(method);
+  return `<div class="res"><div class="res-w"><span class="res-n win">${esc(w)}</span> <span class="res-v">def.</span> <span class="res-l">${esc(l)}</span></div><div class="res-m"><span class="mb ${k}">${methodShort(method)}</span><span>${esc(method||'')}${round?`, round ${round}`:''}${time?` &middot; ${esc(time)}`:''}</span></div></div>`;
+}
+function evCard(e,on){
+  const m=e.main;
+  return `<button class="evc${on?' on':''}" data-res="${e.id}" aria-pressed="${on}"><span class="evc-top"><b>${esc(e.name)}</b><span class="muted small">${esc(e.label)}</span></span>
+    <span class="muted small">${esc(e.venue)} &middot; ${e.attendance.toLocaleString()} fans &middot; <span class="${e.profit>=0?'pos-n':'neg-n'}">${money(e.profit)}</span></span>
+    ${m?(m.cancelled?'':m.draw?`<span class="evc-main">${esc(m.a)} and ${esc(m.b)} drew</span>`:`<span class="evc-main"><b class="wname">${esc(m.winner)}</b> def. ${esc(m.loser)} <span class="mb ${methodKind(m.method)}">${methodShort(m.method)}${m.round?' R'+m.round:''}</span></span>`):''}
+    <span class="muted small">${e.bouts} fight${e.bouts===1?'':'s'}${e.finishes?` &middot; ${e.finishes} finish${e.finishes===1?'':'es'}`:''}${e.titles?` &middot; ${e.titles} title fight${e.titles===1?'':'s'}`:''}</span></button>`;
+}
 function vResults(){
-  const r=call('Results');
-  if(r.none){app.innerHTML=head('Results','You haven\'t held an event yet.');return}
+  const all=call('PastResults');
+  if(!all.length){app.innerHTML=head('Results','You haven\'t held an event yet.');return}
+  if(RES_ID!=null&&!all.some(e=>e.id===RES_ID))RES_ID=null;
+  const r=call('ResultsOf',RES_ID==null?-1:RES_ID);
   const m=r.money;
-  app.innerHTML=head(r.name+' results',`${esc(r.venue)}, week ${r.week}. Under each bout: the big moments, and what the game plans and corners actually did.`)+`
+  app.innerHTML=head('Results',`Every card you have run, newest first. Pick one to see the whole card.`)+`
+  <div class="evcs" role="group" aria-label="Your cards">${all.map(e=>evCard(e,e.id===r.id)).join('')}</div>
+  <div class="head" style="margin-top:6px"><div><h2 style="font-size:28px">${esc(r.name)}</h2><p>${esc(r.venue)} &middot; ${esc(r.label)}. Under each fight: the big moments, and what the game plans and corners actually did.</p></div></div>
   <div class="grid g21">
-    <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`<span class="wname">${esc((b.winner===0?b.a:b.b).name)}</span> def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div>${b.weighIn?`<div class="small weigh">Weigh-in: ${weighLine(b.weighIn)}</div>`:''}<div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}${b.drama?` &middot; excitement ${b.drama.excitement}/100${b.drama.swings?` &middot; ${b.drama.swings} momentum swing${b.drama.swings>1?'s':''}`:''}`:''}</div>${b.drama&&b.drama.highlights.length?`<div class="small">${b.drama.highlights.slice(0,2).map(h=>`R${h.r} ${clock(h.t)} ${esc(h.text)}`).join('<br>')}</div>`:''}${whyList(b.insights)}</div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
+    <section class="card"><h2>The card</h2><div class="list">${r.bouts.map((b,k)=>{const W=b.winner===0?b.a:b.b,L=b.winner===0?b.b:b.a;return `<div class="item rb"><div style="display:grid;gap:6px"><div class="row small"><span class="k">${k===0?'Main event':segName(b.segment)}</span>${b.title?'<span class="pill gold">Title</span>':''}${b.award?`<span class="pill gold">${esc(b.award)}</span>`:''}</div>
+      ${b.cancelled?boutResult(b.a.name,b.b.name,'',0,'',{cancelled:true,reason:b.reason}):b.winner<0?boutResult(b.a.name,b.b.name,b.method,b.round,b.time,{draw:true}):boutResult(W.name,L.name,b.method,b.round,b.time)}
+      ${b.weighIn?`<div class="small weigh">Weigh-in: ${weighLine(b.weighIn)}</div>`:''}${b.drama?`<div class="muted small">Excitement ${b.drama.excitement}/100${b.drama.swings?` &middot; ${b.drama.swings} momentum swing${b.drama.swings>1?'s':''}`:''}</div>`:''}${b.drama&&b.drama.highlights.length?`<div class="small">${b.drama.highlights.slice(0,2).map(h=>`R${h.r} ${clock(h.t)} ${esc(h.text)}`).join('<br>')}</div>`:''}${whyList(b.insights)}</div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`}).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
     ${r.canChoose&&(r.fotnBonus>0||r.potnBonus>0)?`<section class="card"><h2>Night bonuses</h2><p class="muted small" style="margin:0">${r.chosen?'Your picks.':'Picked by the numbers until you choose.'} Fight of the Night pays ${money(r.fotnBonus)} to both fighters; each Performance award (${r.potnCount}) pays ${money(r.potnBonus)} to the winner.</p>
       <div class="list">${r.bouts.filter(b=>!b.cancelled&&b.winner!=null).map(b=>{const W=b.winner<0?null:(b.winner===0?b.a:b.b);const f=r.fotnIndex===b.index,pp=r.potnIndexes.includes(b.index);return `<div class="item"><div class="small"><b>${esc(b.a.name)} vs ${esc(b.b.name)}</b></div><div class="row">${r.fotnBonus>0?`<button class="aw ${f?'on':''}" data-raw="f|${b.index}">${f?'&#9733; ':''}FOTN</button>`:''}${r.potnBonus>0&&r.potnCount>0&&W?`<button class="aw ${pp?'on':''}" data-raw="p|${b.index}">${pp?'&#9733; ':''}Perf: ${esc(W.lastName)}</button>`:''}</div></div>`}).join('')}</div></section>`:''}
     ${m?`<section class="card"><h2>Money</h2><div class="big money ${m.profit>=0?'pos-n':'neg-n'}">${money(m.profit)}</div><table class="pl"><tbody>
@@ -1814,12 +1879,35 @@ function vResults(){
       ${[['Purses',m.purses],['Win bonuses',m.winBonuses],['Night bonuses',m.performanceBonuses],['Venue rent',m.venueRent],['Production',m.production],['Travel',m.travel],['Medicals',m.medicals],['Sanctioning fees',m.sanctioning],['Stars\' PPV share',m.ppvPoints],['Marketing',m.marketing],['Refunds',m.refunds]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money neg-n">${money(-x[1])}</td></tr>`).join('')}
       <tr class="tot"><td>Profit</td><td class="money">${money(m.profit)}</td></tr></tbody></table></section>`:''}
   </div>`;
-  app.querySelectorAll('[data-watch]').forEach(b=>b.onclick=()=>{const fx=call('Watch',+b.dataset.watch);if(fx.error){toast(fx.error);return}FIGHT=fx;location.hash='fight'});
+  app.querySelectorAll('[data-res]').forEach(b=>b.onclick=()=>{RES_ID=+b.dataset.res;rerender();window.scrollTo(0,0)});
+  app.querySelectorAll('[data-watch]').forEach(b=>b.onclick=()=>{const fx=r.last?call('Watch',+b.dataset.watch):call('WatchIn',r.id,+b.dataset.watch);if(fx.error){toast(fx.error);return}FIGHT=fx;location.hash='fight'});
   app.querySelectorAll('[data-raw]').forEach(b=>b.onclick=()=>{
     const [k,i]=b.dataset.raw.split('|'),ix=+i;let fo=r.fotnIndex,po=r.potnIndexes.slice();
     if(k==='f')fo=fo===ix?-1:ix;else po=po.includes(ix)?po.filter(x=>x!==ix):po.concat(ix);
     const x=act('ChooseAwards',fo,po.join(','));if(x.error){toast(x.error);return}
     if(NIGHT&&NIGHT.id===r.id)NIGHT.aw={fotn:fo,potn:po};refresh();rerender()});
+}
+
+/* ---------- calendar: the next half year, your cards and everyone else's ---------- */
+function vCalendar(){
+  const c=call('Calendar');
+  const cell=w=>{
+    const mine=w.mine[0];
+    const riv=w.rivals.filter(x=>!x.feeder),feed=w.rivals.filter(x=>x.feeder);
+    const cls=mine?'calw mine':w.bookable?'calw open':'calw past';
+    const what=mine?`<span class="calw-ev"><b>${esc(mine.name)}</b><span class="small">${esc(mine.venue)}, ${esc(mine.region)}</span>${mine.main?`<span class="small">${esc(mine.main.a)} vs ${esc(mine.main.b)}${mine.main.title?' <span class="pill gold">Title</span>':''}</span>`:`<span class="small muted">No fights booked yet</span>`}<span class="small muted">${mine.bouts} bout${mine.bouts===1?'':'s'} &middot; Open the card</span></span>`
+      :w.bookable?`<span class="calw-book">+ Book a card</span>`:`<span class="small muted">${w.weeksOut===0?'This week':'Too soon to book'}</span>`;
+    const others=riv.length||feed.length?`<span class="calw-riv">${riv.map(x=>`<span class="pill ${x.rival?'bad':''}" title="${esc(x.main?x.main.a+' vs '+x.main.b:x.name)}">${esc(x.promotion)}</span>`).join('')}${feed.length?`<span class="pill hid">${feed.length} regional</span>`:''}</span>`:'';
+    const tag=mine||w.bookable?'button':'div';
+    return `<${tag} class="${cls}" ${mine?`data-calev="${mine.id}"`:w.bookable?`data-calwk="${w.week}"`:''}><span class="calw-d"><b>${esc(w.label.split(' ')[1])}</b><span class="muted small">${esc(w.label.split(' ')[0])}${w.weeksOut?` &middot; ${w.weeksOut} wk`:''}</span></span>${what}${others}</${tag}>`;
+  };
+  const clash=c.weeks.filter(w=>w.mine.length&&w.rivals.some(x=>!x.feeder));
+  app.innerHTML=head('Calendar',`The next six months, week by week. Your cards are in red; the big promotions' cards are tagged underneath. Tap a free week to book a card on that date, or one of your cards to open it.`)+
+    (clash.length?`<p class="warnbar">${clash.map(w=>`${esc(w.mine[0].name)} (${esc(w.label)}) shares the weekend with ${w.rivals.filter(x=>!x.feeder).map(x=>esc(x.promotion)).join(', ')}`).join('. ')}. Fewer fans come when a rival is on the same night.</p>`:'')+
+    `<div class="cal">${c.weeks.map(cell).join('')}</div>
+    <p class="muted small">Tags show the big promotions' cards that week (your rival in red). Hover a tag for their main event.</p>`;
+  app.querySelectorAll('[data-calev]').forEach(b=>b.onclick=()=>{const r=act('SelectEvent',+b.dataset.calev);if(r.error){toast(r.error);return}evNew=false;refresh();location.hash='event'});
+  app.querySelectorAll('[data-calwk]').forEach(b=>b.onclick=()=>{BOOK_WEEK=+b.dataset.calwk;evNew=true;location.hash='event'});
 }
 
 /* ---------- fight viewer ---------- */
@@ -1852,7 +1940,7 @@ function wireAwards(){
   });
 }
 function nightBout(i){
-  NIGHT.i=i;if(i>=NIGHT.order.length){NIGHT=null;location.hash='results';return}
+  NIGHT.i=i;if(i>=NIGHT.order.length){NIGHT=null;RES_ID=null;location.hash='results';return}
   const fx=call('Watch',NIGHT.order[i]);if(fx.error){toast(fx.error);return}
   FIGHT=fx;location.hash==='#fight'?route():location.hash='fight';
 }
@@ -1868,7 +1956,7 @@ function vNight(){
   <section class="card"><h2>The card</h2><div class="nbs">${NIGHT.order.map((ix,k)=>{const b=byIdx[ix];const main=k===NIGHT.order.length-1;return `<button class="nb ${k<NIGHT.i?'seen':''}" data-nb="${k}"><span class="bn">${main?'Main event':segName(b.segment)}</span><span class="bv"><b class="${k<NIGHT.i&&b.winner===0?'wname':''}">${esc(b.a.name)}</b><i>vs</i><b class="${k<NIGHT.i&&b.winner===1?'wname':''}">${esc(b.b.name)}</b>${k<NIGHT.i&&b.method?`<span class="muted small">${esc(b.method)}, R${b.round}</span>`:''}</span>${b.title?'<span class="pill gold">Title</span>':''}${b.weighIn?`<span class="small weigh">${weighLine(b.weighIn)}</span>`:''}</button>`}).reverse().join('')}</div>
     ${cut.length?`<p class="muted small" style="margin:10px 0 0">Off the card: ${cut.map(b=>`${esc(b.a.name)} vs ${esc(b.b.name)} (${esc(b.reason)})`).join('; ')}</p>`:''}</section>`;
   $('ngo').onclick=()=>nightBout(Math.max(0,NIGHT.i));
-  $('nskip').onclick=()=>{NIGHT=null;location.hash='results'};
+  $('nskip').onclick=()=>{NIGHT=null;RES_ID=null;location.hash='results'};
   app.querySelectorAll('[data-nb]').forEach(x=>x.onclick=()=>nightBout(+x.dataset.nb));
 }
 const gp={Guard:'guard',HalfGuard:'half guard',SideControl:'side control',Mount:'mount',BackControl:'back control'};
@@ -2032,17 +2120,17 @@ function wireNewGame(){
 }
 
 /* ---------- router ---------- */
-const VIEWS={legacy:vLegacy,inbox:vInbox,coaches:vCoaches,business:vBusiness,goals:vGoals,retired:vRetired,belts:vBelts,gyms:vCamps,world:vWorld,market:vMarket,stories:vStories,hq:vHQ,news:vNews,scouts:vScouts,camps:vCamps,prospects:vProspects,roster:vRoster,fa:vFA,rankings:vRankings,event:vEvent,results:vResults,fight:vFight,night:vNight,save:vSave};
+const VIEWS={legacy:vLegacy,inbox:vInbox,coaches:vCoaches,business:vBusiness,goals:vGoals,retired:vRetired,belts:vBelts,gyms:vCamps,world:vWorld,market:vMarket,stories:vNews,calendar:vCalendar,hq:vHQ,news:vNews,scouts:vScouts,camps:vCamps,prospects:vProspects,roster:vRoster,fa:vFA,rankings:vRankings,event:vEvent,results:vResults,fight:vFight,night:vNight,save:vSave};
 // Related screens live together under one hub, with a tab strip across the top.
 const HUBS=[
   {id:'hq',name:'HQ',pages:[['hq','Overview'],['inbox','Inbox'],['news','News']]},
-  {id:'event',name:'Fight night',pages:[['event','Book a card'],['results','Last results'],['stories','Stories and press']]},
+  {id:'event',name:'Fight night',pages:[['event','Book a card'],['calendar','Calendar'],['results','Results']]},
   {id:'roster',name:'Fighters',pages:[['roster','My roster'],['fa','Free agents'],['market','Contract watch'],['coaches','Coaches']]},
   {id:'scout',name:'Scouting',pages:[['prospects','Prospects'],['scouts','Scouts'],['camps','Gyms']]},
   {id:'sport',name:'The sport',pages:[['legacy','Legacy'],['rankings','Rankings'],['belts','Belts'],['world','Promotions'],['retired','Retired']]},
   {id:'biz',name:'Business',pages:[['business','Money'],['goals','Goals'],['save','Save and new game']]},
 ];
-const HUB_OF={};HUBS.forEach(h=>h.pages.forEach(([p])=>HUB_OF[p]=h));HUB_OF.gyms=HUB_OF.camps;HUB_OF.night=HUB_OF.fight=HUB_OF.event;
+const HUB_OF={};HUBS.forEach(h=>h.pages.forEach(([p])=>HUB_OF[p]=h));HUB_OF.gyms=HUB_OF.camps;HUB_OF.night=HUB_OF.fight=HUB_OF.event;HUB_OF.stories=HUB_OF.news;
 function hubStrip(page){
   const h=HUB_OF[page];if(!h)return;
   const cur=page==='gyms'?'camps':page;
