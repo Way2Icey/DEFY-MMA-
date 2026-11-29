@@ -454,6 +454,50 @@ table tbody tr:hover td{background:color-mix(in srgb,var(--panel2) 70%,transpare
 @media(max-width:560px){.nb{grid-template-columns:minmax(0,1fr) auto}.nb .bn{grid-column:1/-1}.nb .weigh{grid-column:1/-1}}
 .weighbar{font-size:14px;color:var(--mute);padding:10px 14px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .weighbar b{color:var(--ink)}
+
+/* custom pickers (replace the system dropdown) */
+.pk{position:relative;display:inline-flex;min-width:0;vertical-align:middle}
+.dd .pk,.form .pk,label>.pk{display:flex;width:100%}
+.filters .pk{width:100%}
+.pk>select{position:absolute!important;inset:0;opacity:0;pointer-events:none;width:1px!important;height:1px!important}
+.pk-b{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:40px;padding:0 12px 0 14px;text-align:left;font:600 15px var(--body);background:var(--panel2);border:1px solid var(--line);border-radius:10px}
+.pk-b .pk-v{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pk-b svg{flex:none;color:var(--mute);transition:transform .15s}
+.pk.open .pk-b{border-color:var(--blue);box-shadow:0 0 0 3px color-mix(in srgb,var(--blue) 25%,transparent)}
+.pk.open .pk-b svg{transform:rotate(180deg);color:var(--ink)}
+.pk-list{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:100%;width:max-content;max-width:min(360px,calc(100vw - 32px));max-height:280px;overflow-y:auto;padding:6px;background:#22262d;border:1px solid #3a404a;border-radius:12px;box-shadow:0 18px 40px -12px rgba(0,0,0,.75);animation:in .12s ease-out}
+.pk-list.up{top:auto;bottom:calc(100% + 6px)}
+.pk-o{padding:9px 12px;overflow-wrap:anywhere;border-radius:8px;cursor:pointer;font:500 15px/1.3 var(--body);color:var(--ink)}
+.pk-o:hover,.pk-o.hi{background:var(--panel)}
+.pk-o.on{background:color-mix(in srgb,var(--red) 22%,transparent);color:#fff;font-weight:700}
+.pk-o.dis{opacity:.4;cursor:not-allowed}
+/* fighter cards, refreshed */
+.fcard{gap:12px;padding:0 0 14px;background:linear-gradient(180deg,#1c2027,var(--panel) 160px);border-radius:16px;box-shadow:var(--glow)}
+.fcard>*:not(.fc-band){margin:0 16px}
+.fcard::before{display:none}
+.fc-band{padding:16px 16px 12px;display:grid;gap:10px;border-bottom:1px solid var(--line);background:radial-gradient(420px 140px at 0% 0%,rgba(224,49,63,.22),transparent 70%)}
+.fcard.g .fc-band{background:radial-gradient(420px 140px at 0% 0%,rgba(47,124,240,.24),transparent 70%)}
+.fc-top{grid-template-columns:52px minmax(0,1fr) auto}
+.fc-mono{width:52px;height:52px;font-size:21px;box-shadow:0 0 0 3px var(--panel),0 0 0 4px color-mix(in srgb,var(--red) 60%,transparent)}
+.fc-mono.g{box-shadow:0 0 0 3px var(--panel),0 0 0 4px color-mix(in srgb,var(--blue) 60%,transparent)}
+.fc-ovr{display:grid;justify-items:center;min-width:52px;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid var(--line)}
+.fc-ovr b{font:400 26px/1 var(--display)}
+.fc-ovr span{font:600 10px var(--body);letter-spacing:.12em;color:var(--mute)}
+.fc-sub{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.fc-rec2 b{font:400 22px/1 var(--display);letter-spacing:.02em}
+.fc-rec2 .muted{font-size:13px}
+.fc-wc{font:600 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.fc-formrow{display:grid;gap:6px}
+.fts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.ft{display:grid;justify-items:center;align-content:center;gap:1px;min-height:40px;border-radius:8px;background:var(--panel2);border:1px solid var(--line)}
+.ft b{font:400 17px/1 var(--display)}
+.ft small{font:600 10px var(--body);letter-spacing:.06em;color:var(--mute)}
+.ft.w{background:color-mix(in srgb,var(--good) 16%,transparent);border-color:color-mix(in srgb,var(--good) 40%,transparent)}.ft.w b{color:var(--good)}
+.ft.l{background:color-mix(in srgb,var(--red) 16%,transparent);border-color:color-mix(in srgb,var(--red) 40%,transparent)}.ft.l b{color:#ff8a92}
+.fc-st{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px}
+.wcgroup{display:grid;gap:12px}
+.wcgroup>h2{position:relative;padding-left:12px}
+.wcgroup>h2::before{content:"";position:absolute;left:0;top:.18em;bottom:.22em;width:4px;border-radius:2px;background:var(--red)}
 </style>
 </head>
 <body>
@@ -607,12 +651,60 @@ function labelTables(){app.querySelectorAll('.tbl table:not([data-lab])').forEac
   if(cols<4)return;t.classList.add('rt');t.querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.l=hs[i]||''))})}
 function centerTabs(){app.querySelectorAll('.wctabs').forEach(t=>{const b=t.querySelector('.on');if(b)t.scrollLeft=b.offsetLeft-t.offsetLeft-(t.clientWidth-b.offsetWidth)/2})}
 new MutationObserver(()=>{labelTables();centerTabs()}).observe(app,{childList:true});
+/* ---------- pickers: every <select> gets a styled button and list instead of the system dropdown ---------- */
+// The real <select> stays in the page (hidden) so values, disabled state and change handlers work unchanged.
+let pickOpen=null;
+function pickLabel(sel){const o=sel.options[sel.selectedIndex];return o?o.textContent:''}
+function syncPicker(sel){const b=sel._pick;if(!b)return;b.querySelector('.pk-v').textContent=pickLabel(sel);b.disabled=sel.disabled}
+function closePicker(){if(!pickOpen)return;const {list,btn}=pickOpen;list.remove();btn.setAttribute('aria-expanded','false');btn.parentElement.classList.remove('open');pickOpen=null}
+function openPicker(sel){
+  closePicker();const btn=sel._pick;const wrap=btn.parentElement;
+  const list=document.createElement('div');list.className='pk-list';list.setAttribute('role','listbox');
+  [...sel.options].forEach((o,i)=>{const it=document.createElement('div');it.className='pk-o'+(i===sel.selectedIndex?' on':'')+(o.disabled?' dis':'');it.setAttribute('role','option');it.setAttribute('aria-selected',i===sel.selectedIndex);it.dataset.i=i;it.textContent=o.textContent;list.appendChild(it)});
+  wrap.appendChild(list);wrap.classList.add('open');btn.setAttribute('aria-expanded','true');
+  // Open upward when there's no room below.
+  const r=btn.getBoundingClientRect(),room=window.innerHeight-r.bottom-90;list.classList.toggle('up',room<Math.min(280,list.scrollHeight)&&r.top>room);
+  const lr=list.getBoundingClientRect(),over=lr.right-(window.innerWidth-12);if(over>0)list.style.left=Math.max(-r.left+12,-over)+'px';
+  const on=list.querySelector('.on');if(on)list.scrollTop=on.offsetTop-list.clientHeight/2+on.offsetHeight/2;
+  pickOpen={sel,list,btn,hi:sel.selectedIndex};
+  list.addEventListener('mousedown',e=>e.preventDefault());
+  list.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const it=e.target.closest('.pk-o');if(!it||it.classList.contains('dis'))return;choose(sel,+it.dataset.i)});
+}
+function choose(sel,i){closePicker();sel._pick.focus();if(i===sel.selectedIndex)return;sel.selectedIndex=i;syncPicker(sel);sel.dispatchEvent(new Event('input',{bubbles:true}));sel.dispatchEvent(new Event('change',{bubbles:true}))}
+function enhanceSelects(root){
+  root.querySelectorAll('select:not([data-pk])').forEach(sel=>{
+    sel.dataset.pk='1';
+    const wrap=document.createElement('span');wrap.className='pk';if(sel.style.flex)wrap.style.flex=sel.style.flex;
+    sel.parentNode.insertBefore(wrap,sel);wrap.appendChild(sel);
+    const b=document.createElement('button');b.type='button';b.className='pk-b';b.setAttribute('aria-haspopup','listbox');b.setAttribute('aria-expanded','false');
+    const lab=sel.getAttribute('aria-label');if(lab)b.setAttribute('aria-label',lab);if(sel.id)b.id='pk-'+sel.id;
+    b.innerHTML='<span class="pk-v"></span><svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    wrap.insertBefore(b,sel);sel._pick=b;sel.tabIndex=-1;sel.setAttribute('aria-hidden','true');syncPicker(sel);
+    // A <label> wrapping the select should open the picker, not the hidden select.
+    const lbl=sel.closest('label');if(lbl)lbl.addEventListener('click',e=>{if(e.target===lbl||e.target.classList.contains('k')){e.preventDefault();b.focus()}});
+    b.addEventListener('click',e=>{e.preventDefault();pickOpen&&pickOpen.sel===sel?closePicker():openPicker(sel)});
+    b.addEventListener('keydown',e=>{
+      const open=pickOpen&&pickOpen.sel===sel,n=sel.options.length;
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(!open){openPicker(sel);return}
+        let i=pickOpen.hi;do{i=(i+(e.key==='ArrowDown'?1:-1)+n)%n}while(sel.options[i].disabled&&i!==pickOpen.hi);pickOpen.hi=i;
+        pickOpen.list.querySelectorAll('.pk-o').forEach((x,k)=>x.classList.toggle('hi',k===i));const h=pickOpen.list.children[i];h.scrollIntoView({block:'nearest'})}
+      else if((e.key==='Enter'||e.key===' ')&&open){e.preventDefault();choose(sel,pickOpen.hi)}
+      else if(e.key==='Escape'&&open){e.preventDefault();e.stopPropagation();closePicker()}
+      else if(e.key==='Tab'&&open)closePicker();
+    });
+    sel.addEventListener('change',()=>syncPicker(sel));
+  });
+}
+document.addEventListener('click',e=>{if(pickOpen&&!pickOpen.btn.parentElement.contains(e.target))closePicker()});
+window.addEventListener('resize',closePicker);
+new MutationObserver(()=>enhanceSelects(document.body)).observe(document.body,{childList:true,subtree:true});
+enhanceSelects(document.body);
 // Re-draw the current screen after a filter changes, keeping the scroll position.
 function rerender(){route(true)}
 app.addEventListener('change',e=>{const el=e.target.closest('select[data-pref]');if(el){setPref(el.dataset.pref,el.value);rerender()}});
 let qT=null;
 app.addEventListener('input',e=>{const el=e.target.closest('input[data-pref]');if(!el)return;clearTimeout(qT);const k=el.dataset.pref;qT=setTimeout(()=>{setPref(k,el.value);rerender();const n=app.querySelector(`input[data-pref="${k}"]`);if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}},180)});
-function applyTextSize(v){document.documentElement.style.setProperty('--zoom',v);$('tsize').value=String(v)}
+function applyTextSize(v){document.documentElement.style.setProperty('--zoom',v);$('tsize').value=String(v);syncPicker($('tsize'))}
 applyTextSize(pref('textSize','1'));
 $('tsize').onchange=e=>{setPref('textSize',e.target.value);applyTextSize(e.target.value)};
 
@@ -817,9 +909,11 @@ function vKid(id){
 /* ---------- pros ---------- */
 const wr=f=>f.worldRank?`<span class="pill wr">#${f.worldRank}</span>`:'';
 const promoTag=f=>f.promotionShort?`<span class="pill">${esc(f.promotionShort)}</span>`:'<span class="pill hid">FA</span>';
+const viewSeg=key=>`<div class="seg" role="group" aria-label="View">${[['cards','Cards'],['table','Table']].map(([v,t])=>`<button type="button" data-tab="${key}" data-val="${v}" class="${pref(key,'cards')===v?'on':''}" aria-pressed="${pref(key,'cards')===v}">${t}</button>`).join('')}</div>`;
+const formMini=f=>(f.recent||[]).slice().reverse().map(x=>`<i class="fr ${x.r==='W'?'w':x.r==='L'?'l':'d'}">${x.r}</i>`).join('');
 function proTable(rows,opts={}){
-  return `<div class="tbl"><table><thead><tr><th class="l">Fighter</th><th>Age</th><th>Record</th><th class="l">Style</th>${opts.wc?'<th class="l">Class</th>':''}<th>OVR</th><th>Hype</th><th class="l">${opts.asking?'Asking':'Contract'}</th><th class="l">Status</th></tr></thead><tbody>
-  ${rows.map(f=>`<tr class="click" data-pro="${esc(f.id)}" tabindex="0"><td class="l"><b>${esc(f.name)}</b> ${wr(f)}${f.champion?' <span class="pill gold">Champ</span>':''}${f.onMarket?' <span class="pill warn">On market</span>':''}${opts.promo&&f.promotion?`<br><span class="muted small">${esc(f.promotion)}</span>`:''}</td><td>${f.age}</td><td>${esc(f.record)}</td><td class="l" style="white-space:normal">${esc(f.styleText||f.style)}${f.traits&&f.traits.length?`<br><span class="muted small">${esc(f.traits.slice(0,2).join(', '))}</span>`:''}</td>${opts.wc?`<td class="l">${esc(wcName(f.weightClass))}</td>`:''}<td>${f.ovr}</td><td>${f.hype}</td><td class="l">${opts.asking?money(f.asking)+' to show':f.contract?`${f.contract.fightsLeft} left, ${k$(f.contract.show)} + ${k$(f.contract.win)}`:'Free agent'}</td><td class="l">${f.contract&&f.contract.fightsLeft<=0?'<span class="pill bad">Contract up</span>':f.available?'<span class="pill">Ready</span>':`<span class="pill hid">Out ${f.outWeeks} wk</span>`}${f.mood&&f.mood!=='Content'?` <span class="pill ${f.mood==='Happy'?'good':f.mood==='Restless'?'warn':'bad'}">${esc(f.mood)}</span>`:''}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="tbl"><table><thead><tr><th class="l">Fighter</th><th>Age</th><th>Record</th><th class="l">Style</th>${opts.wc?'<th class="l">Class</th>':''}<th>OVR</th><th>Hype</th><th class="l">Form</th><th class="l">${opts.asking?'Asking':'Contract'}</th><th class="l">Status</th></tr></thead><tbody>
+  ${rows.map(f=>`<tr class="click" data-pro="${esc(f.id)}" tabindex="0"><td class="l"><b>${esc(f.name)}</b> ${wr(f)}${f.champion?' <span class="pill gold">Champ</span>':''}${f.onMarket?' <span class="pill warn">On market</span>':''}${opts.promo&&f.promotion?`<br><span class="muted small">${esc(f.promotion)}</span>`:''}</td><td>${f.age}</td><td>${esc(f.record)}</td><td class="l" style="white-space:normal">${esc(f.styleText||f.style)}${f.traits&&f.traits.length?`<br><span class="muted small">${esc(f.traits.slice(0,2).join(', '))}</span>`:''}</td>${opts.wc?`<td class="l">${esc(wcName(f.weightClass))}</td>`:''}<td>${f.ovr}</td><td>${f.hype}</td><td class="l"><span class="fc-form">${formMini(f)}</span></td><td class="l">${opts.asking?money(f.asking)+' to show':f.contract?`${f.contract.fightsLeft} left, ${k$(f.contract.show)} + ${k$(f.contract.win)}`:'Free agent'}</td><td class="l">${f.contract&&f.contract.fightsLeft<=0?'<span class="pill bad">Contract up</span>':f.available?'<span class="pill">Ready</span>':`<span class="pill hid">Out ${f.outWeeks} wk</span>`}${f.mood&&f.mood!=='Content'?` <span class="pill ${f.mood==='Happy'?'good':f.mood==='Restless'?'warn':'bad'}">${esc(f.mood)}</span>`:''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function emptyRoster(){
   const refs=S.referrals||0;
@@ -831,9 +925,11 @@ function vRoster(){
   const wc=pref('rosterWc',''),qq=pref('rosterQ','');
   const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&statusOk(f,pref('rosterSt',''))&&has(f.name,qq)),PRO_SORT,pref('rosterSort','ovr'));
   const groups=wc?[[wc,l]]:WC.map(w=>[w,l.filter(f=>f.weightClass===w)]).filter(g=>g[1].length);
+  const view=pref('rosterView','cards');
   app.innerHTML=head('Roster',`${all.length} fighters under contract. Tap a fighter for their profile, contract talks and an exhibition fight.`)+wcTabs('rosterWc',{rows:all})+
     bar(dd('rosterSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','fights','name']),'ovr'),dd('rosterSt','Show',STATUS,''),searchBox('rosterQ','Fighter name'))+
-    (l.length?groups.map(([w,g])=>`<section class="card"><h2>${wcName(w)} <span class="muted small">${g.length}</span></h2>${proTable(g)}</section>`).join(''):all.length?empty('Nobody matches these filters.'):emptyRoster());
+    `<div class="between"><p class="muted small" style="margin:0">${l.length} of ${all.length} fighters</p>${viewSeg('rosterView')}</div>`+
+    (l.length?groups.map(([w,g])=>view==='cards'?`<section class="wcgroup"><h2>${wcName(w)} <span class="muted small">${g.length}</span></h2><div class="fcards">${g.map(fighterCard).join('')}</div></section>`:`<section class="card"><h2>${wcName(w)} <span class="muted small">${g.length}</span></h2>${proTable(g)}</section>`).join(''):all.length?empty('Nobody matches these filters.'):emptyRoster());
 }
 function vFA(){
   const all=call('FreeAgents','');
@@ -841,24 +937,39 @@ function vFA(){
   const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&ageOk(f.age,pref('faAge',''))&&(pref('faMkt','')!=='market'||f.onMarket)&&has(f.name,pref('faQ',''))),PRO_SORT,pref('faSort','ovr'));
   app.innerHTML=head('Free agents','Unsigned pros. Agents price their fighter from ability, hype and record. Ones marked On market have rival bids already.')+wcTabs('faWc',{rows:all})+
     bar(dd('faSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','asking','name']),'ovr'),dd('faAge','Age',AGES,''),dd('faMkt','Show',[['','Everyone'],['market','Being bid on']],''),searchBox('faQ','Fighter name'))+
-    `<div class="between"><p class="muted small" style="margin:0">${l.length} of ${all.length} free agents${l.length>60&&pref('faView','cards')==='cards'?', best 60 shown':''}</p><div class="seg" role="group" aria-label="View">${[['cards','Cards'],['table','Table']].map(([v,t])=>`<button type="button" data-tab="faView" data-val="${v}" class="${pref('faView','cards')===v?'on':''}" aria-pressed="${pref('faView','cards')===v}">${t}</button>`).join('')}</div></div>`+
+    `<div class="between"><p class="muted small" style="margin:0">${l.length} of ${all.length} free agents${l.length>60&&pref('faView','cards')==='cards'?', best 60 shown':''}</p>${viewSeg('faView')}</div>`+
     (!l.length?empty('Nobody matches these filters.'):pref('faView','cards')==='cards'?`<div class="fcards">${l.slice(0,60).map(fighterCard).join('')}</div>`:`<section class="card">${proTable(l,{wc:!wc,asking:true})}</section>`);
 }
-// A free agent's card: who they are first, then the numbers.
+// A fighter's card: who they are first, then the numbers, then how they've been doing lately.
+function formStrip(f){
+  const r=f.recent||[];if(!r.length)return `<div class="fc-formrow"><span class="k">Recent form</span><span class="muted small">No pro fights yet</span></div>`;
+  let streak=0;const first=r[0].r;for(const x of r){if(x.r===first)streak++;else break}
+  const label=first==='D'?'Coming off a draw':streak>=2?`${streak}-fight ${first==='W'?'win':'losing'} streak`:first==='W'?'Won last time out':'Lost last time out';
+  const tiles=r.slice().reverse().map(x=>`<span class="ft ${x.r==='W'?'w':x.r==='L'?'l':'d'}" title="${esc((x.r==='W'?'Win':x.r==='L'?'Loss':'Draw')+(x.vs?' vs '+x.vs:'')+(x.how?', '+x.how+(x.rd?' R'+x.rd:''):''))}"><b>${x.r}</b>${x.how?`<small>${esc(x.how)}</small>`:''}</span>`).join('');
+  return `<div class="fc-formrow"><div class="between"><span class="k">Recent form</span><span class="small ${first==='W'&&streak>=2?'pos-n':first==='L'&&streak>=2?'neg-n':'muted'}">${label}</span></div><div class="fts" aria-label="Last ${r.length} fights, oldest to newest">${tiles}</div></div>`;
+}
+function statusPill(f){return f.contract&&f.contract.fightsLeft<=0?'<span class="pill bad">Contract up</span>':f.available?'<span class="pill good">Ready</span>':`<span class="pill hid">Out ${f.outWeeks} wk</span>`}
 function fighterCard(f){
   const ini=(f.firstName||f.name).charAt(0)+(f.lastName||'').charAt(0);
-  const form=(f.form||'').split('').map(r=>`<i class="fr ${r==='W'?'w':r==='L'?'l':'d'}" title="${r==='W'?'Win':r==='L'?'Loss':'Draw'}">${r}</i>`).join('');
   const meter=(lab,v,cls)=>`<div class="fc-m"><span>${lab}</span><div class="meter ${cls}"><i style="width:${Math.max(4,Math.min(100,v))}%"></i></div><b>${v}</b></div>`;
-  return `<article class="fcard" data-pro="${esc(f.id)}" tabindex="0" aria-label="${esc(f.name)}">
-    <div class="fc-top"><div class="fc-mono ${f.grappling>f.striking?'g':'s'}" aria-hidden="true">${esc(ini)}</div>
-      <div class="fc-who">${f.nickname?`<div class="fc-nick">&ldquo;${esc(f.nickname)}&rdquo;</div>`:''}<div class="fc-name">${esc(f.name)}</div>
-        <div class="muted small">${f.age} &middot; ${esc(f.hometown||f.country||'')}</div></div>
-      <div class="fc-rec"><b>${esc(f.record)}</b><span>${esc(wcShort(f.weightClass))}</span></div></div>
+  const kind=f.grappling>f.striking?'g':'s';
+  const foot=f.mine
+    ?`<div><span class="k">Contract</span><div class="small">${f.contract?`<b>${f.contract.fightsLeft}</b> fight${f.contract.fightsLeft===1?'':'s'} left &middot; ${k$(f.contract.show)} + ${k$(f.contract.win)}`:'None'}</div></div><div class="fc-st">${statusPill(f)}${f.mood&&f.mood!=='Content'?`<span class="pill ${f.mood==='Happy'?'good':f.mood==='Restless'?'warn':'bad'}">${esc(f.mood)}</span>`:''}</div>`
+    :`<div><span class="k">Asking</span><div class="money"><b>${money(f.asking)}</b> <span class="muted small">to show</span></div></div><span class="link small">View and sign</span>`;
+  return `<article class="fcard ${kind}" data-pro="${esc(f.id)}" tabindex="0" aria-label="${esc(f.name)}">
+    <div class="fc-band">
+      <div class="fc-top"><div class="fc-mono ${kind}" aria-hidden="true">${esc(ini)}</div>
+        <div class="fc-who">${f.nickname?`<div class="fc-nick">&ldquo;${esc(f.nickname)}&rdquo;</div>`:''}<div class="fc-name">${esc(f.name)}</div>
+          <div class="muted small">${f.age} &middot; ${esc(f.hometown||f.country||'')}</div></div>
+        <div class="fc-ovr" title="Overall rating"><b>${f.ovr}</b><span>OVR</span></div></div>
+      <div class="fc-sub"><span class="fc-rec2"><b>${esc(f.record)}</b>${f.finishes?` <span class="muted">${f.finishes} finish${f.finishes===1?'':'es'}</span>`:''}</span><span class="fc-wc">${esc(wcName(f.weightClass))}</span></div>
+    </div>
+    <div class="fc-tags">${f.champion?'<span class="pill gold">Champion</span>':''}${f.worldRank?`<span class="pill wr">World #${f.worldRank}</span>`:''}${f.onMarket?'<span class="pill warn">Being bid on</span>':''}<span class="pill">Hype ${f.hype}</span>${/Risky|Unreliable/.test(f.cut)?`<span class="pill ${/Unreliable/.test(f.cut)?'bad':'warn'}">${esc(f.cut)}</span>`:''}</div>
     <div class="fc-style">${esc(f.styleText||f.style)}</div>
-    ${f.traits&&f.traits.length?`<div>${f.traits.slice(0,3).map(t=>`<span class="pill">${esc(t)}</span>`).join('')}</div>`:''}
+    ${f.traits&&f.traits.length?`<div>${f.traits.slice(0,3).map(t=>`<span class="pill trait">${esc(t)}</span>`).join('')}</div>`:''}
     <div class="fc-meters">${meter('Striking',f.striking,'red')}${meter('Grappling',f.grappling,'blue')}</div>
-    <div class="fc-tags">${f.worldRank?`<span class="pill wr">World #${f.worldRank}</span>`:''}${f.onMarket?'<span class="pill warn">Being bid on</span>':''}<span class="pill">OVR ${f.ovr}</span><span class="pill">Hype ${f.hype}</span>${/Risky|Unreliable/.test(f.cut)?`<span class="pill ${/Unreliable/.test(f.cut)?'bad':'warn'}">${esc(f.cut)}</span>`:''}${form?`<span class="fc-form" aria-label="Last fights">${form}</span>`:''}</div>
-    <div class="fc-foot"><div><span class="k">Asking</span><div class="money"><b>${money(f.asking)}</b> <span class="muted small">to show</span></div></div><span class="link small">View and sign</span></div>
+    ${formStrip(f)}
+    <div class="fc-foot">${foot}</div>
   </article>`;
 }
 function vRankings(){

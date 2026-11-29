@@ -260,6 +260,7 @@ namespace DefyMma.Web
                 f.Id, name = f.FullName, f.FirstName, f.LastName, f.Nickname, f.Age, record = f.Record.ToString(), f.Style, weightClass = f.WeightClass.ToString(),
                 f.Country, f.Hometown, finishes = f.Fights.Count(x => x.Result == "W" && x.Finish),
                 form = string.Concat(f.Fights.Skip(Math.Max(0, f.Fights.Count - 5)).Select(x => x.Result)),
+                recent = RecentForm(f),
                 striking = f.Attributes.StrikingOverall, grappling = f.Attributes.GrapplingOverall,
                 discipline = W.Discipline(f), cut = W.CutLabel(f),
                 ovr = f.Attributes.Overall, f.Hype, elo = Math.Round(f.Elo), champion = W.IsChampion(f),
@@ -272,6 +273,36 @@ namespace DefyMma.Web
                 outWeeks = Math.Max(0, Math.Max(f.UnavailableUntilWeek, f.LastFightWeek < 0 ? 0 : f.LastFightWeek + GameWorld.MinWeeksBetweenFights) - W.Week),
                 asking = W.AskFor(f, GameWorld.PreferredLength(f)),
             };
+        }
+
+        /// <summary>
+        /// The last five fights, newest first. Fights in this save carry the opponent and method; for a
+        /// fighter with a record from before the game started, the rest is filled from that record.
+        /// </summary>
+        private static List<object> RecentForm(Fighter f)
+        {
+            var list = new List<object>();
+            for (int i = f.Fights.Count - 1; i >= 0 && list.Count < 5; i--)
+            {
+                var x = f.Fights[i];
+                var m = x.Method ?? "";
+                string how = m.IndexOf("Sub", StringComparison.OrdinalIgnoreCase) >= 0 ? "SUB"
+                    : m.IndexOf("KO", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("Stoppage", StringComparison.OrdinalIgnoreCase) >= 0 ? "KO"
+                    : m.IndexOf("Decision", StringComparison.OrdinalIgnoreCase) >= 0 ? "DEC" : x.Finish ? "FIN" : "DEC";
+                list.Add(new { r = x.Result, how, vs = x.OpponentName, rd = x.Round, title = x.Title });
+            }
+            // What's left of the record from before the game started.
+            int w = f.Record.Wins - f.Fights.Count(x => x.Result == "W"), l = f.Record.Losses - f.Fights.Count(x => x.Result == "L");
+            uint h = 2166136261;
+            foreach (char ch in f.Id) h = (h ^ ch) * 16777619;
+            while (list.Count < 5 && w + l > 0)
+            {
+                h = h * 1103515245 + 12345;
+                bool win = (h >> 8) % (uint)(w + l) < (uint)w;
+                if (win) w--; else l--;
+                list.Add(new { r = win ? "W" : "L", how = (string?)null, vs = (string?)null, rd = 0, title = false });
+            }
+            return list;
         }
 
         private static WeightClass? Wc(string s) => Enum.TryParse<WeightClass>(s, true, out var wc) ? wc : (WeightClass?)null;
