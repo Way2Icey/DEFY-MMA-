@@ -202,6 +202,21 @@ namespace DefyMma.Tests
         }
 
         [Fact]
+        public void StarsWantMoreAsYourNameGrows()
+        {
+            var w = World();
+            var star = w.Roster(w.Player).OrderByDescending(f => f.Attributes.Overall).First();
+            var nobody = w.Roster(w.Player).OrderBy(f => f.Attributes.Overall).First();
+            star.Hype = 85; nobody.Hype = 10;
+            w.Player.Reputation = 30;
+            int starSmall = w.Ask(star), nobodySmall = w.Ask(nobody);
+            w.Player.Reputation = 75;
+            Assert.True(w.Ask(star) > starSmall * 3, $"{w.Ask(star)} vs {starSmall}");
+            Assert.Equal(nobodySmall, w.Ask(nobody)); // the stage only matters to a name
+            Assert.True(w.AskFor(star, 4) > Agents.Quote(star, false, 4, w.PromotionById("guerreiro")));
+        }
+
+        [Fact]
         public void NoStringsSponsorsJustSign()
         {
             var w = World();

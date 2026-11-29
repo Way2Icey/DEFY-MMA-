@@ -151,7 +151,7 @@ namespace DefyMma.Core.Game
 
         private void SignCheap(WeightClass wc, int count, int maxShow)
         {
-            var picks = _w.FreeAgents.Where(f => f.WeightClass == wc && f.Attributes.Overall >= 42 && Agents.AskingShow(f, false) <= maxShow && _w.MarketFor(f) == null)
+            var picks = _w.FreeAgents.Where(f => f.WeightClass == wc && f.Attributes.Overall >= 42 && Agents.AskingShow(f, false, _w.Player.Reputation) <= maxShow && _w.MarketFor(f) == null)
                 .OrderByDescending(f => f.Attributes.Overall + f.Hype / 3.0).Take(count).ToList();
             foreach (var f in picks) Sign(f);
         }
@@ -159,7 +159,7 @@ namespace DefyMma.Core.Game
         private bool Sign(Fighter f)
         {
             int len = GameWorld.PreferredLength(f);
-            int show = Agents.RoundMoney(Agents.AskingShow(f, _w.IsChampion(f)) * 0.9), win = Agents.RoundMoney(Agents.AskingWin(f, _w.IsChampion(f)) * 0.9);
+            int show = Agents.RoundMoney(Agents.AskingShow(f, _w.IsChampion(f), _w.Player.Reputation) * 0.9), win = show;
             var n = _w.NegotiateContract(f, show, win, len);
             if (n.Answer == AgentAnswer.Counter) n = _w.NegotiateContract(f, n.CounterShow, n.CounterWin, len);
             return n.Answer == AgentAnswer.Accepted;
@@ -176,7 +176,7 @@ namespace DefyMma.Core.Game
                 var c = _w.ContractOf(f.Id)!;
                 if (c.FightsLeft > 0) continue;
                 bool keep = _w.IsChampion(f) || f.Attributes.Overall >= 50 || f.Hype >= 30;
-                if (keep && Agents.AskingShow(f, _w.IsChampion(f)) <= Math.Max(6_000, p.Money / 40)) Sign(f);
+                if (keep && Agents.AskingShow(f, _w.IsChampion(f), p.Reputation) <= Math.Max(6_000, p.Money / 40)) Sign(f);
             }
             // Keep at least three fighters in each division you work in.
             if (_w.Week % 2 == 0 && p.Money > 40_000)

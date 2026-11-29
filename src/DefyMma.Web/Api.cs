@@ -808,7 +808,7 @@ namespace DefyMma.Web
             {
                 forSale = fee != null, fee, reason = why,
                 from = W.EmployerOf(f)?.Name, fightsLeft = W.ContractOf(f.Id)?.FightsLeft,
-                askingShow = Agents.AskingShow(f, false), askingWin = Agents.AskingWin(f, false),
+                askingShow = Agents.AskingShow(f, false, W.Player.Reputation), askingWin = Agents.AskingWin(f, false, W.Player.Reputation),
                 money = W.Player.Money, preferredLength = GameWorld.PreferredLength(f),
             };
         });

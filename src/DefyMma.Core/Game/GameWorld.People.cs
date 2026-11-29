@@ -114,7 +114,7 @@ namespace DefyMma.Core.Game
             foreach (var m in MemoriesOf(f, emp).AsEnumerable().Reverse().Take(3))
                 list.Add(m.Good ? $"Grateful for {m.Text}" : $"Hasn't forgotten {m.Text}");
             var c = ContractOf(f.Id);
-            if (c != null && c.ShowPurse < Agents.AskingShow(f, IsChampion(f)) * 0.65) list.Add("Feels underpaid");
+            if (c != null && c.ShowPurse < Ask(f) * 0.65) list.Add("Feels underpaid");
             if (f.LastFightWeek >= 0 && Week - f.LastFightWeek > 16) list.Add($"Hasn't fought in {Week - f.LastFightWeek} weeks");
             int streak = f.Fights.AsEnumerable().Reverse().TakeWhile(x => x.Result == "W").Count();
             if (streak >= 3) list.Add($"On a {streak}-fight win streak");
@@ -167,7 +167,7 @@ namespace DefyMma.Core.Game
                 bool idle = f.LastFightWeek >= 0 ? Week - f.LastFightWeek > 16 : Week - (ContractOf(f.Id)?.SignedWeek ?? Week) > 16;
                 if (idle && Available(f, Week)) ChangeMood(f, f.Has(Trait.Grinder) ? -0.3 : f.Has(Trait.Hothead) || f.Has(Trait.Showman) ? -1.0 : -0.6);
                 var c = ContractOf(f.Id);
-                if (c != null && c.ShowPurse < Agents.AskingShow(f, IsChampion(f)) * 0.65) ChangeMood(f, f.Has(Trait.Mercenary) ? -0.7 : -0.3);
+                if (c != null && c.ShowPurse < Ask(f) * 0.65) ChangeMood(f, f.Has(Trait.Mercenary) ? -0.7 : -0.3);
             }
             TeamBonds();
             PromisesWeek();

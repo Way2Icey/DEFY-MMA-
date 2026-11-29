@@ -457,7 +457,7 @@ namespace DefyMma.Core.Game
                         Say($"{rival.Name} has been talking to {f.FullName}'s camp. Expect a bid when the deal ends.", true);
                         continue;
                     }
-                    int show = Agents.RoundMoney(Agents.AskingShow(f, IsChampion(f)) * 1.1), win = Agents.RoundMoney(Agents.AskingWin(f, IsChampion(f)) * 1.1);
+                    int show = Agents.RoundMoney(Ask(f) * 1.1), win = Agents.RoundMoney(Ask(f) * 1.1);
                     Decide(new Decision
                     {
                         Kind = "Tampering", Big = IsChampion(f) || (wr > 0 && wr <= 5), Title = $"{rival.Name} is circling {f.FullName}", FighterIds = { f.Id }, ExpiresWeek = Week + 3,

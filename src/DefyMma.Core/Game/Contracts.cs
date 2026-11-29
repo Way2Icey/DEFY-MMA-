@@ -32,7 +32,18 @@ namespace DefyMma.Core.Game
     /// </summary>
     public static class Agents
     {
-        public static int AskingShow(Fighter f, bool champion)
+        /// <summary>How much of a star they are, 0 to 1: the hype that makes the stage matter to their price.</summary>
+        public static double Star(Fighter f) => Math.Max(0, Math.Min(1, (f.Hype - 30) / 50.0));
+
+        /// <summary>
+        /// The size of the stage multiplies a star's price: a big promotion makes big money off them, and
+        /// their agent knows it. Nothing below reputation 45 or for a fighter nobody has heard of; about
+        /// four to five times the price for a real star at a top promotion.
+        /// </summary>
+        public static double StageFactor(Fighter f, int stage) => 1 + Star(f) * Math.Max(0, stage - 45) / 8.0;
+
+        /// <param name="stage">Reputation of the promotion they would fight for (0: just the fighter).</param>
+        public static int AskingShow(Fighter f, bool champion, int stage = 0)
         {
             int ovr = f.Attributes.Overall;
             // Fame is only worth what the fighter can back up: a hyped journeyman doesn't price like a hyped contender.
@@ -40,10 +51,11 @@ namespace DefyMma.Core.Game
             // Ability climbs about 9% a point, so there is no cliff between a journeyman and a contender.
             double ask = 950 * Math.Exp((ovr - 45) * 0.1) + Math.Pow(f.Hype, 2) * 5.5 * backsItUp + f.Record.Wins * 60;
             if (champion) ask *= 1.5;
+            ask *= StageFactor(f, stage);
             return RoundMoney(ask);
         }
 
-        public static int AskingWin(Fighter f, bool champion) => AskingShow(f, champion);
+        public static int AskingWin(Fighter f, bool champion, int stage = 0) => AskingShow(f, champion, stage);
 
         /// <summary>Value of a per-fight offer to the agent: guaranteed money counts fully, bonuses about half.</summary>
         public static double Value(int show, int win) => show + 0.55 * win;
@@ -64,14 +76,14 @@ namespace DefyMma.Core.Game
         /// <summary>The show and win money (each) this agent would sign for today: the real price, not the list price.</summary>
         public static int Quote(Fighter f, bool champion, int fights, Promotion p, double give = 0)
         {
-            double v = AskingShow(f, champion) * Markup(f, fights, p, give);
+            double v = AskingShow(f, champion, p.Reputation) * Markup(f, fights, p, give);
             double step = v < 10_000 ? 100 : 1000;
             return (int)(Math.Ceiling(v / step) * step);
         }
 
         public static Negotiation Answer(Fighter f, bool champion, int show, int win, int fights, Promotion p, double give = 0)
         {
-            double want = Value(AskingShow(f, champion), AskingWin(f, champion)) * Markup(f, fights, p, give);
+            double want = Value(AskingShow(f, champion, p.Reputation), AskingWin(f, champion, p.Reputation)) * Markup(f, fights, p, give);
             double ratio = Value(show, win) / want;
             if (ratio >= 0.97)
                 return new Negotiation { Answer = AgentAnswer.Accepted, Message = $"{f.FullName}'s agent: \"We have a deal.\"" };
