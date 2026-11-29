@@ -35,7 +35,9 @@ namespace DefyMma.Core.Game
         public static int AskingShow(Fighter f, bool champion)
         {
             int ovr = f.Attributes.Overall;
-            double ask = 800 + Math.Pow(Math.Max(0, ovr - 45), 2) * 30 + Math.Pow(f.Hype, 2) * 8 + f.Record.Wins * 80;
+            // Fame is only worth what the fighter can back up: a hyped journeyman doesn't price like a hyped contender.
+            double backsItUp = Math.Max(0.25, Math.Min(1.0, (ovr - 40) / 35.0));
+            double ask = 800 + Math.Pow(Math.Max(0, ovr - 45), 2) * 30 + Math.Pow(f.Hype, 2) * 8 * backsItUp + f.Record.Wins * 80;
             if (champion) ask *= 1.5;
             return RoundMoney(ask);
         }
@@ -45,22 +47,34 @@ namespace DefyMma.Core.Game
         /// <summary>Value of a per-fight offer to the agent: guaranteed money counts fully, bonuses about half.</summary>
         public static double Value(int show, int win) => show + 0.55 * win;
 
+        /// <summary>What the agent really wants per unit of the asking price from this promotion, for this many fights.</summary>
+        private static double Markup(Fighter f, int fights, Promotion p, double give)
+        {
+            // Long deals lock the fighter in: they want a little more per fight for that.
+            double k = 1 + Math.Max(0, fights - 3) * 0.04;
+            // A big name promotion is worth a discount; an unknown one costs extra.
+            k *= 1.15 - p.Reputation / 300.0;
+            if (f.Has(Trait.Mercenary)) k *= 1.15;
+            if (f.Has(Trait.Loyal) && p.IsPlayer) k *= 0.95;
+            // Agents meet you partway the longer talks go (give > 0); a bad deal length costs (give < 0).
+            return k * (1 - give);
+        }
+
+        /// <summary>The show and win money (each) this agent would sign for today: the real price, not the list price.</summary>
+        public static int Quote(Fighter f, bool champion, int fights, Promotion p, double give = 0)
+        {
+            double v = AskingShow(f, champion) * Markup(f, fights, p, give);
+            double step = v < 10_000 ? 100 : 1000;
+            return (int)(Math.Ceiling(v / step) * step);
+        }
+
         public static Negotiation Answer(Fighter f, bool champion, int show, int win, int fights, Promotion p, double give = 0)
         {
-            double want = Value(AskingShow(f, champion), AskingWin(f, champion));
-            // Long deals lock the fighter in: they want a little more per fight for that.
-            want *= 1 + Math.Max(0, fights - 3) * 0.04;
-            // A big name promotion is worth a discount; an unknown one costs extra.
-            want *= 1.15 - p.Reputation / 300.0;
-            if (f.Has(Trait.Mercenary)) want *= 1.15;
-            if (f.Has(Trait.Loyal) && p.IsPlayer) want *= 0.95;
-
-            // Agents meet you partway the longer talks go (give > 0); a bad deal length costs (give < 0).
-            want *= 1 - give;
+            double want = Value(AskingShow(f, champion), AskingWin(f, champion)) * Markup(f, fights, p, give);
             double ratio = Value(show, win) / want;
             if (ratio >= 0.97)
                 return new Negotiation { Answer = AgentAnswer.Accepted, Message = $"{f.FullName}'s agent: \"We have a deal.\"" };
-            if (ratio >= 0.75)
+            if (ratio >= 0.65)
             {
                 double gap = want / Value(show, win);
                 int cs = RoundMoney(show * (1 + (gap - 1) * 0.75) + 499), cw = RoundMoney(win * (1 + (gap - 1) * 0.75) + 499);

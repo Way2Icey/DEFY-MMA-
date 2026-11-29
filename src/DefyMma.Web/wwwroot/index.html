@@ -402,7 +402,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='personality-1';
+const ENGINE='economy-2';
 // Saves carry forward across updates: an older save's actions are replayed on the new engine.
 // Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
 const MIGRATIONS={
@@ -437,6 +437,7 @@ function refresh(){S=call('GetState');renderStatus();badges()}
 
 /* ---------- shell ---------- */
 function renderStatus(){
+  $('tabs').hidden=!S;
   if(!S){$('status').innerHTML='';return}
   $('status').innerHTML=`
     <div class="s"><span>Bank</span><b class="${S.money<50000?'neg-n':''}">${money(S.money)}</b></div>
@@ -454,12 +455,19 @@ function badges(){
 function advance(n){
   if(busy||!S)return;busy=true;$('status').classList.add('spin');$('nextwk').classList.add('spin');
   setTimeout(()=>{
-    const r=act('Advance',n);busy=false;NOTICE='';$('status').classList.remove('spin');$('nextwk').classList.remove('spin');
+    // Week by week, so nothing in the inbox expires unseen: stop as soon as a new decision arrives.
+    const before=S.inbox||0;let r=null,ran=0,all=[];
+    for(let i=0;i<n;i++){
+      r=act('Advance',1);ran++;
+      if(r.error)break;
+      all=all.concat(r.fresh||[]);
+      if((r.state.inbox||0)>before||r.state.bankrupt)break;
+    }
+    busy=false;NOTICE='';$('status').classList.remove('spin');$('nextwk').classList.remove('spin');
     if(r.error){toast(r.error);return}
-    const before=S.inbox||0;fresh=r.fresh;refresh();
-    if((S.inbox||0)>before)toast(`${S.inbox} decision${S.inbox>1?'s':''} waiting in your inbox.`);
-    const ran=fresh.some(x=>x.important&&/results|def\.|wins/i.test(x.text));
-    if(location.hash==='#hq'||!location.hash)route();else route();
+    fresh=all;refresh();
+    if((S.inbox||0)>before)toast(ran<n?`Stopped after ${ran} week${ran>1?'s':''}: a decision needs you in the inbox.`:`${S.inbox} decision${S.inbox>1?'s':''} waiting in your inbox.`);
+    route();
   },20);
 }
 function toast(msg){let box=$('toasts');if(!box){box=document.createElement('div');box.id='toasts';box.style.cssText='position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;display:grid;gap:8px;max-width:min(420px,calc(100vw - 32px))';document.body.appendChild(box)}const t=document.createElement('div');t.className='card';t.setAttribute('role','status');t.innerHTML=`<p style="margin:0">${esc(msg)}</p>`;box.appendChild(t);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>t.remove(),4200)}
@@ -519,10 +527,10 @@ function firstSteps(){
     [rosterN>=2,'Sign your first fighters','Free agents are cheapest early. You need two in a class to make a fight.','fa','Free agents'],
     [S.belts.length>0,`Buy a belt from the sanctioning body`,'Each division\'s belt costs money once and is yours forever. Title fights sell.','belts','Belts'],
     [S.sponsorships>0,'Sponsor a gym','Put your name on a gym wall. Coaches start tipping you off, and close gyms send you recruits.','camps','Gyms'],
-    [!!S.nextEvent,'Book your first fight night','Pick a date and a venue, then build the card.','event','Fight night'],
+    [(S.realCards||0)>0||!!S.nextEvent,'Book your first fight night',`Pick a date and a venue, then build a card of at least ${S.fullCard||4} fights. Brands and TV only pay for real cards.`,'event','Fight night'],
   ];
   const stages=[
-    ['First steps',`It's just you and ${esc(S.investor||'your investor')}'s ${money(S.investment||0)}. Nobody's signed and you hold no belts yet.`,steps],
+    ['First steps',S.eventsHeld>0||rosterN>0?`Get the basics in place: fighters, a belt, a gym and a card.`:`It's just you and ${esc(S.investor||'your investor')}'s ${money(S.investment||0)}. Nobody's signed and you hold no belts yet.`,steps],
     ['Your first season','Get the promotion on its feet: a few cards, a champion, and money that comes in every event.',[
       [S.eventsHeld>=1,'Hold your first event','Advance the weeks until fight night. Then open Last results: it shows what each game plan and corner call actually did.','event','Fight night'],
       [S.coachedFighters>0,'Give a fighter a coach','A coach makes fighters improve faster and works their corner. Fighters without one get guesswork between rounds.','coaches','Coaches'],
@@ -569,7 +577,7 @@ function vHQ(){
         ${res.money?`<div class="between"><span class="k">Profit</span><b class="money ${res.money.profit>=0?'pos-n':'neg-n'}">${money(res.money.profit)}</b></div>`:''}</section>`:''}
       <section class="card"><div class="between"><h2>The promotions</h2><button class="link" data-go="world">All promotions</button></div>
         <div class="tbl"><table><thead><tr><th class="l">Promotion</th><th>Rep</th><th>Roster</th><th>Belts</th><th>Events</th></tr></thead><tbody>
-        ${S.promotions.slice().sort((a,b)=>b.reputation-a.reputation).map(p=>`<tr${p.isPlayer?' style="color:var(--gold)"':''}><td class="l">${esc(p.name)}${p.short?` <span class="muted small">${esc(p.short)}</span>`:''}</td><td>${p.reputation}</td><td>${p.roster}</td><td>${p.champions}</td><td>${p.eventsHeld}</td></tr>`).join('')}
+        ${S.promotions.slice().sort((a,b)=>b.reputation-a.reputation).map(p=>`<tr${p.isPlayer?' style="color:var(--gold)"':''}><td class="l" style="white-space:normal" title="${esc(p.name)}">${p.isPlayer?esc(p.name):esc(p.short||p.name)}${p.short&&!p.isPlayer?` <span class="muted small">${esc(p.name.split(' ')[0])}</span>`:''}</td><td>${p.reputation}</td><td>${p.roster}</td><td>${p.champions}</td><td>${p.eventsHeld}</td></tr>`).join('')}
         </tbody></table></div></section>
     </div>
   </div>
@@ -824,12 +832,23 @@ function vBusiness(){
   </div>
   ${b.debt>0?`<p class="muted small" style="margin:0">Half of every event profit goes to paying it back.</p>`:''}
   <div class="grid g2">
-    <section class="card"><h2>TV deal</h2>${b.tv?`<p style="margin:0"><b>${esc(b.tv.network)}</b> pays ${money(b.tv.perEvent)} an event${b.tv.tier?' ('+esc(String(b.tv.tier))+')':''}.</p><p class="muted small" style="margin:0">Runs to ${esc(wkLabel(b.tv.endWeek))}. You owe them at least ${b.tv.minEventsPerYear} events a year.</p>`:'<p class="muted" style="margin:0">No TV deal yet. Networks call when your reputation and audiences grow; offers arrive in your inbox.</p>'}</section>
-    <section class="card"><h2>Sponsors</h2>${b.sponsors.length?`<div class="list">${b.sponsors.map(x=>`<div class="item"><div><b>${esc(x.brand)}</b> <span class="muted small">${esc(x.category)}</span><div class="muted small">${esc(x.conditionText||'')}${x.strikes?' &middot; '+x.strikes+' strike'+(x.strikes>1?'s':''):''}</div></div><div class="money" style="text-align:right">${money(x.perEvent)}<div class="muted small">${x.eventsLeft} events left</div></div></div>`).join('')}</div>`:'<p class="muted" style="margin:0">No brand sponsors yet. They come with reputation and good shows; offers arrive in your inbox.</p>'}</section>
+    <section class="card"><h2>TV deal</h2>${b.tv?`<p style="margin:0"><b>${esc(b.tv.network)}</b> pays ${money(b.tv.perEvent)} an event${b.tv.tier?' ('+esc(String(b.tv.tier))+')':''}.</p><p class="muted small" style="margin:0">Runs to ${esc(wkLabel(b.tv.endWeek))}. You owe them at least ${b.tv.minEventsPerYear} events a year.</p>`:'<p class="muted" style="margin:0">No TV deal yet. Networks only call once you have proved you can sell. See what each deal needs below.</p>'}</section>
+    <section class="card"><h2>Sponsors</h2>${b.sponsors.length?`<div class="list">${b.sponsors.map(x=>`<div class="item"><div><b>${esc(x.brand)}</b> <span class="muted small">${esc(x.category)}</span><div class="muted small">${esc(x.conditionText||'')}${x.strikes?' &middot; '+x.strikes+' strike'+(x.strikes>1?'s':''):''}</div></div><div class="money" style="text-align:right">${money(x.perEvent)}<div class="muted small">${x.eventsLeft} events left</div></div></div>`).join('')}</div>`:'<p class="muted" style="margin:0">No brand sponsors yet. Brands only sign on for real cards that draw a crowd. See what each tier needs below.</p>'}</section>
   </div>
+  ${unlockPanel(b)}
   <section class="card"><h2>Belt prestige</h2>${b.beltPrestige.length?`<div class="list">${b.beltPrestige.map(x=>`<div class="item"><span>${esc(wcName(x.weightClass))}</span><div class="rel" style="margin:0"><div class="meter gold"><i style="width:${Math.min(100,x.prestige)}%"></i></div><span class="small">${x.prestige} <span class="muted">&middot; title fights x${x.stakes}</span></span></div></div>`).join('')}</div>`:'<p class="muted" style="margin:0">You own no belts. <button class="link" data-go="belts">Buy one</button>.</p>'}
     <p class="muted small" style="margin:0">A belt grows in prestige with every good title fight, and title fights sell more on a prestigious belt.</p></section>
   ${(()=>{const g=call('Goals');const next=g.filter(x=>!x.done).slice(0,3);return `<section class="card"><div class="between"><h2>Goals</h2><button class="link" data-go="goals">All goals (${g.filter(x=>x.done).length} of ${g.length} done)</button></div>${next.length?`<div class="list">${next.map(x=>`<div class="item"><div><b>${esc(x.title)}</b><div class="muted small">${esc(x.description)}</div></div><span class="pill gold">${esc(x.reward)}</span></div>`).join('')}</div>`:'<p class="muted" style="margin:0">Every goal done. You won the long game.</p>'}</section>`})()}`;
+}
+function unlockPanel(b){
+  const fmt=(x,v)=>/money/i.test(x.what)?money(v):Number(v).toLocaleString();
+  const tier=t=>`<div class="item"><div style="flex:1"><b>${t.met?'&#10003; ':''}${esc(t.name)}</b>${t.met?'<div class="muted small">Unlocked.</div>':t.needs.map(n=>`<div class="small ${n.have>=n.need?'muted':''}">${esc(n.what)}: ${fmt(n,n.have)} of ${fmt(n,n.need)}${n.have>=n.need?' &#10003;':''}</div>`).join('')}</div></div>`;
+  const nextOf=l=>l.filter(t=>!t.met).slice(0,1);
+  return `<section class="card"><h2>What unlocks the money</h2>
+    <p class="muted small" style="margin:0">Brands and networks only call once your shows are real. A real card is one where at least ${b.proven.fullCard} fights actually happen. So far: ${b.proven.realCards} real card${b.proven.realCards===1?'':'s'}, ${money(b.proven.revenue)} in ticket and PPV money, a best crowd of ${b.proven.bestCrowd.toLocaleString()}.</p>
+    <div class="grid g2"><div><span class="k">Sponsors</span><div class="list">${b.sponsorTiers.filter(t=>t.met).map(tier).join('')}${nextOf(b.sponsorTiers).map(tier).join('')}</div></div>
+    <div><span class="k">TV</span><div class="list">${b.tvTiers.filter(t=>t.met).map(tier).join('')}${nextOf(b.tvTiers).map(tier).join('')}</div></div></div>
+    <p class="muted small" style="margin:0">Cards with fewer than ${b.proven.fullCard} fights get a cut TV fee, and sponsors pay nothing for a card with fewer than 3.</p></section>`;
 }
 function vGoals(){
   const g=call('Goals');const done=g.filter(x=>x.done).length;
@@ -1017,7 +1036,7 @@ function weekOptions(taken,cur){
 function venueCards(v,sel,name){return `<fieldset class="venues"><legend class="k">Venue</legend>${v.map(x=>`<label class="venue${x.unlocked?'':' locked'}"><input type="radio" name="${name}" value="${x.index}" ${x.index===sel?'checked':''} ${x.unlocked?'':'disabled'}><span><b>${esc(x.name)}</b><span class="muted small">${x.capacity.toLocaleString()} seats &middot; ${k$(x.rent)} rent &middot; ${k$(x.production)} production${x.unlocked?'':' &middot; needs reputation '+x.minReputation}</span></span></label>`).join('')}</fieldset>`}
 function eventSwitcher(evs,c){
   return `<div class="filters">${evs.length?`<label class="dd"><span class="k">Event</span><select id="evsel">${evs.map(e=>`<option value="${e.id}" ${!evNew&&e.selected?'selected':''}>${esc(e.name)} &middot; ${esc(e.label)} &middot; ${e.bouts} bout${e.bouts===1?'':'s'}</option>`).join('')}${evNew?'<option selected value="">New event</option>':''}</select></label>`:''}
-    ${evNew?'':'<button id="evnew">Book another event</button>'}</div>`;
+    ${evNew||!evs.length?'':'<button id="evnew">Book another event</button>'}</div>`;
 }
 function bookForm(evs){
   const v=call('Venues');const taken=evs.map(e=>e.week);
@@ -1085,7 +1104,7 @@ function vEvent(){
       ${pending?pendingPanel():''}
       <section class="card"><h2>Offer a bout</h2>${boutBuilder()}</section>
       <section class="card"><h2>Fights the fans want</h2>${wcTabs('fanWc')}
-        <div class="list">${wants.fights.map((x,i)=>`<div style="display:grid;gap:4px;padding:8px 0;border-top:${i?'1px solid var(--line)':'0'}"><div class="between"><b>${esc(x.a.name)} vs ${esc(x.b.name)}</b><button data-offer="${esc(x.a.id)}|${esc(x.b.id)}">Offer</button></div>${fanBar(x.fans)}</div>`).join('')||'<p class="muted">Sign more fighters to get matchups. <button class="link" data-go="fa">Free agents</button></p>'}</div>
+        <div class="list">${wants.fights.map((x,i)=>`<div style="display:grid;gap:4px;padding:8px 0;border-top:${i?'1px solid var(--line)':'0'}"><div class="between"><b>${esc(x.a.name)} vs ${esc(x.b.name)}</b>${x.ready?`<button data-offer="${esc(x.a.id)}|${esc(x.b.id)}">Offer</button>`:`<span class="muted small">Ready ${esc(x.readyLabel)}</span>`}</div>${fanBar(x.fans)}</div>`).join('')||'<p class="muted">Sign more fighters to get matchups. <button class="link" data-go="fa">Free agents</button></p>'}</div>
         ${wants.asks.length?`<h3>What your fighters are asking for</h3><div class="list">${wants.asks.map(a=>`<div class="item"><div><button class="link" data-pro="${esc(a.id)}">${esc(a.name)}</button><div class="muted small">${esc(a.wants.join('; '))}</div></div></div>`).join('')}</div>`:''}
       </section>
     </div>
@@ -1394,6 +1413,7 @@ $('nextwk').onclick=()=>advance(1);
   }
   const regions=call('RegionList');
   const oldNote='';
+  $('tabs').hidden=true;
   app.innerHTML=`<div class="head"><div><h1>DEFY MMA</h1><p>Run an MMA promotion. Scout kids at youth camps, sign pros, book fight nights and build champions. The world, the fights and the money all run on the real game engine, right here in your browser.</p></div></div>${oldNote}${newGameForm(regions)}`;
   wireNewGame();
 })();

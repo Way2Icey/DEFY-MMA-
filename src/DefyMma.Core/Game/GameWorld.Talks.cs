@@ -128,7 +128,10 @@ namespace DefyMma.Core.Game
             var ranks = Rankings(p, f.WeightClass);
             int rank = ranks.IndexOf(f);
             bool champ = IsChampion(f);
-            if (!champ && rank >= 0 && rank <= 2) wants.Add("a title shot");
+            // A title shot is earned: a real contender in a division with a belt, coming off wins.
+            var recent = f.Fights.Skip(Math.Max(0, f.Fights.Count - 3)).ToList();
+            bool rolling = recent.Count == 0 ? f.Record.Wins > f.Record.Losses : recent.Count(x => x.Result == "W") * 2 > recent.Count;
+            if (!champ && p.Belts.Contains(f.WeightClass) && ranks.Count >= 4 && rank >= 0 && rank <= 1 && rolling) wants.Add("a title shot");
             foreach (var o in Pros.Where(o => o != f && HeatBetween(f, o) >= 20 && EmployerOf(o) == p).OrderByDescending(o => HeatBetween(f, o)).Take(2))
                 wants.Add($"the rematch with {o.FullName}");
             if (Callouts.TryGetValue(f.Id, out var called) && FighterById(called) is Fighter target)
@@ -324,6 +327,20 @@ namespace DefyMma.Core.Game
                     : $" And they'd like the security of {preferred} fights.";
             _agentTalks[f.Id] = talk;
             return answer;
+        }
+
+        /// <summary>
+        /// What this fighter's agent would sign for with you right now, for a deal of this length: their list
+        /// price with your promotion's name, their mood and the deal length priced in. Offer this and they sign.
+        /// </summary>
+        public int AskFor(Fighter f, int fights)
+        {
+            double give = ReferralDiscount(f);
+            double lengthPenalty = Math.Abs(fights - PreferredLength(f)) * 0.03;
+            if (f.Has(Trait.Grinder)) lengthPenalty *= 0.5;
+            double mood = MoodPremium(f);
+            if (f.Has(Trait.Showman) && f.Hype >= 50) mood += 0.05;
+            return Agents.Quote(f, IsChampion(f), fights, Player, give - lengthPenalty - mood);
         }
 
         /// <summary>Young fighters on the rise want short deals; veterans want security.</summary>

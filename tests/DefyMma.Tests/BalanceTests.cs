@@ -33,7 +33,9 @@ namespace DefyMma.Tests
             var run = Autopilot.Play(RecruitingTests.Regions(), 4, 1);
             var y1 = run.Seasons[0];
             Assert.InRange(y1.Decisions, 5, 30);
-            Assert.True(y1.BigDecisions * 4 >= y1.Decisions * 3, $"{y1.BigDecisions} of {y1.Decisions} were big");
+            // Big calls are the few that matter: an injured main event, a TV deal, a raise, the bailout.
+            Assert.InRange(y1.BigDecisions, 1, 15);
+            Assert.True(y1.BigDecisions * 2 <= y1.Decisions + 2, $"{y1.BigDecisions} of {y1.Decisions} were big, so none stand out");
         }
 
         private static (GameWorld w, FightNight e) FoughtCard(ulong seed)

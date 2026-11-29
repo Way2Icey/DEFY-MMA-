@@ -82,7 +82,8 @@ namespace DefyMma.Tests
             a.Hype = 90; b.Hype = 90;
             var hyped = w.Project(e);
             Assert.True(hyped.Attendance > cheap.Attendance);
-            Assert.True(hyped.Sponsors > cheap.Sponsors);
+            // A brand-new promotion has no sponsor money to grow; hype only moves it once brands are on board.
+            Assert.True(hyped.Sponsors >= cheap.Sponsors);
         }
 
         [Fact]
@@ -186,13 +187,16 @@ namespace DefyMma.Tests
         {
             var w = NewWorld(9);
             w.Player.Reputation = 85;
+            // Big PPV money is for promotions at the top. The stars take points off the top.
             var (a, b) = Pair(w, w.Player);
             a.Hype = 95; b.Hype = 90;
             var e = w.NewEvent(4, Venue.All[3], 150, true, 70);
             Assert.Null(w.AddBout(e, a, b, false));
             var f = w.Project(e);
-            Assert.True(f.PpvBuys > 100_000, $"{f.PpvBuys} buys");
-            Assert.True(f.Profit > 1_000_000, $"profit {f.Profit}");
+            Assert.True(f.PpvBuys > 40_000, $"{f.PpvBuys} buys");
+            Assert.True(f.PpvRevenue > 1_500_000, $"PPV {f.PpvRevenue}");
+            Assert.True(f.Profit > 0, $"profit {f.Profit}");
+            Assert.True(f.PpvPoints > 0, "the main event stars should take PPV points");
         }
     }
 }

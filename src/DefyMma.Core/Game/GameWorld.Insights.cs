@@ -40,7 +40,7 @@ namespace DefyMma.Core.Game
                 var t = r.Totals[i]; var o = r.Totals[1 - i];
                 bool won = r.Winner == i, lost = r.Winner == 1 - i;
                 list.Add(PlanInsight(i, me, plans[i], t, o, won, lost, r));
-                var corner = CornerInsight(i, me, corners[i], b.Log, rounds[i], won, lost, r);
+                var corner = CornerInsight(i, me, corners[i], b.Log, rounds[i], rounds[1 - i], won, lost, r);
                 if (corner != null) list.Add(corner);
                 var coach = CoachInsight(i, me);
                 if (coach != null) list.Add(coach);
@@ -56,6 +56,12 @@ namespace DefyMma.Core.Game
 
         /// <summary>The drama of a finished bout: momentum, swings, highlights and the crowd. Locals are the crowd's favorites.</summary>
         public Drama DramaOf(FightNight e, Bout b)
+        {
+            if (b.DramaCache != null && b.Result != null) return b.DramaCache;
+            return b.DramaCache = ReadDrama(e, b);
+        }
+
+        private Drama ReadDrama(FightNight e, Bout b)
         {
             var a = FighterById(b.AId)!; var c = FighterById(b.BId)!;
             string where = e.RegionId == "" ? PromotionById(e.PromotionId).HomeRegionId : e.RegionId;
@@ -105,7 +111,7 @@ namespace DefyMma.Core.Game
             return new Insight { Kind = "Plan", Side = i, Text = text, Verdict = verdict };
         }
 
-        private static Insight? CornerInsight(int i, Fighter me, CornerStrategy strategy, List<FightEvent> log, List<FightStats> rounds, bool won, bool lost, FightResult r)
+        private static Insight? CornerInsight(int i, Fighter me, CornerStrategy strategy, List<FightEvent> log, List<FightStats> rounds, List<FightStats> oppRounds, bool won, bool lost, FightResult r)
         {
             var advice = log.Where(e => e.Kind == EventKind.CornerAdvice && e.Actor == i).ToList();
             if (advice.Count == 0 || rounds.Count < 2) return null;
@@ -126,14 +132,18 @@ namespace DefyMma.Core.Game
             var after = rounds[changeRound + 1];
             // Compare per minute, since a finish cuts the last round short.
             double afterMins = changeRound + 2 == r.Round && r.IsFinish ? Math.Max(0.5, r.TimeInRound / 60.0) : 5;
-            double perMinBefore = before.TotalAttempted / 5.0, perMinAfter = after.TotalAttempted / afterMins;
-            int pctOut = perMinBefore <= 0 ? 0 : (int)Math.Round((perMinAfter - perMinBefore) * 100.0 / perMinBefore);
+            // Both fighters tire as a fight goes on, so judge the corner by this fighter's share of the action,
+            // not raw output: a corner that keeps its fighter busier than a fading opponent did its job.
+            double share(FightStats a, FightStats o) => a.TotalAttempted + o.TotalAttempted <= 0 ? 0.5 : a.TotalAttempted / (double)(a.TotalAttempted + o.TotalAttempted);
+            var oBefore = changeRound < oppRounds.Count ? oppRounds[changeRound] : before;
+            var oAfter = changeRound + 1 < oppRounds.Count ? oppRounds[changeRound + 1] : after;
+            int pctOut = (int)Math.Round((share(after, oAfter) - share(before, oBefore)) * 100);
             int tdChange = (int)Math.Round(after.TakedownAttempts * 5 / afterMins) - before.TakedownAttempts;
             string what = advice[changeRound].Detail.TrimEnd('!', '.');
             bool aboutTakedowns = what.Contains("takedown") || what.Contains("Shoot") || what.Contains("fence") || what.Contains("mat");
             string effect = aboutTakedowns || Math.Abs(tdChange) >= 3 ? (tdChange == 0 ? $"takedown attempts the same in round {changeRound + 2}" : $"takedown attempts {(tdChange > 0 ? "up" : "down")} {Math.Abs(tdChange)} in round {changeRound + 2}")
-                          : Math.Abs(pctOut) < 8 ? $"output about the same in round {changeRound + 2}"
-                          : $"output {(pctOut >= 0 ? "up" : "down")} {Math.Abs(pctOut)}% in round {changeRound + 2}";
+                          : Math.Abs(pctOut) < 4 ? $"their share of the action about the same in round {changeRound + 2}"
+                          : $"their share of the action {(pctOut >= 0 ? "up" : "down")} {Math.Abs(pctOut)} points in round {changeRound + 2}";
             bool roundAfterWon = after.DamageDealt + after.Takedowns * 3 >= before.DamageDealt + before.Takedowns * 3;
             int verdict = won && roundAfterWon ? 1 : lost && !roundAfterWon ? -1 : 0;
             return new Insight { Kind = "Corner", Side = i, Verdict = verdict, Text = $"{me.LastName}'s corner ({name}) after round {changeRound + 1}: \"{what}.\" {char.ToUpper(effect[0]) + effect.Substring(1)}." };

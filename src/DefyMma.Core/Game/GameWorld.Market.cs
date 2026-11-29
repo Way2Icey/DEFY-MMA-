@@ -44,10 +44,28 @@ namespace DefyMma.Core.Game
         // ------------------------------------------------------------------ rankings across the sport
 
         /// <summary>Everyone in a division, wherever they fight, best first.</summary>
-        public List<Fighter> WorldRankings(WeightClass wc) =>
-            Pros.Where(f => f.WeightClass == wc && f.Record.Wins + f.Record.Losses + f.Record.Draws >= 3
+        public List<Fighter> WorldRankings(WeightClass wc)
+        {
+            if (_worldRankWeek != Week) { _worldRankCache.Clear(); _worldRankWeek = Week; }
+            if (_worldRankCache.TryGetValue(wc, out var hit)) return new List<Fighter>(hit);
+            var list = Pros.Where(f => f.WeightClass == wc && f.Record.Wins + f.Record.Losses + f.Record.Draws >= 3
                              && (ContractOf(f.Id) != null || (f.LastFightWeek >= 0 && Week - f.LastFightWeek < 52)))
-                .OrderByDescending(f => f.Elo).ToList();
+                .OrderByDescending(RankScore).ToList();
+            _worldRankCache[wc] = list;
+            return new List<Fighter>(list);
+        }
+
+        /// <summary>
+        /// World ranking score: Elo, pulled toward the strength of the people they've beaten lately.
+        /// Running up wins against a closed roster of journeymen no longer climbs the world list.
+        /// </summary>
+        public double RankScore(Fighter f)
+        {
+            var recent = f.Fights.Skip(Math.Max(0, f.Fights.Count - 6)).Select(x => FighterById(x.OpponentId)).Where(x => x != null).ToList();
+            if (recent.Count == 0) return f.Elo;
+            double opp = recent.Average(x => x!.Elo);
+            return f.Elo * 0.6 + opp * 0.4;
+        }
 
         /// <summary>World rank from 1, or 0 if unranked (outside the top 15).</summary>
         public int WorldRank(Fighter f)
@@ -197,6 +215,7 @@ namespace DefyMma.Core.Game
             var old = EmployerOf(f);
             if (old == null || old == to) return;
             old.Contracts.RemoveAll(c => c.FighterId == f.Id);
+            Touch();
             foreach (var wc in old.Champions.Where(x => x.Value == f.Id).Select(x => x.Key).ToList())
             {
                 old.Champions.Remove(wc);
