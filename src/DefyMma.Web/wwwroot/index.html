@@ -112,6 +112,19 @@ tr.click{cursor:pointer}tr.click:hover td{background:var(--panel2)}
 .pill.gold{color:var(--gold);border-color:#6a5420}
 .pill.bad{color:#ff8a92;border-color:#6b2a30}
 .pill.hid{color:var(--mute);border-style:dashed}
+.pill.good{color:var(--good);border-color:#2c5a38}.pill.warn{color:var(--warn);border-color:#6b4422}
+.pill.trait{color:var(--ink);border-color:#4a4f58;cursor:help}
+.big.mood.good{color:var(--good)}.big.mood.warn{color:var(--warn)}.big.mood.bad{color:#ff8a92}
+.person p{text-wrap:pretty}
+.traitlist{display:grid;gap:4px}
+.sig{display:grid;grid-template-columns:max-content 1fr;gap:4px 12px;margin:0}
+.sig dt{color:var(--mute);font:600 13px var(--cond);text-transform:uppercase;letter-spacing:.04em;padding-top:2px}.sig dd{margin:0}
+@media(max-width:420px){.sig{grid-template-columns:1fr}.sig dd{margin-bottom:4px}}
+.timeline{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line);display:grid;gap:8px}
+.timeline li{display:grid;gap:0;position:relative}
+.timeline li::before{content:'';position:absolute;left:-20px;top:7px;width:10px;height:10px;border-radius:50%;background:var(--panel2);border:2px solid var(--line)}
+.timeline li.big::before{background:var(--gold);border-color:var(--gold)}
+.timeline li.big>span:last-child{font-weight:600}
 .meter{height:10px;border-radius:5px;background:var(--track);position:relative;overflow:hidden}
 .meter>i{position:absolute;inset:0 auto 0 0;border-radius:5px;background:var(--ink)}
 .meter.red>i{background:var(--red)}.meter.blue>i{background:var(--blue)}.meter.gold>i{background:var(--gold)}.meter.good>i{background:var(--good)}
@@ -389,7 +402,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='balance-1';
+const ENGINE='personality-1';
 // Saves carry forward across updates: an older save's actions are replayed on the new engine.
 // Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
 const MIGRATIONS={
@@ -702,7 +715,7 @@ const wr=f=>f.worldRank?`<span class="pill wr">#${f.worldRank}</span>`:'';
 const promoTag=f=>f.promotionShort?`<span class="pill">${esc(f.promotionShort)}</span>`:'<span class="pill hid">FA</span>';
 function proTable(rows,opts={}){
   return `<div class="tbl"><table><thead><tr><th class="l">Fighter</th><th>Age</th><th>Record</th><th class="l">Style</th>${opts.wc?'<th class="l">Class</th>':''}<th>OVR</th><th>Hype</th><th class="l">${opts.asking?'Asking':'Contract'}</th><th class="l">Status</th></tr></thead><tbody>
-  ${rows.map(f=>`<tr class="click" data-pro="${esc(f.id)}" tabindex="0"><td class="l"><b>${esc(f.name)}</b> ${wr(f)}${f.champion?' <span class="pill gold">Champ</span>':''}${f.onMarket?' <span class="pill warn">On market</span>':''}${opts.promo&&f.promotion?`<br><span class="muted small">${esc(f.promotion)}</span>`:''}</td><td>${f.age}</td><td>${esc(f.record)}</td><td class="l">${esc(f.style)}</td>${opts.wc?`<td class="l">${esc(wcName(f.weightClass))}</td>`:''}<td>${f.ovr}</td><td>${f.hype}</td><td class="l">${opts.asking?money(f.asking)+' to show':f.contract?`${f.contract.fightsLeft} left, ${k$(f.contract.show)} + ${k$(f.contract.win)}`:'Free agent'}</td><td class="l">${f.contract&&f.contract.fightsLeft<=0?'<span class="pill bad">Contract up</span>':f.available?'<span class="pill">Ready</span>':`<span class="pill hid">Out ${f.outWeeks} wk</span>`}</td></tr>`).join('')}</tbody></table></div>`;
+  ${rows.map(f=>`<tr class="click" data-pro="${esc(f.id)}" tabindex="0"><td class="l"><b>${esc(f.name)}</b> ${wr(f)}${f.champion?' <span class="pill gold">Champ</span>':''}${f.onMarket?' <span class="pill warn">On market</span>':''}${opts.promo&&f.promotion?`<br><span class="muted small">${esc(f.promotion)}</span>`:''}</td><td>${f.age}</td><td>${esc(f.record)}</td><td class="l" style="white-space:normal">${esc(f.styleText||f.style)}${f.traits&&f.traits.length?`<br><span class="muted small">${esc(f.traits.slice(0,2).join(', '))}</span>`:''}</td>${opts.wc?`<td class="l">${esc(wcName(f.weightClass))}</td>`:''}<td>${f.ovr}</td><td>${f.hype}</td><td class="l">${opts.asking?money(f.asking)+' to show':f.contract?`${f.contract.fightsLeft} left, ${k$(f.contract.show)} + ${k$(f.contract.win)}`:'Free agent'}</td><td class="l">${f.contract&&f.contract.fightsLeft<=0?'<span class="pill bad">Contract up</span>':f.available?'<span class="pill">Ready</span>':`<span class="pill hid">Out ${f.outWeeks} wk</span>`}${f.mood&&f.mood!=='Content'?` <span class="pill ${f.mood==='Happy'?'good':f.mood==='Restless'?'warn':'bad'}">${esc(f.mood)}</span>`:''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function emptyRoster(){
   const refs=S.referrals||0;
@@ -747,7 +760,7 @@ function vRankings(){
 }
 
 /* ---------- inbox ---------- */
-const KIND={FightWeek:'Fight week',Raise:'Pay',Media:'Media',Camp:'Camp',CoPromotion:'Co-promotion',Injury:'Injury',Sponsor:'Sponsor',TvDeal:'TV deal',Bailout:'Money',Tampering:'Tampering',GymOutbid:'Gyms'};
+const KIND={FightWeek:'Fight week',Raise:'Pay',Media:'Media',Camp:'Camp',CoPromotion:'Co-promotion',Injury:'Injury',Sponsor:'Sponsor',TvDeal:'TV deal',Bailout:'Money',Tampering:'Tampering',GymOutbid:'Gyms',Life:'Life'};
 function decisionCard(d){
   return `<div class="decision"><div class="between"><span class="pill ${d.kind==='Bailout'||d.kind==='Injury'?'bad':d.kind==='TvDeal'||d.kind==='Sponsor'?'gold':''}">${esc(KIND[d.kind]||d.kind)}</span>${d.big?'<span class="pill gold">Big call</span>':'<span class="muted small">Minor</span>'}<span class="muted small">${d.expiresIn<=0?'Decide this week':d.expiresIn===1?'1 week left':d.expiresIn+' weeks left'}</span></div>
     <b>${esc(d.title)}</b><p style="margin:0">${esc(d.text)}</p>
@@ -891,16 +904,43 @@ function vPro(id){
   const groups={Striking:[],Grappling:[],Physical:[],Mental:[]};f.attrs.forEach(a=>groups[a.group].push(a));
   const lab=x=>x.replace(/([A-Z])/g,' $1').replace(/^./,c=>c.toUpperCase()).replace('Fight I Q','Fight IQ');
   const roster=call('Roster').filter(x=>x.id!==id);
-  app.innerHTML=`<button class="link" id="back" style="justify-self:start">Back</button>`+head(f.display,`${r.worldRank?`World #${r.worldRank} ${esc(wcName(r.weightClass))}. `:''}${r.age}, ${esc(f.hometown)}. ${esc(r.style)}, ${esc(wcName(r.weightClass))}, ${esc(f.stance)}, ${ht(f.heightCm)}, ${Math.round(f.reachCm/2.54)}" reach. ${r.promotion?esc(r.promotion):'Free agent'}.`)+`
+  const P=f.person||{},showStats=pref('proStats',false);
+  const moodCls=m=>m==='Happy'?'good':m==='Content'?'':m==='Restless'?'warn':'bad';
+  const tags=(P.traits||[]).map(t=>`<span class="pill trait" title="${esc(t.effect)}">${esc(t.name)}</span>`).join('');
+  app.innerHTML=`<button class="link" id="back" style="justify-self:start">Back</button>`+head(f.display,`${esc(P.style||r.style)}. ${r.age}, ${esc(f.hometown)}${P.homeGym?`. Came up at ${esc(P.homeGym)}`:''}. ${r.worldRank?`World #${r.worldRank} ${esc(wcName(r.weightClass))}. `:esc(wcName(r.weightClass))+'. '}${r.promotion?esc(r.promotion):'Free agent'}.`)+`
   <div class="stats card" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
     <div class="stat"><span class="k">Record</span><span class="big">${esc(r.record)}</span></div>
-    <div class="stat"><span class="k">Overall</span><span class="big">${r.ovr}</span></div>
     <div class="stat"><span class="k">Hype</span><span class="big">${r.hype}</span></div>
-    <div class="stat"><span class="k">Elo</span><span class="big">${r.elo}</span></div>
+    ${P.mood?`<div class="stat"><span class="k">Mood</span><span class="big mood ${moodCls(P.mood.label)}">${esc(P.mood.label)}</span></div>`:''}
+    ${showStats?`<div class="stat"><span class="k">Overall</span><span class="big">${r.ovr}</span></div><div class="stat"><span class="k">Elo</span><span class="big">${r.elo}</span></div>`:''}
   </div>
   <div class="grid g21">
-    <section class="card"><h2>Ratings</h2><div class="attrs">${Object.entries(groups).map(([g,l])=>`<div style="display:grid;gap:6px"><h3>${g}</h3>${l.map(a=>`<div class="arow"><span class="muted">${lab(a.id)}</span><div class="meter ${a.value>=80?'gold':''}"><i style="width:${a.value}%"></i></div><b>${a.value}</b></div>`).join('')}</div>`).join('')}</div></section>
     <div class="grid" style="align-content:start">
+      <section class="card person"><h2>Who they are</h2>
+        <p style="margin:0">${esc(P.bio||'')}</p>
+        ${tags?`<div>${tags}</div><div class="traitlist">${(P.traits||[]).map(t=>`<div class="small"><b>${esc(t.name)}.</b> ${esc(t.line)} <span class="muted">${esc(t.effect)}</span></div>`).join('')}</div>`:'<p class="muted small" style="margin:0">No strong personality traits. What you see is what you get.</p>'}
+        <dl class="sig">
+          ${P.walkout?`<dt>Walks out to</dt><dd>${esc(P.walkout)}</dd>`:''}
+          ${P.celebration?`<dt>After a win</dt><dd>${esc(P.celebration.charAt(0).toUpperCase()+P.celebration.slice(1))}</dd>`:''}
+          ${P.catchphrase?`<dt>Catchphrase</dt><dd>&ldquo;${esc(P.catchphrase)}&rdquo;</dd>`:''}
+          ${P.loyalTo?`<dt>Loyal to</dt><dd>${esc(P.loyalTo)}</dd>`:''}
+          ${P.viral?`<dt>Viral moments</dt><dd>${P.viral}</dd>`:''}
+        </dl>
+      </section>
+      ${P.timeline&&P.timeline.length?`<section class="card"><h2>Career story</h2><ol class="timeline">${P.timeline.map(m=>`<li class="${m.big?'big':''}"><span class="muted small">${esc(m.label)}</span><span>${esc(m.text)}</span></li>`).join('')}</ol></section>`:''}
+      <section class="card"><div class="between"><h2>Ratings</h2><button class="link" id="statsT" aria-expanded="${showStats}">${showStats?'Hide exact ratings':'Show exact ratings'}</button></div>
+        ${showStats?`<div class="attrs">${Object.entries(groups).map(([g,l])=>`<div style="display:grid;gap:6px"><h3>${g}</h3>${l.map(a=>`<div class="arow"><span class="muted">${lab(a.id)}</span><div class="meter ${a.value>=80?'gold':''}"><i style="width:${a.value}%"></i></div><b>${a.value}</b></div>`).join('')}</div>`).join('')}</div>`
+        :`<p class="muted small" style="margin:0">${esc(P.style||r.style)}. Overall, Elo and every rating are one tap away.</p>`}
+      </section>
+    </div>
+    <div class="grid" style="align-content:start">
+      ${P.mood?`<section class="card"><div class="between"><h2>How they feel about you</h2><span class="pill ${moodCls(P.mood.label)}">${esc(P.mood.label)}</span></div>
+        <div class="meter ${P.mood.value>=70?'good':P.mood.value<30?'red':''}" aria-label="Mood ${P.mood.value} of 100"><i style="width:${P.mood.value}%"></i></div>
+        ${P.mood.reasons.length?P.mood.reasons.map(x=>`<div class="small">${esc(x)}</div>`).join(''):'<p class="muted small" style="margin:0">Nothing on their mind.</p>'}
+        ${P.promises.length?`<div><span class="k">Promises you made</span>${P.promises.map(x=>`<div class="small">${esc(x.text)}, due ${esc(x.due)}</div>`).join('')}</div>`:''}
+        ${P.memories.length?`<div><span class="k">What they remember</span>${P.memories.slice(0,5).map(x=>`<div class="small"><span class="pill ${x.good?'good':'bad'}">${x.good?'Good':'Bad'}</span>${esc(x.text.charAt(0).toUpperCase()+x.text.slice(1))} <span class="muted">${esc(x.label)}</span></div>`).join('')}</div>`:''}
+        <p class="muted small" style="margin:0">Bitter fighters ask for more, turn down fights and listen to rivals. Happy ones give you a little back.</p>
+      </section>`:''}
       <section class="card"><h2>Contract</h2>
         ${r.contract?`<p style="margin:0">${r.contract.fightsLeft} fights left at ${money(r.contract.show)} to show, ${money(r.contract.win)} to win.</p>`:'<p style="margin:0">No contract.</p>'}
         <p class="muted small" style="margin:0">Agent asks ${money(r.asking)} to show and to win. Prefers ${f.preferredLength}-fight deals. ${esc(f.attitude)}</p>
@@ -912,13 +952,18 @@ function vPro(id){
         ${lastTalk[id]?`<div class="answer"><q>${esc(lastTalk[id].message)}</q>${lastTalk[id].answer==='Counter'?'<button id="acc" style="justify-self:start">Accept their counter</button>':''}</div>`:''}`}
       </section>
       ${coachPanel(id,r.mine)}
-      ${f.wants.length||f.rivals.length?`<section class="card"><h2>What they want</h2>${f.wants.map(w=>`<p style="margin:0">${esc(w)}</p>`).join('')}${f.rivals.length?`<div><span class="k">Rivalries</span><div>${f.rivals.map(x=>`<button class="link" data-pro="${esc(x.id)}">${esc(x.name)}</button> <span class="muted small">heat ${x.heat}</span>`).join('<br>')}</div></div>`:''}</section>`:''}
+      ${(P.friends&&P.friends.length)||(P.enemies&&P.enemies.length)?`<section class="card"><h2>Friends and enemies</h2>
+        ${P.friends.length?`<div><span class="k">Friends</span>${P.friends.map(x=>`<div><button class="link" data-pro="${esc(x.id)}">${esc(x.name)}</button> <span class="muted small">${esc(x.why)}</span></div>`).join('')}<p class="muted small" style="margin:0">Friends won't fight each other unless the money is right.</p></div>`:''}
+        ${P.enemies.length?`<div><span class="k">Enemies</span>${P.enemies.map(x=>`<div><button class="link" data-pro="${esc(x.id)}">${esc(x.name)}</button> <span class="muted small">${esc(x.why)}${x.heat?`, heat ${x.heat}`:''}</span></div>`).join('')}</div>`:''}
+      </section>`:''}
+      ${f.wants.length?`<section class="card"><h2>What they want</h2>${f.wants.map(w=>`<p style="margin:0">${esc(w)}</p>`).join('')}</section>`:''}
       ${f.arcs.length||f.calledOut?`<section class="card"><h2>Storylines</h2>${f.calledOut?`<p style="margin:0">Has called out <b>${esc(f.calledOut)}</b>.</p>`:''}${f.arcs.map(a=>arcCard(a)).join('')}</section>`:''}
       <section class="card"><h2>Fight history</h2>${f.fights.length?`<div class="tbl"><table><tbody>${f.fights.map(x=>`<tr><td class="l"><span class="pill ${x.result==='W'?'gold':x.result==='L'?'bad':''}">${esc(x.result)}</span></td><td class="l">${x.opponentId?`<button class="link" data-pro="${esc(x.opponentId)}">${esc(x.opponent)}</button>`:esc(x.opponent)}</td><td class="l" style="white-space:normal">${esc(x.method)}, R${x.round}${x.title?' · Title':''}${x.upset?' · Upset':''}</td><td class="l muted small">${esc(x.event)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small" style="margin:0">No fights in this save yet. The record above is from before the game started.</p>'}</section>
       <section class="card"><h2>Exhibition</h2><p class="muted small" style="margin:0">Run a live fight against anyone on your roster. It doesn't count and changes nothing.</p>
         <div class="row"><select id="exo" aria-label="Opponent">${roster.map(x=>`<option value="${esc(x.id)}" ${x.weightClass===r.weightClass?'':''}>${esc(x.name)} (${esc(wcName(x.weightClass))}, ${x.ovr})</option>`).sort((a,b)=>a.includes(wcName(r.weightClass))?-1:1).join('')}</select><button id="exb">Fight</button></div></section>
     </div>
   </div>`;
+  $('statsT').onclick=()=>{setPref('proStats',!showStats);vPro(id)};
   if($('bo')){
     $('ss').oninput=e=>{s.show=+e.target.value;vPro(id);$('ss').focus()};
     $('sw').oninput=e=>{s.win=+e.target.value;vPro(id);$('sw').focus()};

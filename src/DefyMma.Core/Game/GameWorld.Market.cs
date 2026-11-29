@@ -79,6 +79,8 @@ namespace DefyMma.Core.Game
             double v = Agents.Value(show, win) / fame;
             var current = EmployerOf(f);
             if (current == p && f.Has(Trait.Loyal)) v *= 1.12;
+            // How they feel about where they are now: bitter fighters want out, happy ones want to stay.
+            if (current == p && p.IsPlayer) v *= 1 + (f.Persona.Morale - 60) / 300.0;
             // Contenders want to be where the best fights are.
             int wr = WorldRank(f);
             if (wr > 0 && wr <= 5) v *= 1 + (p.Reputation - 50) / 400.0;

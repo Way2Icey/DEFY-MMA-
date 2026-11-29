@@ -142,6 +142,40 @@ namespace DefyMma.Core.Fight
         /// <summary>How well each corner reads the fight, 0 to 1. Bad corners give generic advice.</summary>
         public double CornerSkillA { get; set; } = 0.6;
         public double CornerSkillB { get; set; } = 0.6;
+        /// <summary>How each fighter shows up on the night: temper, mood, shape. Null means exactly as rated.</summary>
+        public FightMind? MindA { get; set; }
+        public FightMind? MindB { get; set; }
+    }
+
+    /// <summary>
+    /// Small changes to how a fighter performs on one night, from who they are: a hothead fights angry,
+    /// a bitter fighter's heart isn't in it, a party animal shows up out of shape. Ratings are never
+    /// changed; the fight works on a copy.
+    /// </summary>
+    public sealed class FightMind
+    {
+        public int Aggression { get; set; }
+        public int Composure { get; set; }
+        public int Heart { get; set; }
+        public int FightIQ { get; set; }
+        public int Cardio { get; set; }
+        public int StrikeDefense { get; set; }
+        /// <summary>Added to the game plan's pace.</summary>
+        public double Pace { get; set; }
+        /// <summary>Why, in plain words, one entry per cause.</summary>
+        public List<string> Notes { get; set; } = new List<string>();
+
+        public bool IsEmpty => Aggression == 0 && Composure == 0 && Heart == 0 && FightIQ == 0 && Cardio == 0 && StrikeDefense == 0 && Pace == 0;
+
+        public Attributes Apply(Attributes a)
+        {
+            if (IsEmpty) return a;
+            var c = a.Clone();
+            c.Aggression += Aggression; c.Composure += Composure; c.Heart += Heart;
+            c.FightIQ += FightIQ; c.Cardio += Cardio; c.StrikeDefense += StrikeDefense;
+            foreach (var id in Attributes.All) c[id] = c[id];
+            return c;
+        }
     }
 
     public sealed class FightResult
@@ -189,9 +223,15 @@ namespace DefyMma.Core.Fight
         public FightStats Total = new FightStats();
         public readonly List<FightStats> Rounds = new List<FightStats>();
 
-        public Corner(Fighter f, GamePlan plan) { Fighter = f; Plan = plan; }
+        public Corner(Fighter f, GamePlan plan, FightMind? mind = null)
+        {
+            Fighter = f; Plan = plan;
+            A = mind == null ? f.Attributes : mind.Apply(f.Attributes);
+            if (mind != null && mind.Pace != 0) Plan.Pace = System.Math.Max(0.6, System.Math.Min(1.45, Plan.Pace + mind.Pace));
+        }
 
-        public Attributes A => Fighter.Attributes;
+        /// <summary>The ratings they fight with tonight.</summary>
+        public readonly Attributes A;
         public bool IsHurt => HurtTicks > 0;
         /// <summary>0.55 when exhausted up to 1.0 when fresh.</summary>
         public double Gas => 0.55 + 0.45 * Stamina / 100.0;

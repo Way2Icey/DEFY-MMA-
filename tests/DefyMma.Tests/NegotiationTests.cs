@@ -59,6 +59,7 @@ namespace DefyMma.Tests
             }
             Assert.True(ducks >= 5, $"front-runner ducked {ducks} of 30");
 
+            w.Bonds.Clear(); // friends turn each other down, which is a different test
             a.Traits = new() { Trait.Clutch };
             a.Attributes[AttrId.Heart] = 90;
             for (int i = 0; i < 30; i++)

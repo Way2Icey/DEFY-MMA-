@@ -124,7 +124,12 @@ namespace DefyMma.Core.Game
         {
             if (c.PromotionId != Player.Id) return $"{c.Name} doesn't work for you.";
             c.PromotionId = null;
-            foreach (var f in FightersOf(c).ToList()) f.CoachId = "";
+            foreach (var f in FightersOf(c).ToList())
+            {
+                if (EmployerOf(f)?.IsPlayer == true && f.CoachStartWeek >= 0 && Week - f.CoachStartWeek >= 12)
+                    Remember(f, MemoryKind.Snub, $"firing their coach, {c.Name}", f.Has(Trait.Loyal) ? -12 : -3);
+                f.CoachId = "";
+            }
             return $"{c.Name} has left your team.";
         }
 
@@ -150,7 +155,15 @@ namespace DefyMma.Core.Game
                 if (Relationship(camp, Player) < 25) return $"{camp.Name} doesn't know you well enough to take your fighters. Sponsor them first.";
             }
             if (FightersOf(c).Count(x => x != f) >= c.Capacity) return $"{c.Name} already has {c.Capacity} fighters.";
-            if (f.CoachId != c.Id) { f.CoachStartOverall = f.Attributes.Overall; f.CoachStartWeek = Week; }
+            if (f.CoachId != c.Id)
+            {
+                // Loyal fighters hate leaving a coach they've been with a while, and love going home.
+                if (f.Has(Trait.Loyal) && f.CoachId != "" && f.CoachStartWeek >= 0 && Week - f.CoachStartWeek >= 26)
+                    Remember(f, MemoryKind.Snub, $"splitting them from {CoachOf(f)?.Name ?? "their coach"}", -6);
+                else if (f.Has(Trait.Loyal) && c.CampId != null && Camps.First(x => x.Id == c.CampId).Name == f.Persona.HomeGym)
+                    Remember(f, MemoryKind.Respect, $"sending them back home to {f.Persona.HomeGym}", 8);
+                f.CoachStartOverall = f.Attributes.Overall; f.CoachStartWeek = Week;
+            }
             f.CoachId = c.Id;
             return $"{f.FullName} now trains with {c.Name}" + (c.CampId != null ? $" at {Camps.First(x => x.Id == c.CampId).Name} (${GymCoachFee(c):N0} a week)." : ".");
         }

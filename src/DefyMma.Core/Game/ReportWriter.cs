@@ -60,6 +60,8 @@ namespace DefyMma.Core.Game
             Trait.Mercenary => "Family is already asking about money.",
             Trait.InjuryProne => "Always taped up somewhere.",
             Trait.Durable => "Never misses a session.",
+            Trait.Hothead => "Short fuse. Got into it with a sparring partner while I was there.",
+            Trait.Grinder => "Quiet kid. Just keeps working.",
             _ => "",
         };
 
@@ -69,7 +71,8 @@ namespace DefyMma.Core.Game
             Trait.EarlyBloomer => "Early bloomer", Trait.LateBloomer => "Late bloomer", Trait.IronChin => "Iron chin",
             Trait.GlassChin => "Glass chin", Trait.Clutch => "Clutch", Trait.FrontRunner => "Front runner",
             Trait.Showman => "Showman", Trait.Loyal => "Loyal", Trait.Mercenary => "Mercenary",
-            Trait.InjuryProne => "Injury prone", Trait.Durable => "Durable", _ => t.ToString(),
+            Trait.InjuryProne => "Injury prone", Trait.Durable => "Durable",
+            Trait.Hothead => "Hothead", Trait.Grinder => "Quiet grinder", _ => t.ToString(),
         };
 
         private static string Pick(Rng rng, params string[] options) => options[rng.Range(0, options.Length)];
