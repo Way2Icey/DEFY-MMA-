@@ -108,6 +108,28 @@ namespace DefyMma.Core.Game
         }
 
         /// <summary>The corner's fight-reading for a fighter.</summary>
+        /// <summary>
+        /// The game plan a fighter's coach draws up for this opponent. A coach reads the matchup and
+        /// leans into the fighter's edge; the better their tactics, the more often they read it right.
+        /// Without a coach the fighter just fights their natural game.
+        /// </summary>
+        public PlanStyle CoachPlan(Fighter f, Fighter opp, FightNight e)
+        {
+            var c = CoachOf(f);
+            if (c == null) return PlanStyle.Natural;
+            int strikeEdge = f.Attributes.StrikingOverall - opp.Attributes.StrikingOverall;
+            int grappleEdge = f.Attributes.GrapplingOverall - opp.Attributes.GrapplingOverall;
+            var right = PlanStyle.Natural;
+            if (grappleEdge >= 6 && grappleEdge >= strikeEdge + 4) right = PlanStyle.Wrestle;
+            else if (strikeEdge >= 6 && strikeEdge >= grappleEdge + 4) right = grappleEdge < -4 ? PlanStyle.KeepItStanding : PlanStyle.Pressure;
+            else if (strikeEdge < -6 && grappleEdge < -6) right = PlanStyle.Counter;
+            // A deterministic roll per fight, so the plan never moves the fight's own random stream.
+            uint h = 2166136261;
+            foreach (char ch in f.Id + opp.Id + e.Id) h = (h ^ ch) * 16777619;
+            double roll = (h % 1000) / 1000.0;
+            return roll < 0.35 + c.Tactics * 0.6 ? right : PlanStyle.Natural;
+        }
+
         public double CornerSkill(Fighter f) => CoachOf(f)?.Tactics ?? (EmployerOf(f)?.IsPlayer == true ? 0.4 : 0.6);
 
         // ------------------------------------------------------------------ hiring and assigning

@@ -555,6 +555,31 @@ details.pbp .feed{min-height:0;max-height:480px;padding:4px 0}
 .fw-c b{font:400 20px/1.05 var(--display);text-transform:uppercase}
 .fw-c span{font-size:13px;color:var(--mute)}
 .fw-vs{font:400 22px var(--display);color:var(--mute)}
+
+/* card rows, revamped */
+.cb2{display:grid;gap:10px;padding:14px;border-radius:14px;background:var(--panel2);border:1px solid var(--line)}
+.cb2.main{border-color:color-mix(in srgb,var(--gold) 45%,var(--line))}
+.cb2.tb{background:linear-gradient(180deg,rgba(240,192,64,.08),var(--panel2) 70%)}
+.cb2-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cb2-act{margin-left:auto;display:flex;gap:4px}
+.cb2-act .icon{min-height:34px;min-width:34px;padding:0 8px}
+.cb2-fight{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}
+.cb2-f{display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:10px;background:var(--panel);border-left:4px solid var(--red);min-height:0}
+.cb2-f.ba{border-left:1px solid var(--line);border-right:4px solid var(--blue);text-align:right}
+.cb2-f b{font:400 19px/1.05 var(--display);text-transform:uppercase;letter-spacing:.02em}
+.cb2-f small{font:500 12px var(--body);color:var(--mute)}
+.cb2-vs{align-self:center;font:400 18px var(--display);color:var(--mute)}
+.cb2-opts{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg.mini button{min-height:32px;padding:0 10px;font-size:13px}
+.cb2-fans{margin-left:auto;font:600 12px var(--body);color:var(--mute);letter-spacing:.04em}.cb2-fans b{font:400 18px var(--display);color:var(--ink);margin-left:4px}
+@media(max-width:560px){.cb2-fight{grid-template-columns:minmax(0,1fr)}.cb2-f.ba{text-align:left;border-right:1px solid var(--line);border-left:4px solid var(--blue)}.cb2-vs{justify-self:center}.cb2-fans{margin-left:0}}
+/* awards */
+.awards{display:grid;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
+.aw{min-height:38px;border-radius:999px;padding:0 14px}
+.aw small{color:var(--mute);font-weight:500;margin-left:4px}
+.aw.on{background:color-mix(in srgb,var(--gold) 22%,transparent);border-color:var(--gold);color:var(--gold)}
+
+.rsc td.ra{color:#ff8a92;font-weight:700}.rsc td.ba{color:#9cc2ff;font-weight:700}
 </style>
 </head>
 <body>
@@ -597,7 +622,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='weighin-1';
+const ENGINE='coachplan-1';
 // Saves carry forward across updates: an older save's actions are replayed on the new engine.
 // Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
 const MIGRATIONS={
@@ -619,7 +644,7 @@ async function boot(){
 }
 const call=(fn,...args)=>{const r=JSON.parse(A[fn](...args));return r};
 // Calls that change the world are logged, so a save is the seed plus the list of calls.
-const MUT=new Set(['Advance','Send','Hire','Fire','Star','MakeOffer','Sign','AcceptCounter','Release','Book','Price','ProposeBout','PayDemands','DropBout','Buyout','SelectEvent','BookOn','RenameEvent','RescheduleEvent','SetEventVenue','SetBonuses','MoveBout','SetBoutSegment','SetBoutRounds','SetBoutPurse','RemoveBout','CancelEvent','ProposeBoutOn','BuyBelt','Sponsor','Answer','HireCoach','FireCoach','AssignCoach','SetGamePlan','SetEventRegion']);
+const MUT=new Set(['Advance','Send','Hire','Fire','Star','MakeOffer','Sign','AcceptCounter','Release','Book','Price','ProposeBout','PayDemands','DropBout','Buyout','SelectEvent','BookOn','RenameEvent','RescheduleEvent','SetEventVenue','SetBonuses','MoveBout','SetBoutSegment','SetBoutRounds','SetBoutPurse','RemoveBout','CancelEvent','ProposeBoutOn','BuyBelt','Sponsor','Answer','HireCoach','FireCoach','AssignCoach','SetGamePlan','SetEventRegion','SetBoutTitle','ChooseAwards']);
 function act(fn,...args){
   const r=call(fn,...args);
   if(MUT.has(fn)&&SAVE){SAVE.log.push([fn,args]);persist()}
@@ -769,15 +794,15 @@ $('tsize').onchange=e=>{setPref('textSize',e.target.value);applyTextSize(e.targe
 function firstSteps(){
   const rosterN=call('Roster').length;
   const steps=[
-    [rosterN>=2,'Sign your first fighters','Free agents are cheapest early. You need two in a class to make a fight.','fa','Free agents'],
-    [S.belts.length>0,`Buy a belt from the sanctioning body`,'Each division\'s belt costs money once and is yours forever. Title fights sell.','belts','Belts'],
-    [S.sponsorships>0,'Sponsor a gym','Put your name on a gym wall. Coaches start tipping you off, and close gyms send you recruits.','camps','Gyms'],
+    [rosterN>=2||S.eventsHeld>0,'Sign your first fighters','Free agents are cheapest early. You need two in a class to make a fight.','fa','Free agents'],
     [(S.realCards||0)>0||!!S.nextEvent,'Book your first fight night',`Pick a date and a venue, then build a card of at least ${S.fullCard||4} fights. Brands and TV only pay for real cards.`,'event','Fight night'],
   ];
   const stages=[
-    ['First steps',S.eventsHeld>0||rosterN>0?`Get the basics in place: fighters, a belt, a gym and a card.`:`It's just you and ${esc(S.investor||'your investor')}'s ${money(S.investment||0)}. Nobody's signed and you hold no belts yet.`,steps],
+    ['First steps',S.eventsHeld>0||rosterN>0?`Get the basics in place: fighters and a first card.`:`It's just you and ${esc(S.investor||'your investor')}'s ${money(S.investment||0)}. Nobody's signed and you hold no belts yet.`,steps],
     ['Your first season','Get the promotion on its feet: a few cards, a champion, and money that comes in every event.',[
-      [S.eventsHeld>=1,'Hold your first event','Advance the weeks until fight night. Then open Last results: it shows what each game plan and corner call actually did.','event','Fight night'],
+      [S.eventsHeld>=1,'Hold your first event','Advance the weeks until fight night, then watch the card live and hand out the bonuses.','event','Fight night'],
+      [S.belts.length>0,`Buy a belt from the sanctioning body`,'Each division\'s belt costs money once and is yours forever. Title fights sell.','belts','Belts'],
+      [S.sponsorships>0,'Sponsor a gym','Put your name on a gym wall. Coaches start tipping you off, and close gyms send you recruits.','camps','Gyms'],
       [S.coachedFighters>0,'Give a fighter a coach','A coach makes fighters improve faster and works their corner. Fighters without one get guesswork between rounds.','coaches','Coaches'],
       [S.brandSponsors>0,'Sign a brand sponsor',"Brands call once you've held an event. Watch the inbox. They pay every event, sometimes with conditions.",'inbox','Inbox'],
       [S.champions>0,'Crown a champion','Book a title fight in a division where you own the belt and have 3 fighters. Champions sell tickets.','event','Fight night'],
@@ -1401,29 +1426,21 @@ function wireBook(){
   if($('bookx'))$('bookx').onclick=()=>{evNew=false;vEvent()};
 }
 function boutRow(b,c){
-  const pa=b.purseA,pb=b.purseB,cost=pa.show+pb.show+Math.max(pa.win,pb.win);
-  const segCount=c.bouts.filter(x=>x.segment===b.segment).length;
-  return `<div class="cbout${b.mainEvent?' main':''}">
-    <div class="between"><span class="k">${b.mainEvent?'Main event':b.index===1&&b.segment==='MainCard'?'Co-main':'Bout '+(b.index+1)}${b.title?' &middot; Title':''} &middot; ${esc(wcName(b.weightClass))}</span>
-      <span class="row tight"><button class="icon" data-mv="${b.index}|-1" ${b.index===0?'disabled':''} aria-label="Move up">&#9650;</button><button class="icon" data-mv="${b.index}|1" ${b.index===c.bouts.length-1?'disabled':''} aria-label="Move down">&#9660;</button></span></div>
-    <div class="t"><button class="link" data-pro="${esc(b.a.id)}">${esc(b.a.name)}</button> <span class="muted small">${esc(b.a.record)}</span> vs <button class="link" data-pro="${esc(b.b.id)}">${esc(b.b.name)}</button> <span class="muted small">${esc(b.b.record)}</span></div>
-    <div class="muted small">Odds ${esc(b.a.lastName)} ${esc(b.oddsA)} / ${esc(b.b.lastName)} ${esc(b.oddsB)} &middot; purses about ${k$(cost)}</div>
-    ${[b.a,b.b].filter(x=>/Risky|Unreliable/.test(x.cut)).map(x=>`<div class="small"><span class="pill ${/Unreliable/.test(x.cut)?'bad':'warn'}">Weight</span> ${esc(x.lastName)}: ${esc(x.cut.toLowerCase())}. Could miss weight or come in drained.</div>`).join('')}
-    ${fanBar(b.fans)}
-    <div class="filters">
-      <label class="dd"><span class="k">Slot</span><select data-seg="${b.index}" ${b.title?'disabled':''}>${SEGS.map(([v,l])=>`<option value="${v}" ${v===b.segment?'selected':''}>${l}</option>`).join('')}</select></label>
-      <label class="dd"><span class="k">Rounds</span><select data-rds="${b.index}" ${b.roundsLocked?'disabled':''}><option ${b.rounds===3?'selected':''}>3</option><option ${b.rounds===5?'selected':''}>5</option></select></label>
-      <button data-purse="${b.index}" aria-expanded="${openPurse===b.index}">${openPurse===b.index?'Close purses':'Purses'}</button>
-      <button data-rm="${b.index}" class="${sureRemove===b.index?'danger':''}">${sureRemove===b.index?'Click again to remove':'Remove'}</button>
+  const own=(S.belts||[]).includes(b.weightClass);
+  const kind=b.title?1:b.interim?2:0;
+  const seg=(k,opts,cur,attr)=>`<div class="seg mini" role="group" aria-label="${k}">${opts.map(([v,l,dis])=>`<button type="button" ${attr}="${b.index}|${v}" class="${String(v)===String(cur)?'on':''}" aria-pressed="${String(v)===String(cur)}" ${dis?'disabled':''}>${l}</button>`).join('')}</div>`;
+  const side=(f,cls,coach,odds)=>`<button class="cb2-f ${cls}" data-pro="${esc(f.id)}"><b>${esc(f.name)}</b><small>${esc(f.record)} &middot; OVR ${f.ovr} &middot; ${esc(odds)}</small><small class="muted">${coach?'Coach '+esc(coach):'No coach'}</small></button>`;
+  return `<div class="cb2${b.mainEvent?' main':''}${kind?' tb':''}">
+    <div class="cb2-head"><span class="k">${b.mainEvent?'Main event':b.index===1&&b.segment==='MainCard'?'Co-main':segName(b.segment)} &middot; ${esc(wcName(b.weightClass))}</span>${kind===1?'<span class="pill gold">Title fight</span>':kind===2?'<span class="pill gold">Interim title</span>':''}
+      <span class="cb2-act"><button class="icon" data-mv="${b.index}|-1" ${b.index===0?'disabled':''} aria-label="Move up">&#9650;</button><button class="icon" data-mv="${b.index}|1" ${b.index===c.bouts.length-1?'disabled':''} aria-label="Move down">&#9660;</button><button class="icon ${sureRemove===b.index?'danger':''}" data-rm="${b.index}" aria-label="${sureRemove===b.index?'Click again to remove':'Remove bout'}" title="${sureRemove===b.index?'Click again to remove':'Remove'}">${sureRemove===b.index?'Sure?':'&#10005;'}</button></span></div>
+    <div class="cb2-fight">${side(b.a,'ra',b.coachA,b.oddsA)}<span class="cb2-vs">VS</span>${side(b.b,'ba',b.coachB,b.oddsB)}</div>
+    ${[b.a,b.b].filter(x=>/Risky|Unreliable/.test(x.cut)).map(x=>`<div class="small"><span class="pill ${/Unreliable/.test(x.cut)?'bad':'warn'}">Weight</span> ${esc(x.lastName)}: ${esc(x.cut.toLowerCase())}.</div>`).join('')}
+    <div class="cb2-opts">
+      ${seg('Title',[[0,'No belt'],[1,'Title',!own],[2,'Interim',!own]],kind,'data-tt')}
+      ${seg('Rounds',[[3,'3 rds',b.roundsLocked],[5,'5 rds',b.roundsLocked]],b.rounds,'data-rd')}
+      ${seg('Slot',SEGS.map(([v,l])=>[v,l.replace('Early prelims','Early'),kind&&v!=='MainCard']),b.segment,'data-sg')}
+      <span class="cb2-fans" title="${esc(b.fans.label)}">Fans <b>${b.fans.score}</b></span>
     </div>
-    <div class="plans">${[[0,b.a,b.planA,b.cornerA,b.coachA],[1,b.b,b.planB,b.cornerB,b.coachB]].map(([sd,f,pl,cn,co])=>`<div class="plan"><div class="small"><b>${esc(f.lastName)}</b> <span class="muted">${co?'coach '+esc(co):'no coach'}</span></div>
-      <label class="dd"><span class="k">Game plan</span><select data-plan="${b.index}|${sd}">${PLANS.map(([v,l])=>`<option value="${v}" ${v===pl?'selected':''}>${l}</option>`).join('')}</select></label>
-      <label class="dd"><span class="k">Corner</span><select data-corner="${b.index}|${sd}">${CORNERS.map(([v,l])=>`<option value="${v}" ${v===cn?'selected':''}>${l}</option>`).join('')}</select></label></div>`).join('')}</div>
-    ${openPurse===b.index?`<div class="purses">${[[0,b.a,pa],[1,b.b,pb]].map(([side,f,p])=>`<div class="purse"><b>${esc(f.name)}</b>
-      <label><span class="k">Show</span><input type="number" step="100" min="${p.minShow}" value="${p.show}" data-ps="${b.index}|${side}"></label>
-      <label><span class="k">Win bonus</span><input type="number" step="100" min="${p.minWin}" value="${p.win}" data-pw="${b.index}|${side}"></label>
-      <span class="muted small">Contract minimum ${money(p.minShow)} + ${money(p.minWin)}</span>
-      <button data-psave="${b.index}|${side}">Save</button></div>`).join('')}</div>`:''}
   </div>`;
 }
 function cardEdit(fnName,...args){const r=act(fnName,...args);if(r.error){evMsg=r.error;toast(r.error)}else evMsg=null;refresh();rerender();return r}
@@ -1461,25 +1478,18 @@ function vEvent(){
           <tr class="tot"><td>Profit</td><td class="money">${money(m.profit)}</td></tr></tbody></table>
         <div class="steppers">${numStep('tp','Ticket price',c.ticket,5,250,5,{hint:`${m.attendance.toLocaleString()} of ${c.capacity.toLocaleString()} seats at this price`})}${c.ppv?numStep('ppp','PPV price',c.ppvPrice,10,150,5):''}</div>
         <label class="toggle" for="pp" style="color:var(--ink)"><input type="checkbox" id="pp" ${c.ppv?'checked':''} ${S.ppvUnlocked?'':'disabled'}> Pay-per-view${S.ppvUnlocked?'':' (needs reputation 45)'}</label>
-        <button id="go" class="primary">Advance to fight night (${c.weeksOut} wk)</button>
+        <button id="go" class="primary">${c.weeksOut<=0?'Go to fight night':'Sim to fight night ('+c.weeksOut+' wk)'}</button>
+        <button id="cancel" class="${sureCancel?'danger':''}" style="justify-self:start">${sureCancel?(c.weeksOut<=3&&c.bouts.length?'Click again: costs reputation and part of the rent':'Click again to cancel'):'Cancel this event'}</button>
         ${S.hasResults?'<button data-go="results">Last results</button>':''}
       </section>
       <section class="card"><h2>Night bonuses</h2>
-        <p class="muted small" style="margin:0">Paid after the event. Fighters chase big bonuses and fight harder, especially on the prelims. The going rate for you is ${money(c.normalBonus)}.</p>
+        <p class="muted small" style="margin:0">Set the amounts now. After you watch each fight you decide who gets them. Fighters chase big bonuses and fight harder, especially on the prelims. The going rate for you is ${money(c.normalBonus)}.</p>
         <label class="dd"><span class="k">Fight of the Night (each fighter)</span><input type="number" id="fotn" min="0" max="1000000" step="1000" value="${c.fotnBonus}"></label>
         <label class="dd"><span class="k">Performance of the Night</span><input type="number" id="potn" min="0" max="1000000" step="1000" value="${c.potnBonus}"></label>
         <label class="dd"><span class="k">How many Performance awards</span><select id="potnc">${[0,1,2,3,4].map(n=>`<option ${n===c.potnCount?'selected':''}>${n}</option>`).join('')}</select></label>
         <div class="between"><span class="k">Most you'd pay</span><b class="money">${money(c.fotnBonus*2+c.potnBonus*c.potnCount)}</b></div>
         ${c.generousBonuses?'<span class="pill gold" style="justify-self:start">Generous: fighters will push the pace</span>':''}
         <button id="bsave" style="justify-self:start">Save bonuses</button>
-      </section>
-      <section class="card form"><h2>Event details</h2>
-        <label><span class="k">Name</span><span class="row"><input type="text" id="en" maxlength="60" value="${esc(c.name)}" style="flex:1 1 160px"><button id="ensave">Rename</button></span></label>
-        <label><span class="k">Date</span><span class="row"><select id="ew" style="flex:1 1 200px">${weekOptions(evs.map(e=>e.week),c.absoluteWeek)}</select><button id="ewsave">Move</button></span></label>
-        ${evMsg&&/can't make that date/.test(evMsg)?'<button id="ewforce" class="danger" style="justify-self:start">Move anyway and drop those bouts</button>':''}
-        <label><span class="k">Where</span><select id="ereg" ${S.reputation<35?'disabled':''}>${call('RegionList').map(r=>`<option value="${esc(r.id)}" ${r.id===c.region?'selected':''}>${esc(r.country)}</option>`).join('')}</select>${S.reputation<35?'<span class="muted small">Touring abroad needs reputation 35.</span>':''}</label>
-        ${c.weeksOut>=2?venueCards(v,c.venueIndex,'ev'):`<p class="muted small" style="margin:0">Too late to change venues.</p>`}
-        <button id="cancel" class="${sureCancel?'danger':''}" style="justify-self:start">${sureCancel?(c.weeksOut<=3&&c.bouts.length?'Click again: costs reputation and part of the rent':'Click again to cancel'):'Cancel event'}</button>
       </section>
     </div>
   </div>`;
@@ -1490,23 +1500,14 @@ function vEvent(){
   $('tp').onchange=e=>{const v=+e.target.value;priceEdit('tp',()=>cardEdit('Price',v,c.ppv,c.ppvPrice))};
   $('pp').onchange=e=>cardEdit('Price',c.ticket,e.target.checked,c.ppvPrice);
   if($('ppp'))$('ppp').onchange=e=>{const v=+e.target.value;priceEdit('ppp',()=>cardEdit('Price',c.ticket,true,v))};
-  $('go').onclick=()=>{advance(Math.max(1,c.weeksOut));setTimeout(()=>{location.hash='results'},60)};
+  $('go').onclick=()=>advance(Math.max(1,c.weeksOut));
   $('bsave').onclick=()=>{const r=cardEdit('SetBonuses',+$('fotn').value,+$('potn').value,+$('potnc').value);if(!r.error)toast('Bonuses saved.')};
-  $('ensave').onclick=()=>cardEdit('RenameEvent',$('en').value.trim());
-  $('ewsave').onclick=()=>cardEdit('RescheduleEvent',+$('ew').value,false);
-  if($('ewforce'))$('ewforce').onclick=()=>cardEdit('RescheduleEvent',+$('ew').value,true);
-  app.querySelectorAll('input[name=ev]').forEach(x=>x.onchange=()=>cardEdit('SetEventVenue',+x.value));
   $('cancel').onclick=()=>{if(!sureCancel){sureCancel=true;vEvent();return}sureCancel=false;const r=act('CancelEvent');toast(r.message||r.error);evMsg=null;refresh();vEvent()};
   app.querySelectorAll('[data-mv]').forEach(x=>x.onclick=()=>{const [i,d]=x.dataset.mv.split('|').map(Number);cardEdit('MoveBout',i,i+d)});
-  app.querySelectorAll('[data-seg]').forEach(x=>x.onchange=()=>cardEdit('SetBoutSegment',+x.dataset.seg,x.value));
-  const setPlan=k=>{const [i,sd]=k.split('|');cardEdit('SetGamePlan',+i,+sd,app.querySelector(`[data-plan="${k}"]`).value,app.querySelector(`[data-corner="${k}"]`).value)};
-  app.querySelectorAll('[data-plan]').forEach(x=>x.onchange=()=>setPlan(x.dataset.plan));
-  app.querySelectorAll('[data-corner]').forEach(x=>x.onchange=()=>setPlan(x.dataset.corner));
-  if($('ereg'))$('ereg').onchange=e=>cardEdit('SetEventRegion',e.target.value);
-  app.querySelectorAll('[data-rds]').forEach(x=>x.onchange=()=>cardEdit('SetBoutRounds',+x.dataset.rds,+x.value));
-  app.querySelectorAll('[data-purse]').forEach(x=>x.onclick=()=>{const i=+x.dataset.purse;openPurse=openPurse===i?null:i;rerender()});
-  app.querySelectorAll('[data-psave]').forEach(x=>x.onclick=()=>{const [i,sd]=x.dataset.psave.split('|');const r=cardEdit('SetBoutPurse',+i,+sd,+app.querySelector(`[data-ps="${i}|${sd}"]`).value,+app.querySelector(`[data-pw="${i}|${sd}"]`).value);if(!r.error)toast('Purse saved.')});
-  app.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{const i=+x.dataset.rm;if(sureRemove!==i){sureRemove=i;rerender();return}sureRemove=null;openPurse=null;cardEdit('RemoveBout',i)});
+  app.querySelectorAll('[data-sg]').forEach(x=>x.onclick=()=>{const [i,v]=x.dataset.sg.split('|');cardEdit('SetBoutSegment',+i,v)});
+  app.querySelectorAll('[data-rd]').forEach(x=>x.onclick=()=>{const [i,v]=x.dataset.rd.split('|');cardEdit('SetBoutRounds',+i,+v)});
+  app.querySelectorAll('[data-tt]').forEach(x=>x.onclick=()=>{const [i,v]=x.dataset.tt.split('|');cardEdit('SetBoutTitle',+i,+v)});
+  app.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{const i=+x.dataset.rm;if(sureRemove!==i){sureRemove=i;rerender();return}sureRemove=null;cardEdit('RemoveBout',i)});
   app.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.offer.split('|');fanSkip=0;propose(x,y,false)});
   if($('fannext'))$('fannext').onclick=()=>{fanSkip++;rerender()};
   if($('bbopen'))$('bbopen').onclick=()=>{bbOpen=true;rerender();const f=$('pk-ba');if(f)f.focus()};
@@ -1564,8 +1565,10 @@ function wireBuilder(){
 function propose(a,b,title){
   const r=act('ProposeBoutOn',a,b,title,title?'MainCard':pref('bbSeg','MainCard'));
   if(r.error){toast(r.error);return}
-  pending=r;payState={a:r.a.extra,b:r.b.extra};
-  if(r.booked===true){toast(`Booked on the ${segName(r.segment).toLowerCase()}. Both fighters are in.`);pending=null}
+  pending=null;
+  if(r.declined){const no=[r.a,r.b].find(x=>x.stance==='Decline');toast(`${no?no.name+': '+no.line:'They turned it down.'}`)}
+  else if(r.booked===true)toast(r.holdouts?`Booked on the ${segName(r.segment).toLowerCase()}. ${r.holdouts===1?'One camp wants':'Both camps want'} more money: check your inbox.`:`Booked on the ${segName(r.segment).toLowerCase()}. Both fighters are in.`);
+  else if(typeof r.booked==='string')toast(r.booked);
   refresh();vEvent();
 }
 function pendingPanel(){
@@ -1591,22 +1594,49 @@ function vResults(){
   app.innerHTML=head(r.name+' results',`${esc(r.venue)}, week ${r.week}. Under each bout: the big moments, and what the game plans and corners actually did.`)+`
   <div class="grid g21">
     <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`<span class="wname">${esc((b.winner===0?b.a:b.b).name)}</span> def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div>${b.weighIn?`<div class="small weigh">Weigh-in: ${weighLine(b.weighIn)}</div>`:''}<div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}${b.drama?` &middot; excitement ${b.drama.excitement}/100${b.drama.swings?` &middot; ${b.drama.swings} momentum swing${b.drama.swings>1?'s':''}`:''}`:''}</div>${b.drama&&b.drama.highlights.length?`<div class="small">${b.drama.highlights.slice(0,2).map(h=>`R${h.r} ${clock(h.t)} ${esc(h.text)}`).join('<br>')}</div>`:''}${whyList(b.insights)}</div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
+    ${r.canChoose&&(r.fotnBonus>0||r.potnBonus>0)?`<section class="card"><h2>Night bonuses</h2><p class="muted small" style="margin:0">${r.chosen?'Your picks.':'Picked by the numbers until you choose.'} Fight of the Night pays ${money(r.fotnBonus)} to both fighters; each Performance award (${r.potnCount}) pays ${money(r.potnBonus)} to the winner.</p>
+      <div class="list">${r.bouts.filter(b=>!b.cancelled&&b.winner!=null).map(b=>{const W=b.winner<0?null:(b.winner===0?b.a:b.b);const f=r.fotnIndex===b.index,pp=r.potnIndexes.includes(b.index);return `<div class="item"><div class="small"><b>${esc(b.a.name)} vs ${esc(b.b.name)}</b></div><div class="row">${r.fotnBonus>0?`<button class="aw ${f?'on':''}" data-raw="f|${b.index}">${f?'&#9733; ':''}FOTN</button>`:''}${r.potnBonus>0&&r.potnCount>0&&W?`<button class="aw ${pp?'on':''}" data-raw="p|${b.index}">${pp?'&#9733; ':''}Perf: ${esc(W.lastName)}</button>`:''}</div></div>`}).join('')}</div></section>`:''}
     ${m?`<section class="card"><h2>Money</h2><div class="big money ${m.profit>=0?'pos-n':'neg-n'}">${money(m.profit)}</div><table class="pl"><tbody>
       ${[['Gate ('+m.attendance.toLocaleString()+' fans)',m.gate],['PPV',m.ppvRevenue],['TV rights',m.tvRights],['Sponsors',m.sponsors],['Merch',m.merch]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money pos-n">${money(x[1])}</td></tr>`).join('')}
       ${[['Purses',m.purses],['Win bonuses',m.winBonuses],['Night bonuses',m.performanceBonuses],['Venue rent',m.venueRent],['Production',m.production],['Travel',m.travel],['Medicals',m.medicals],['Sanctioning fees',m.sanctioning],['Refunds',m.refunds]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money neg-n">${money(-x[1])}</td></tr>`).join('')}
       <tr class="tot"><td>Profit</td><td class="money">${money(m.profit)}</td></tr></tbody></table></section>`:''}
   </div>`;
   app.querySelectorAll('[data-watch]').forEach(b=>b.onclick=()=>{const fx=call('Watch',+b.dataset.watch);if(fx.error){toast(fx.error);return}FIGHT=fx;location.hash='fight'});
+  app.querySelectorAll('[data-raw]').forEach(b=>b.onclick=()=>{
+    const [k,i]=b.dataset.raw.split('|'),ix=+i;let fo=r.fotnIndex,po=r.potnIndexes.slice();
+    if(k==='f')fo=fo===ix?-1:ix;else po=po.includes(ix)?po.filter(x=>x!==ix):po.concat(ix);
+    const x=act('ChooseAwards',fo,po.join(','));if(x.error){toast(x.error);return}
+    if(NIGHT&&NIGHT.id===r.id)NIGHT.aw={fotn:fo,potn:po};refresh();rerender()});
 }
 
 /* ---------- fight viewer ---------- */
 let FIGHT=null,fidx=0,ftimer=null,fpaused=false,fspeed=1,fpos='D',fdone=false;
 /* ---------- fight night: the card plays out live, first prelim to main event ---------- */
 let NIGHT=null;
+function nightFrom(r){return {id:r.id,order:r.bouts.filter(b=>!b.cancelled).map(b=>b.index).reverse(),i:-1,potnCount:r.potnCount,fotnBonus:r.fotnBonus,potnBonus:r.potnBonus,aw:r.chosen?{fotn:r.fotnIndex,potn:r.potnIndexes.slice()}:{fotn:-1,potn:[]}}}
 function startNight(){
   const r=call('Results');if(r.none){route();return}
-  const order=r.bouts.filter(b=>!b.cancelled).map(b=>b.index).reverse();
-  NIGHT={id:r.id,order,i:-1};location.hash==='#night'?route():location.hash='night';
+  NIGHT=nightFrom(r);location.hash==='#night'?route():location.hash='night';
+}
+// After each fight the promoter decides on the night's bonuses.
+function awardButtons(){
+  const N=NIGHT,ix=FIGHT.index,w=FIGHT.res.w,W=w<0?null:(w===0?FIGHT.a:FIGHT.b);
+  if(!N||ix==null||N.fotnBonus+N.potnBonus<=0)return '';
+  const isF=N.aw.fotn===ix,isP=N.aw.potn.includes(ix),full=N.aw.potn.length>=N.potnCount&&!isP;
+  return `<div class="awards"><span class="k">Night bonuses</span><div class="row">
+    ${N.fotnBonus>0?`<button class="aw ${isF?'on':''}" data-aw="f" aria-pressed="${isF}">${isF?'&#9733; ':''}Fight of the Night <small>${money(N.fotnBonus)} each</small></button>`:''}
+    ${N.potnBonus>0&&N.potnCount>0&&W?`<button class="aw ${isP?'on':''}" data-aw="p" aria-pressed="${isP}" ${full?'disabled':''}>${isP?'&#9733; ':''}Performance: ${esc(W.last)} <small>${money(N.potnBonus)}</small></button>`:''}
+  </div>${N.potnBonus>0&&N.potnCount>0?`<span class="muted small">${N.aw.potn.length} of ${N.potnCount} Performance award${N.potnCount===1?'':'s'} given${full?'. Take one back to give it here.':''}</span>`:''}</div>`;
+}
+function wireAwards(){
+  document.querySelectorAll('[data-aw]').forEach(b=>b.onclick=()=>{
+    const N=NIGHT,ix=FIGHT.index,prev={fotn:N.aw.fotn,potn:N.aw.potn.slice()};
+    if(b.dataset.aw==='f')N.aw.fotn=N.aw.fotn===ix?-1:ix;
+    else N.aw.potn=N.aw.potn.includes(ix)?N.aw.potn.filter(x=>x!==ix):N.aw.potn.concat(ix);
+    const r=act('ChooseAwards',N.aw.fotn,N.aw.potn.join(','));
+    if(r.error){N.aw=prev;toast(r.error);return}
+    refresh();const box=document.querySelector('.awards');if(box){box.outerHTML=awardButtons();wireAwards()}
+  });
 }
 function nightBout(i){
   NIGHT.i=i;if(i>=NIGHT.order.length){NIGHT=null;location.hash='results';return}
@@ -1617,7 +1647,7 @@ function weighLine(w){return w?`${w.map(x=>`${esc(x.name)} <b class="${x.status=
 function vNight(){
   const r=call('Results');
   if(r.none){app.innerHTML=head('Fight night','No card has run yet.');return}
-  if(!NIGHT||NIGHT.id!==r.id)NIGHT={id:r.id,order:r.bouts.filter(b=>!b.cancelled).map(b=>b.index).reverse(),i:-1};
+  if(!NIGHT||NIGHT.id!==r.id)NIGHT=nightFrom(r);
   const byIdx=Object.fromEntries(r.bouts.map(b=>[b.index,b]));
   const cut=r.bouts.filter(b=>b.cancelled);
   app.innerHTML=`<section class="hero"><div class="kicker">Fight night &middot; ${esc(r.venue)}</div><h1>${esc(r.name)}</h1><p>${NIGHT.order.length} fight${NIGHT.order.length===1?'':'s'} on the card. Watch them live from the first prelim to the main event, or skip straight to the results.</p>
@@ -1663,23 +1693,23 @@ function vFight(){
   fstart();
 }
 // Running stats: from the stamped events when we have them, otherwise from each finished round.
-const FST=[['Sig. strikes',0,1],['Total strikes',2,3],['Takedowns',4,5],['Knockdowns',6,-1],['Sub attempts',7,-1],['Control',8,-2]];
+const FST=[['Sig. strikes',0,1],['Total strikes',2,3],['Damage dealt',9,-1],['Knockdowns',6,-1],['Takedowns',4,5],['Sub attempts',7,-1],['Control',8,-2]];
 function drawStats(st){
   const el=$('fstats');if(!el)return;
   if(!st){el.innerHTML='<p class="muted small" style="margin:0">Stats fill in as the rounds finish.</p>';return}
   el.innerHTML=`<div class="fsh"><b class="ra">${esc(FIGHT.a.last)}</b><span></span><b class="ba">${esc(FIGHT.b.last)}</b></div>`+FST.map(([lab,i,j])=>{
-    const A=st[i],B=st[9+i];
+    const A=st[i]||0,B=st[10+i]||0;
     const fmt=(l,t)=>j===-2?clock(l):j>=0?`${l}<small>/${t}</small>`:String(l);
     const tot=A+B,pa=tot?A/tot*100:50;
-    return `<div class="fsr"><span class="fv-a">${fmt(A,st[j])}</span><em>${lab}</em><span class="fv-b">${fmt(B,st[9+j])}</span><div class="fsbar"><i class="ra" style="width:${tot?pa:0}%"></i><i class="ba" style="width:${tot?100-pa:0}%"></i></div></div>`}).join('');
+    return `<div class="fsr"><span class="fv-a">${fmt(A,st[j])}</span><em>${lab}</em><span class="fv-b">${fmt(B,st[10+j])}</span><div class="fsbar"><i class="ra" style="width:${tot?pa:0}%"></i><i class="ba" style="width:${tot?100-pa:0}%"></i></div></div>`}).join('');
 }
 function roundStats(n){
   // Sum the first n finished rounds from the replay's per-round numbers: [sigL, sigA, td, tda, ctrl].
-  if(!FIGHT.rs)return null;const st=new Array(18).fill(0);
-  FIGHT.rs.slice(0,n).forEach(r=>[0,1].forEach(c=>{const x=r[c],o=c*9;st[o]+=x[0];st[o+1]+=x[1];st[o+2]+=x[0];st[o+3]+=x[1];st[o+4]+=x[2];st[o+5]+=x[3];st[o+8]+=x[4]}));
+  if(!FIGHT.rs)return null;const st=new Array(20).fill(0);
+  FIGHT.rs.slice(0,n).forEach(r=>[0,1].forEach(c=>{const x=r[c],o=c*10;st[o]+=x[0];st[o+1]+=x[1];st[o+2]+=x[0];st[o+3]+=x[1];st[o+4]+=x[2];st[o+5]+=x[3];st[o+8]+=x[4]}));
   return st;
 }
-function fstart(){clearTimeout(ftimer);fidx=0;fpaused=false;fdone=false;fpos='D';$('feed').innerHTML='';$('fres').innerHTML='';$('pbp').open=false;['nA','nB'].forEach(x=>$(x).classList.remove('win','lose'));drawStats(FIGHT.ev.some(e=>e.st)?new Array(18).fill(0):null);$('play').textContent='Pause';meters(FIGHT.live||FIGHT.stamped?[100,100,0,0]:null);oct('D');if(fspeed===0)fskip();else ftick()}
+function fstart(){clearTimeout(ftimer);fidx=0;fpaused=false;fdone=false;fpos='D';$('feed').innerHTML='';$('fres').innerHTML='';$('pbp').open=false;['nA','nB'].forEach(x=>$(x).classList.remove('win','lose'));drawStats(FIGHT.ev.some(e=>e.st)?new Array(20).fill(0):null);$('play').textContent='Pause';meters(FIGHT.live||FIGHT.stamped?[100,100,0,0]:null);oct('D');if(fspeed===0)fskip();else ftick()}
 function meters(s){
   const L=FIGHT.a.last,R=FIGHT.b.last;
   if(!s){$('mA').innerHTML=esc(L);$('mB').innerHTML=esc(R);return}
@@ -1727,16 +1757,19 @@ function fresult(){
   if(r.w>=0){$(r.w===0?'nA':'nB').classList.add('win');$(r.w===0?'nB':'nA').classList.add('lose')}
   if(!FIGHT.ev.some(e=>e.st)&&FIGHT.rs)drawStats(roundStats(FIGHT.rs.length));
   $('pbp').open=false;
-  $('fres').insertAdjacentHTML('beforeend',`<div class="result"><h3>${W?esc(W.first+' '+W.last)+' wins':'Draw'}</h3><p>${esc(r.m)}, round ${r.rd}, ${esc(r.tm)}</p>${r.cards&&r.cards.length?`<p>${r.cards.map(c=>c.join('-')).join(' &middot; ')}</p>`:''}<div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(A.last)}</th><th>${esc(B.last)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="l">${x[0]}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table></div>
+  $('fres').insertAdjacentHTML('beforeend',`<div class="result"><h3>${W?esc(W.first+' '+W.last)+' wins':'Draw'}</h3><p>${esc(r.m)}, round ${r.rd}, ${esc(r.tm)}</p>${r.cards&&r.cards.length?`<p>${r.cards.map(c=>c.join('-')).join(' &middot; ')}</p>`:''}${r.rounds&&r.rounds.length&&r.cards&&r.cards.length?`<div class="tbl"><table class="rsc"><thead><tr><th class="l">Round</th><th>Judge 1</th><th>Judge 2</th><th>Judge 3</th></tr></thead><tbody>${r.rounds.map((x,k)=>`<tr><td class="l">${k+1}</td>${[0,1,2].map(j=>{const a=x[j*2],b=x[j*2+1];return `<td class="${a>b?'ra':b>a?'ba':''}">${a}-${b}</td>`}).join('')}</tr>`).join('')}</tbody></table></div><p class="muted small" style="margin:0">Judges score each round on its own, 10-9 to whoever did more. Damage counts most, then knockdowns, sig strikes, takedowns and control. You can lose the totals and still win two rounds.</p>`:''}<div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(A.last)}</th><th>${esc(B.last)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="l">${x[0]}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table></div>
     ${FIGHT.hl&&FIGHT.hl.length?`<h3 class="sub">Highlights</h3><div class="why">${FIGHT.hl.map(h=>`<div class="meh">R${h.r} ${clock(h.t)} ${esc(h.text)}</div>`).join('')}</div>`:''}
     ${FIGHT.insights&&FIGHT.insights.length?`<h3 class="sub">Why it went this way</h3>${whyList(FIGHT.insights)}`:''}
     ${FIGHT.excitement!=null?`<p class="muted small">Excitement ${FIGHT.excitement}/100 &middot; ${FIGHT.swings} momentum swing${FIGHT.swings===1?'':'s'}</p>`:''}
+    ${NIGHT&&NIGHT.i>=0&&!FIGHT.live?awardButtons():''}
     ${NIGHT&&NIGHT.i>=0&&!FIGHT.live?`<button class="primary" id="fnext2">${NIGHT.i===NIGHT.order.length-1?'See the results':'Next fight'}</button>`:''}</div>`);
   if($('fnext2'))$('fnext2').onclick=()=>nightBout(NIGHT.i+1);
+  wireAwards();
   $('clock').innerHTML=`FINAL<small>${esc(r.m)}</small>`;$('play').textContent='Replay';
   const nw=$('now');if(nw){nw.className='now final';nw.innerHTML=`<time>Final</time><p>${W?esc(W.first+' '+W.last)+' wins by '+esc(r.m)+', round '+r.rd+', '+esc(r.tm):'It\'s a draw: '+esc(r.m)}</p>`}
 }
-const fdelay=e=>e.k==='RoundStart'||e.k==='RoundEnd'?1300:e.i>=2?1500:e.i===1?850:520;
+// Paced so each moment can be read in the bar under the octagon. Fast is four times quicker.
+const fdelay=e=>e.k==='RoundStart'||e.k==='RoundEnd'?2800:e.k==='CornerAdvice'?3000:e.i>=2?3400:e.i===1?2300:e.k==='Lull'?600:1600;
 function ftick(){clearTimeout(ftimer);if(fpaused||!$('feed'))return;if(fidx>=FIGHT.ev.length){if(!fdone){fdone=true;fresult()}return}const e=FIGHT.ev[fidx++];fline(e);ftimer=setTimeout(ftick,fdelay(e)/fspeed)}
 function fskip(){while(fidx<FIGHT.ev.length)fline(FIGHT.ev[fidx++]);if(!fdone){fdone=true;fresult()}}
 

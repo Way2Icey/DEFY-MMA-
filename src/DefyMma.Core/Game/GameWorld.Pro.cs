@@ -358,8 +358,8 @@ namespace DefyMma.Core.Game
             // Night bonuses: Fight of the Night pays both fighters; each Performance of the Night pays one.
             if (live.Count >= 2)
             {
-                int potn = winnerOf == null ? Math.Min(e.PotnCount, live.Count - 1) : AwardsAll(e).potn.Count;
-                f.PerformanceBonuses = e.FotnBonus * 2L + (long)e.PotnBonus * potn;
+                if (winnerOf == null) f.PerformanceBonuses = e.FotnBonus * 2L + (long)e.PotnBonus * Math.Min(e.PotnCount, live.Count - 1);
+                else f.PerformanceBonuses = NightBonusCost(e);
             }
             f.VenueRent = e.Venue.Rent;
             f.Production = e.Venue.Production;
@@ -632,6 +632,12 @@ namespace DefyMma.Core.Game
             {
                 var a = FighterById(b.AId)!;
                 var c = FighterById(b.BId)!;
+                if (p.IsPlayer)
+                {
+                    // The coaches draw up the plans and work the corners. A plan set by hand (older saves) stands.
+                    if (b.PlanA == PlanStyle.Natural && b.CornerA == CornerStrategy.Adapt) b.PlanA = CoachPlan(a, c, e);
+                    if (b.PlanB == PlanStyle.Natural && b.CornerB == CornerStrategy.Adapt) b.PlanB = CoachPlan(c, a, e);
+                }
                 var engine = new FightEngine(a, c, new FightOptions
                 {
                     Seed = _rng.NextUInt(), Rounds = b.Rounds, TitleFight = b.TitleFight,
@@ -708,9 +714,17 @@ namespace DefyMma.Core.Game
                 if (con != null) con.FightsLeft--;
             }
 
+            if (b.Interim && r.Winner >= 0)
+            {
+                var w = r.Winner == 0 ? a : c;
+                p.InterimChampions[b.WeightClass] = w.Id;
+                w.Hype = Math.Min(100, w.Hype + 6);
+                if (p.IsPlayer) Say($"{w.FullName} is the interim {p.Name} {b.WeightClass} champion. The real belt is next.", true);
+            }
             if (b.TitleFight)
             {
                 a.TitleFights++; c.TitleFights++;
+                p.InterimChampions.Remove(b.WeightClass); // a title fight settles who holds the belt
                 if (r.Winner >= 0)
                 {
                     var w = r.Winner == 0 ? a : c;
@@ -795,10 +809,50 @@ namespace DefyMma.Core.Game
             return (fotn, potn.FirstOrDefault());
         }
 
+        /// <summary>What the night's bonuses cost with the awards as they stand.</summary>
+        public long NightBonusCost(FightNight e)
+        {
+            var (fotn, potn) = AwardsAll(e);
+            return (fotn != null ? e.FotnBonus * 2L : 0) + (long)e.PotnBonus * potn.Count;
+        }
+
+        /// <summary>
+        /// The promoter hands out the night's bonuses after watching: one Fight of the Night (or none) and
+        /// up to the event's number of Performance of the Night awards, which go to winners. The bill
+        /// is settled against the bank. Returns an error, or null.
+        /// </summary>
+        public string? ChooseAwards(FightNight e, int fotn, List<int> potn)
+        {
+            var p = PromotionById(e.PromotionId);
+            if (!p.IsPlayer || !e.Done || e.Finances == null) return "Pick bonuses after your own fight night.";
+            if (Week > e.Week + 3) return "It's too late to change that night's bonuses.";
+            bool Fought(int i) => i >= 0 && i < e.Bouts.Count && e.Bouts[i].Result != null;
+            if (fotn != -1 && !Fought(fotn)) return "That bout never happened.";
+            potn = potn.Distinct().ToList();
+            if (potn.Count > e.PotnCount) return $"This card only has {e.PotnCount} Performance award{(e.PotnCount == 1 ? "" : "s")}.";
+            foreach (var i in potn)
+            {
+                if (!Fought(i)) return "That bout never happened.";
+                if (e.Bouts[i].Result!.Winner < 0) return "A Performance of the Night goes to a winner. That one was a draw.";
+            }
+            long before = e.Finances.PerformanceBonuses;
+            e.ChosenFotn = fotn; e.ChosenPotn = potn;
+            long after = NightBonusCost(e);
+            e.Finances.PerformanceBonuses = after;
+            p.Money -= after - before;
+            return null;
+        }
+
         /// <summary>Fight of the Night, and up to the event's number of Performance of the Night awards (finishes, fastest first).</summary>
         public (Bout? fotn, List<Bout> potn) AwardsAll(FightNight e)
         {
             var live = e.Bouts.Where(b => b.Result != null).ToList();
+            if (e.ChosenFotn != null || e.ChosenPotn != null)
+            {
+                var cf = e.ChosenFotn is int fi && fi >= 0 && fi < e.Bouts.Count ? e.Bouts[fi] : null;
+                var cp = (e.ChosenPotn ?? new List<int>()).Where(i => i >= 0 && i < e.Bouts.Count).Select(i => e.Bouts[i]).Where(b => b.Result != null).ToList();
+                return (cf?.Result != null ? cf : null, cp);
+            }
             var fotn = live.OrderByDescending(b =>
             {
                 var t = b.Result!.Totals;

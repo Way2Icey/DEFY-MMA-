@@ -488,6 +488,21 @@ namespace DefyMma.Web
         public static string SetBoutSegment(int index, string segment) => Guard(() =>
             Edit(Enum.TryParse<CardSegment>(segment, true, out var seg) ? W.SetSegment(Sel, index, seg) : "Segment is MainCard, Prelims or EarlyPrelims."));
 
+        /// <summary>kind 0 no title, 1 title fight, 2 interim title fight.</summary>
+        [JSExport]
+        public static string SetBoutTitle(int index, int kind) => Guard(() => Edit(W.SetBoutTitle(Sel, index, kind)));
+
+        /// <summary>Hands out the last fight night's bonuses: a Fight of the Night bout index (-1 for none) and Performance bouts as "1,4".</summary>
+        [JSExport]
+        public static string ChooseAwards(int fotn, string potn) => Guard(() =>
+        {
+            var e = W.LastPlayerEvent ?? throw new InvalidOperationException("No fight night yet.");
+            var list = (potn ?? "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();
+            var err = W.ChooseAwards(e, fotn, list);
+            if (err != null) throw new InvalidOperationException(err);
+            return new { ok = true, state = State() };
+        });
+
         [JSExport]
         public static string SetBoutRounds(int index, int rounds) => Guard(() => Edit(W.SetRounds(Sel, index, rounds)));
 
@@ -556,12 +571,15 @@ namespace DefyMma.Web
             if (err != null) throw new InvalidOperationException(err);
             _pending = null;
             object? booked = null;
+            int holdouts = 0;
             if (!pr.Declined)
             {
-                if (pr.ExtraTotal > 0) _pending = pr;
-                else { var e2 = W.ConfirmBout(pr, 0, 0); booked = e2 == null ? (object)true : e2; }
+                // Booked at contract terms. Anyone who wanted more calls later through the inbox.
+                var e2 = W.BookWithHoldouts(pr);
+                booked = e2 == null ? (object)true : e2;
+                if (e2 == null) holdouts = new[] { pr.AnswerA, pr.AnswerB }.Count(x => x.Stance == BoutStance.Demand && x.ExtraPurse > 0);
             }
-            return new { fans = Fans(pr.Fans), a = AnswerOut(pr.AnswerA), b = AnswerOut(pr.AnswerB), declined = pr.Declined, pending = _pending != null, booked, segment = pr.Segment.ToString() };
+            return new { fans = Fans(pr.Fans), a = AnswerOut(pr.AnswerA), b = AnswerOut(pr.AnswerB), declined = pr.Declined, pending = false, booked, holdouts, segment = pr.Segment.ToString() };
         }
 
         [JSExport]
@@ -606,8 +624,8 @@ namespace DefyMma.Web
                     var ca = W.ContractOf(a.Id); var cc = W.ContractOf(c.Id);
                     return new
                     {
-                        index = i, a = ProRow(a), b = ProRow(c), oddsA = odds.a, oddsB = odds.b, weightClass = b.WeightClass.ToString(), title = b.TitleFight,
-                        rounds = b.Rounds, roundsLocked = b.TitleFight, segment = b.Segment.ToString(), mainEvent = b.IsMainEvent,
+                        index = i, a = ProRow(a), b = ProRow(c), oddsA = odds.a, oddsB = odds.b, weightClass = b.WeightClass.ToString(), title = b.TitleFight, interim = b.Interim,
+                        rounds = b.Rounds, roundsLocked = b.TitleFight || b.Interim, segment = b.Segment.ToString(), mainEvent = b.IsMainEvent,
                         extra = b.ExtraA + b.ExtraB,
                         purseA = new { show = sa, win = wa, minShow = ca?.ShowPurse ?? 0, minWin = ca?.WinBonus ?? 0 },
                         purseB = new { show = sc, win = wc, minShow = cc?.ShowPurse ?? 0, minWin = cc?.WinBonus ?? 0 },
@@ -629,14 +647,16 @@ namespace DefyMma.Web
             return new
             {
                 none = false, e.Id, e.Name, week = e.Week % 52 + 1, venue = e.Venue.Name,
-                fotnBonus = e.FotnBonus, potnBonus = e.PotnBonus,
+                fotnBonus = e.FotnBonus, potnBonus = e.PotnBonus, potnCount = e.PotnCount,
+                canChoose = W.Week <= e.Week + 3, chosen = e.ChosenFotn != null || e.ChosenPotn != null,
+                fotnIndex = fotn == null ? -1 : e.Bouts.IndexOf(fotn), potnIndexes = potn.Select(x => e.Bouts.IndexOf(x)).ToList(),
                 bouts = e.Bouts.Select((b, i) =>
                 {
                     var a = W.FighterById(b.AId)!; var c = W.FighterById(b.BId)!;
                     var r = b.Result;
                     return new
                     {
-                        index = i, a = new { a.Id, name = a.FullName, a.LastName }, b = new { c.Id, name = c.FullName, c.LastName }, title = b.TitleFight,
+                        index = i, a = new { a.Id, name = a.FullName, a.LastName }, b = new { c.Id, name = c.FullName, c.LastName }, title = b.TitleFight, interim = b.Interim,
                         cancelled = b.Cancelled, reason = b.CancelReason,
                         weighIn = b.WeighA == null || b.WeighB == null ? null : new[] { WeighOut(a, b.WeighA), WeighOut(c, b.WeighB) },
                         winner = r?.Winner, method = r?.MethodText, round = r?.Round, time = r?.Time,
@@ -674,7 +694,7 @@ namespace DefyMma.Web
         private static object ResultOut(FightResult r) => new
         {
             w = r.Winner, m = r.MethodText, rd = r.Round, tm = r.Time,
-            cards = r.Scorecards.Select(c => c).ToList(),
+            cards = r.Scorecards.Select(c => c).ToList(), rounds = r.RoundScores,
             tot = r.Totals.Select(t => new[] { t.SigLanded, t.SigAttempted, t.HeadLanded, t.BodyLanded, t.LegsLanded, t.Knockdowns, t.Takedowns, t.TakedownAttempts, t.SubAttempts, t.ControlSeconds }).ToList(),
         };
 
@@ -691,7 +711,7 @@ namespace DefyMma.Web
             return new
             {
                 a = Tape(a), b = Tape(c), rounds = b.Rounds, ev = b.Log.Select(Ev).ToList(), res = ResultOut(b.Result), live = false, rs,
-                stamped = b.Log.Count > 0 && b.Log[^1].State != null, title = b.TitleFight, segment = b.Segment.ToString(), eventName = e.Name,
+                stamped = b.Log.Count > 0 && b.Log[^1].State != null, title = b.TitleFight, interim = b.Interim, index = boutIndex, segment = b.Segment.ToString(), eventName = e.Name,
                 weighIn = b.WeighA == null || b.WeighB == null ? null : new[] { WeighOut(a, b.WeighA), WeighOut(c, b.WeighB) },
                 mo = d.Momentum, crowd = d.Crowd, excitement = d.Excitement, swings = d.Swings,
                 hl = d.Highlights.Select(h => new { r = h.Round, t = h.SecondsLeft, a = h.Actor, text = h.Text, kind = h.Kind }).ToList(),
