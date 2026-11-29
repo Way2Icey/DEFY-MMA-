@@ -255,6 +255,7 @@ namespace DefyMma.Web
                 f.Country, f.Hometown, finishes = f.Fights.Count(x => x.Result == "W" && x.Finish),
                 form = string.Concat(f.Fights.Skip(Math.Max(0, f.Fights.Count - 5)).Select(x => x.Result)),
                 striking = f.Attributes.StrikingOverall, grappling = f.Attributes.GrapplingOverall,
+                discipline = W.Discipline(f), cut = W.CutLabel(f),
                 ovr = f.Attributes.Overall, f.Hype, elo = Math.Round(f.Elo), champion = W.IsChampion(f),
                 styleText = Personas.PlainStyle(f), mood = emp == W.Player ? f.Persona.MoodLabel : null,
                 traits = Personas.Personality.Where(f.Has).Select(ReportWriter.TraitName).ToList(),
@@ -300,6 +301,7 @@ namespace DefyMma.Web
             return new
             {
                 row = ProRow(f), display = f.DisplayName, f.Hometown, f.Country, stance = f.Stance.ToString(), heightCm = f.HeightCm, reachCm = f.ReachCm,
+                weightLb = GameWorld.WeightLimit(f.WeightClass), coach = W.CoachOf(f)?.Name, missChance = Math.Round(W.MissChance(f) * 100, 1),
                 groups = new { striking = a.StrikingOverall, grappling = a.GrapplingOverall, physical = a.PhysicalOverall, mental = a.MentalOverall },
                 attrs,
                 rivals = W.Pros.Where(o => o != f && W.HeatBetween(f, o) >= 10).OrderByDescending(o => W.HeatBetween(f, o)).Take(4)
@@ -313,6 +315,8 @@ namespace DefyMma.Web
                 attitude = f.Has(Trait.Mercenary) ? "Follows the money." : f.Has(Trait.FrontRunner) ? "Protective of their record." : f.Has(Trait.Clutch) ? "Wants the big fights." : "",
             };
         });
+
+        private static object WeighOut(Fighter f, WeighIn w) => new { name = f.LastName, pounds = w.Pounds, limit = w.Limit, status = w.Status, over = w.Over };
 
         private static int CardWeek => Next?.Week ?? W.Week + 4;
         private static int ReadyWeek(Fighter f) => Math.Max(f.UnavailableUntilWeek, f.LastFightWeek < 0 ? 0 : f.LastFightWeek + GameWorld.MinWeeksBetweenFights);
@@ -596,6 +600,7 @@ namespace DefyMma.Web
                     {
                         index = i, a = new { a.Id, name = a.FullName, a.LastName }, b = new { c.Id, name = c.FullName, c.LastName }, title = b.TitleFight,
                         cancelled = b.Cancelled, reason = b.CancelReason,
+                        weighIn = b.WeighA == null || b.WeighB == null ? null : new[] { WeighOut(a, b.WeighA), WeighOut(c, b.WeighB) },
                         winner = r?.Winner, method = r?.MethodText, round = r?.Round, time = r?.Time,
                         award = b == fotn ? "Fight of the Night" : potn.Contains(b) ? "Performance of the Night" : null,
                         segment = b.Segment.ToString(),

@@ -265,7 +265,7 @@ namespace DefyMma.Core.Game
             {
                 double weight = live[i].Segment == CardSegment.MainCard ? (i == 0 ? 1.0 : i == 1 ? 0.6 : 0.3)
                               : live[i].Segment == CardSegment.Prelims ? 0.12 : 0.05;
-                total += BoutDraw(FighterById(live[i].AId)!, FighterById(live[i].BId)!, live[i].TitleFight) * weight;
+                total += BoutDraw(FighterById(live[i].AId)!, FighterById(live[i].BId)!, live[i].TitleFight || (advertised && live[i].AdvertisedTitle)) * weight;
             }
             return total;
         }
@@ -509,7 +509,7 @@ namespace DefyMma.Core.Game
                 var champ = avail.FirstOrDefault(f => f.Id == champId);
                 Fighter a, b;
                 bool title = false;
-                if (champId == null && avail.Count >= 2 && Rankings(p, wc).Count >= 3 && e.Bouts.Count < 3)
+                if (champId == null && avail.Count >= 2 && Rankings(p, wc).Count >= (p.Feeder ? 2 : 3) && e.Bouts.Count < 3)
                 {
                     // Vacant belt: the top two available fight for it.
                     a = avail[0]; b = avail[1]; title = true;
@@ -623,6 +623,9 @@ namespace DefyMma.Core.Game
                         b.CancelReason = $"{f.FullName} pulled out injured";
                         f.UnavailableUntilWeek = Week + _rng.Range(4, 13);
                     }
+
+            // The day before: everyone on the scale.
+            WeighIns(e);
 
             var live = e.Bouts.Where(b => !b.Cancelled).ToList();
             foreach (var b in live)
