@@ -12,6 +12,8 @@ namespace DefyMma.Core.Game
         public int Production { get; set; }
         public int MinReputation { get; set; }
         public int TravelPerFighter { get; set; }
+        /// <summary>Above 0: only a promotion that has built its arena to this level can book it.</summary>
+        public int OwnedLevel { get; set; }
 
         public static readonly Venue[] All =
         {
@@ -19,6 +21,8 @@ namespace DefyMma.Core.Game
             new Venue { Name = "Theater", Capacity = 4_000, Rent = 35_000, Production = 40_000, MinReputation = 30, TravelPerFighter = 1_500 },
             new Venue { Name = "Arena", Capacity = 14_000, Rent = 160_000, Production = 150_000, MinReputation = 55, TravelPerFighter = 3_000 },
             new Venue { Name = "Stadium", Capacity = 45_000, Rent = 650_000, Production = 450_000, MinReputation = 80, TravelPerFighter = 5_000 },
+            new Venue { Name = "Your arena", Capacity = 10_000, Rent = 0, Production = 60_000, MinReputation = 0, TravelPerFighter = 2_000, OwnedLevel = 1 },
+            new Venue { Name = "Your arena, expanded", Capacity = 20_000, Rent = 0, Production = 110_000, MinReputation = 0, TravelPerFighter = 2_500, OwnedLevel = 2 },
         };
     }
 
@@ -85,6 +89,8 @@ namespace DefyMma.Core.Game
         public int TicketPrice { get; set; } = 40;
         public bool Ppv { get; set; }
         public int PpvPrice { get; set; } = 50;
+        /// <summary>Money put behind selling the card: ads, a countdown show, a press tour.</summary>
+        public int Marketing { get; set; }
         /// <summary>Paid to each fighter in the Fight of the Night.</summary>
         public int FotnBonus { get; set; }
         /// <summary>Paid to each Performance of the Night winner.</summary>
@@ -128,11 +134,12 @@ namespace DefyMma.Core.Game
         public long Refunds { get; set; }
         public long Medicals { get; set; }
         public long Sanctioning { get; set; }
+        public long Marketing { get; set; }
 
         public long Income => Gate + PpvRevenue + TvRights + Sponsors + Merch;
         /// <summary>The main event stars' cut of pay-per-view money.</summary>
         public long PpvPoints { get; set; }
-        public long Costs => Purses + WinBonuses + PerformanceBonuses + PpvPoints + VenueRent + Production + Travel + Refunds + Medicals + Sanctioning;
+        public long Costs => Purses + WinBonuses + PerformanceBonuses + PpvPoints + VenueRent + Production + Travel + Refunds + Medicals + Sanctioning + Marketing;
         public long Profit => Income - Costs;
     }
 }

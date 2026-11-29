@@ -24,6 +24,12 @@ namespace DefyMma.Core.Game
         public string Tv { get; set; } = "";
         public int Sponsors { get; set; }
         public int GoalsDone { get; set; }
+        public Dictionary<string, int> DecisionKinds { get; } = new Dictionary<string, int>();
+        public string Facilities { get; set; } = "";
+        public string Nemesis { get; set; } = "";
+        public string BestLegacy { get; set; } = "";
+        public int Reigns { get; set; }
+        public int MaxDefenses { get; set; }
     }
 
     public sealed class AutopilotRun
@@ -94,6 +100,7 @@ namespace DefyMma.Core.Game
                 {
                     season.Decisions++;
                     if (d.Big) season.BigDecisions++;
+                    season.DecisionKinds[d.Kind] = season.DecisionKinds.TryGetValue(d.Kind, out var dk) ? dk + 1 : 1;
                     if (d.Kind == "Bailout" && run.BailoutWeek < 0) run.BailoutWeek = d.Week;
                 }
                 decisionsSeen = _w.Inbox.Count;
@@ -106,6 +113,12 @@ namespace DefyMma.Core.Game
                 season.Tv = _w.Tv?.Network ?? "";
                 season.Sponsors = _w.SponsorDeals.Count;
                 season.GoalsDone = _w.Goals.Count(g => g.Done);
+                season.Facilities = string.Join(",", _w.Facilities.Select(x => x.Key + x.Value));
+                season.Nemesis = _w.Nemesis?.Short ?? "";
+                var star = _w.Roster(p).OrderByDescending(f => _w.Legacy(f).Score).FirstOrDefault();
+                season.BestLegacy = star == null ? "" : $"{_w.Legacy(star).Tier}({_w.Legacy(star).Score})";
+                season.Reigns = _w.Reigns.Count;
+                season.MaxDefenses = _w.Reigns.Count == 0 ? 0 : _w.Reigns.Max(r => r.Defenses);
             }
             run.Bankrupt = _w.Bankrupt;
             run.FinalMoney = p.Money;
@@ -173,6 +186,13 @@ namespace DefyMma.Core.Game
             if (_careful && _w.Week > 8)
                 foreach (var wc in new[] { WeightClass.Welterweight, WeightClass.Featherweight, WeightClass.Middleweight })
                     if (!p.Belts.Contains(wc) && _w.Rankings(p, wc).Count >= 3 && p.Money > GameWorld.BeltPrice(wc) + 200_000 && p.EventsHeld >= 3) { _w.BuyBelt(wc); break; }
+            // Build when there's plenty of money to spare, cheapest first.
+            if (_careful && _w.Week % 4 == 0)
+                foreach (var fac in Facility.All.Where(x => _w.Level(x.Id) < x.MaxLevel).OrderBy(x => x.Cost[_w.Level(x.Id)]))
+                {
+                    int lv = _w.Level(fac.Id);
+                    if (p.Reputation >= fac.MinReputation[lv] && p.Money > fac.Cost[lv] * 1.5 + 300_000) { _w.BuildFacility(fac.Id); break; }
+                }
             // Book the next card once nothing is on the calendar.
             if (!_w.Upcoming.Any() && _w.Roster(p).Count() >= 4) Book();
         }
@@ -224,6 +244,16 @@ namespace DefyMma.Core.Game
                 }
             _w.SetVenue(e, bestVenue);
             _w.SetPrices(e, bestPrice, bestPpv, 50);
+            // Then the marketing budget that pays for itself best (a lean owner doesn't bother).
+            int bestSpend = 0;
+            foreach (int spend in _careful ? GameWorld.MarketingLevels : new[] { 0 })
+            {
+                if (spend > p.Money / 4) break;
+                _w.SetMarketing(e, spend);
+                var f = _w.Project(e);
+                if (f.Profit > best.Profit) { best = f; bestSpend = spend; }
+            }
+            _w.SetMarketing(e, bestSpend);
         }
 
         // ------------------------------------------------------------------ the inbox
@@ -242,6 +272,7 @@ namespace DefyMma.Core.Game
                     case "Raise": pick = _careful ? 1 : d.Default; break;
                     case "Injury": pick = 0; break;
                     case "ShortCard": pick = 1; break; // keep the schedule
+                    case "Raid": pick = 1; break; // keep the roster together
                 }
                 _w.Answer(d.Id, Math.Min(pick, d.Options.Count - 1));
             }

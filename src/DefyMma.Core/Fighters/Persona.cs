@@ -9,7 +9,7 @@ namespace DefyMma.Core.Fighters
     public enum MomentKind
     {
         Origin, Debut, FirstWin, FirstFinish, Upset, Streak, TitleWin, TitleDefense, TitleLoss, BadLoss,
-        Signed, Viral, Rivalry, LifeEvent, Injury, Retired,
+        Signed, Viral, Rivalry, LifeEvent, Injury, Retired, Legacy,
     }
 
     /// <summary>One line of a career timeline. Week is the game week; negative means before the game started.</summary>

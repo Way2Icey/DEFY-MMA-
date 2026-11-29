@@ -44,7 +44,8 @@ if (opts.Command == "balance")
         Console.WriteLine($"seed {seed}: {(run.Bankrupt ? "BANKRUPT" : "survived")}, final ${run.FinalMoney:N0}, debt ${run.Debt:N0}, bailout {(run.TookBailout ? $"week {run.BailoutWeek}" : "no")}, {run.WeeksInRed} weeks in the red");
         if (Environment.GetEnvironmentVariable("DEFY_EVENTS") == "1") foreach (var l in run.EventLines) Console.WriteLine("      " + l);
         foreach (var s in run.Seasons)
-            Console.WriteLine($"   Y{s.Year}: end ${s.MoneyEnd,11:N0}  low ${s.LowestMoney,11:N0}  rep {s.Reputation,3}  events {s.Events,2}  event profit ${s.EventProfit,11:N0}  running ${s.RunningCosts,9:N0}  roster {s.Roster,2}  belts {s.Belts}  champs {s.Champions}  tv {(s.Tv == "" ? "-" : s.Tv)}  sponsors {s.Sponsors}  goals {s.GoalsDone}  inbox {s.Decisions} ({s.BigDecisions} big)");
+            Console.WriteLine($"   Y{s.Year}: end ${s.MoneyEnd,11:N0}  low ${s.LowestMoney,11:N0}  rep {s.Reputation,3}  events {s.Events,2}  event profit ${s.EventProfit,11:N0}  running ${s.RunningCosts,9:N0}  roster {s.Roster,2}  belts {s.Belts}  champs {s.Champions}  tv {(s.Tv == "" ? "-" : s.Tv)}  sponsors {s.Sponsors}  goals {s.GoalsDone}  inbox {s.Decisions} ({s.BigDecisions} big)  fac [{s.Facilities}]  rival {s.Nemesis}  star {s.BestLegacy}  reigns {s.Reigns} maxdef {s.MaxDefenses}");
+        if (Environment.GetEnvironmentVariable("DEFY_KINDS") == "1") foreach (var s in run.Seasons) Console.WriteLine($"      Y{s.Year} inbox: " + string.Join(", ", s.DecisionKinds.OrderByDescending(x => x.Value).Select(x => $"{x.Key} {x.Value}")));
     }
     Console.WriteLine($"{count} runs: {bailouts} needed the bailout, {broke} went bankrupt.");
     return 0;

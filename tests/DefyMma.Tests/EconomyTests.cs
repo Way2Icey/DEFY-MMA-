@@ -102,7 +102,7 @@ namespace DefyMma.Tests
             int recordBefore = a.Record.Wins + a.Record.Losses + a.Record.Draws;
             int fightsLeft = w.ContractOf(a.Id)!.FightsLeft;
             Assert.Null(w.AddBout(e, a, b, false));
-            long money = w.Player.Money;
+            long money = w.Player.Money, paid = w.RunningCostsPaid;
             for (int i = 0; i < 3; i++) { foreach (var d in w.OpenDecisions.Where(d => d.Kind == "ShortCard").ToList()) w.Answer(d.Id, 1); w.AdvanceWeek(); }
 
             Assert.True(e.Done);
@@ -116,7 +116,8 @@ namespace DefyMma.Tests
                 Assert.False(w.Available(a, w.Week));
                 Assert.NotEmpty(bout.Log);
             }
-            Assert.Equal(money - w.WeeklyCosts * 3 + e.Finances!.Profit, w.Player.Money);
+            // Running costs move with reputation (the front office), so count what was actually paid.
+            Assert.Equal(money - (w.RunningCostsPaid - paid) + e.Finances!.Profit, w.Player.Money);
         }
 
         [Fact]
