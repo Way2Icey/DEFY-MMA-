@@ -216,6 +216,7 @@ namespace DefyMma.Tests
             var w = Legacy();
             var star = w.Roster(w.Player).OrderByDescending(f => f.Attributes.Overall).First();
             star.Hype = 70;
+            star.Elo += 300; // a real contender, so the big shows notice
             w.ContractOf(star.Id)!.FightsLeft = 1;
             for (int i = 0; i < 8 && !w.Inbox.Any(d => d.Kind == "Tampering"); i++) w.AdvanceWeek();
             var d = w.Inbox.FirstOrDefault(x => x.Kind == "Tampering");

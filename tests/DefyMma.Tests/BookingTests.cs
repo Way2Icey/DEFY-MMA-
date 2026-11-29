@@ -87,7 +87,8 @@ namespace DefyMma.Tests
             var w = NewWorld();
             var e = Card(w, 4);
             double before = w.CardDraw(e);
-            Assert.Null(w.SetSegment(e, 1, CardSegment.Prelims));
+            // Move the last main-card bout, so nothing else changes slot.
+            Assert.Null(w.SetSegment(e, e.Bouts.Count - 1, CardSegment.Prelims));
             Assert.True(w.CardDraw(e) < before);
         }
 
