@@ -800,7 +800,6 @@ function wcTabs(key,{all=true,rows=null,def=''}={}){
     return `<button type="button" role="tab" aria-selected="${v===cur}" class="${v===cur?'on':''}${c===0?' empty':''}" data-tab="${key}" data-val="${v}" title="${v?esc(wcName(v)):'All classes'}">${l}${c!=null?`<span>${c}</span>`:''}</button>`}).join('')}</div>`;
 }
 function dd(key,label,opts,def){const cur=pref(key,def);return `<label class="dd"><span class="k">${label}</span><select data-pref="${key}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${String(v)===String(cur)?'selected':''}>${esc(l)}</option>`).join('')}</select></label>`}
-function searchBox(key,ph){return `<label class="dd grow"><span class="k">Search</span><input type="search" data-pref="${key}" value="${esc(pref(key,''))}" placeholder="${esc(ph)}" autocomplete="off"></label>`}
 const bar=(...x)=>`<div class="filters">${x.join('')}</div>`;
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 function sortBy(rows,map,key){const f=(map[key]||Object.values(map)[0])[1];return rows.slice().sort((a,b)=>cmp(f(a),f(b)))}
@@ -960,14 +959,14 @@ function hqLegacy(){
     </div></div>`;
 }
 function vNews(){
-  const show=pref('newsShow',''),qq=pref('newsQ','');
+  const show=pref('newsShow',''),qq='';
   let press=[];try{press=call('PressList',show==='press')}catch(e){}
   const kl=k=>k.replace('PressConference','Press conference').replace('WeighIn','Weigh-ins');
   const items=[
     ...S.news.filter(n=>show!=='press'&&(show!=='imp'||n.important)&&(show!=='mine'||has(n.text,S.name))&&has(n.text,qq)).map(n=>({label:n.label,html:`<p>${esc(n.text)}</p>`,imp:n.important,ord:wkOrd(n.label)})),
     ...(show===''||show==='press'?press.filter(x=>has(x.headline,qq)).map(x=>({label:x.label,imp:x.mine,ord:wkOrd(x.label)+0.5,html:`<div><span class="pill">${esc(kl(x.kind))}</span> <button class="link" data-press="${x.id}" style="text-align:left">${esc(x.headline)}</button>${openPress===x.id?`<div class="report">${x.body.map(t=>`<p>${esc(t)}</p>`).join('')}</div>`:''}</div>`})):[]),
   ].sort((a,b)=>b.ord-a.ord);
-  app.innerHTML=head('News','What happened in the world: results, storylines, signings, and what the press is writing.')+bar(dd('newsShow','Show',[['','Everything'],['imp','Headlines only'],['mine','Mentions '+S.name],['press','Press only']],''),searchBox('newsQ','Fighter, promotion, title...'))+
+  app.innerHTML=head('News','What happened in the world: results, storylines, signings, and what the press is writing.')+bar(dd('newsShow','Show',[['','Everything'],['imp','Headlines only'],['mine','Mentions '+S.name],['press','Press only']],''))+
     (items.length?`<section class="card news">${items.map(n=>`<div class="n ${n.imp?'imp':''}"><time>${esc(n.label)}</time>${n.html}</div>`).join('')}</section>`:empty('Nothing matches.'));
   app.querySelectorAll('[data-press]').forEach(x=>x.onclick=()=>{openPress=openPress===+x.dataset.press?null:+x.dataset.press;rerender()});
 }
@@ -994,7 +993,7 @@ function vCamps(){
   const camps=call('Gyms','');
   const refs=call('Referrals');
   const countries=[...new Set(camps.map(c=>c.country))].sort(),styles=[...new Set(camps.map(c=>c.style))].sort();
-  const co=pref('campCountry',''),st=pref('campStyle',''),so=pref('campSort','spec'),qq=pref('campQ',''),show=pref('campShow',''),bw=pref('campWc','');
+  const co=pref('campCountry',''),st=pref('campStyle',''),so=pref('campSort','spec'),qq='',show=pref('campShow',''),bw=pref('campWc','');
   const bs=c=>c.best?c.best.score:0;
   const SORT={spec:['Specialty, then strongest',c=>c.style+String(999-bs(c)).padStart(3,'0')],wc:['Weight class, then strongest',c=>(c.best?String(WC.indexOf(c.best.weightClass)):'9')+String(999-bs(c)).padStart(3,'0')],best:['Strongest kids',c=>-bs(c)],rel:['Relationship',c=>-c.relationship],coach:['Coaching',c=>-c.rate],country:['Country',c=>c.country+c.name],name:['Name',c=>c.name],kids:['Most kids',c=>-c.kids],cost:['Cheapest to sponsor',c=>c.rate]};
   const list=sortBy(camps.filter(c=>(!co||c.country===co)&&(!st||c.style===st)&&(!bw||(c.best&&c.best.weightClass===bw))&&has(c.name,qq)&&(!show||(show==='mine'?c.sponsoring:show==='rival'?c.rivals.length:c.relationship>=25))),SORT,so);
@@ -1012,7 +1011,7 @@ function vCamps(){
       :'<p class="muted" style="margin:0">None yet. Pick a gym below and open it to sponsor it.</p>'}
     <div class="tiers small"><span><b>Friendly</b> (25+): coach tips about kids</span><span><b>Close</b> (50+): more tips</span><span><b>Family</b> (75+): they send you fighters</span></div>
   </section>`+
-  bar(dd('campShow','Show',[['','Every gym'],['mine','Sponsored by you'],['warm','Friendly or better'],['rival','Close to a rival']],''),dd('campCountry','Country',[['','All countries'],...countries.map(c=>[c,c])],''),dd('campStyle','Specialty',[['','Any specialty'],...styles.map(c=>[c,c])],''),dd('campWc','Best weight class',[['','Any class'],...WC.map(w=>[w,wcName(w)])],''),dd('campSort','Sort by',sortOpts(SORT),'spec'),searchBox('campQ','Gym name'))+
+  bar(dd('campShow','Show',[['','Every gym'],['mine','Sponsored by you'],['warm','Friendly or better'],['rival','Close to a rival']],''),dd('campCountry','Country',[['','All countries'],...countries.map(c=>[c,c])],''),dd('campStyle','Specialty',[['','Any specialty'],...styles.map(c=>[c,c])],''),dd('campWc','Best weight class',[['','Any class'],...WC.map(w=>[w,wcName(w)])],''),dd('campSort','Sort by',sortOpts(SORT),'spec'))+
     (list.length?`${gymBody}${list.length>60?`<p class="muted small">Showing 60 of ${list.length}. Filter to narrow it down.</p>`:''}`:list.length?`<section class="card"><div class="tbl"><table><thead><tr><th class="l">Gym</th><th class="l">Country</th><th class="l">Teaches</th><th class="l">Coaching</th><th class="l">With you</th><th class="l">Close to</th><th>Going rate</th><th>Kids</th></tr></thead><tbody>
   ${list.map(c=>`<tr class="click" data-camp="${esc(c.id)}" tabindex="0"><td class="l"><b>${esc(c.name)}</b>${c.sponsoring?' <span class="pill gold">Sponsored</span>':''}</td><td class="l">${esc(c.country)}</td><td class="l">${esc(c.style)}</td><td class="l">${esc(c.coaching)}</td><td class="l">${esc(c.label)}</td><td class="l">${c.rivals.map(r=>`<span class="pill">${esc(r)}</span>`).join('')||'<span class="muted">Nobody</span>'}</td><td>${money(c.rate)}/wk</td><td>${c.kids}</td></tr>`).join('')}
   </tbody></table></div></section>`:empty('No gyms match.'));
@@ -1022,10 +1021,10 @@ const GRADES=['A+','A','A-','B+','B','B-','C+','C','C-','D+','D','D-','F'];
 const KID_SORT={pot:['Potential',k=>{const g=GRADES.indexOf(String(k.potential||'').split(' ')[0]);return g<0?99:g}],age:['Youngest first',k=>k.age],old:['Oldest first',k=>-k.age],name:['Name',k=>k.name],camp:['Camp',k=>k.camp||'']};
 function kidControls(rows,prefix){
   const styles=[...new Set(rows.map(k=>k.style))].sort();
-  return wcTabs(prefix+'Wc',{rows})+bar(dd(prefix+'Sort','Sort by',sortOpts(KID_SORT),'pot'),dd(prefix+'Style','Style',[['','Any style'],...styles.map(x=>[x,x])],''),dd(prefix+'Status','Show',[['','Everyone'],['free','Unsigned'],['rival','Rival offers'],['star','Watched'],['mine','Yours']],''),searchBox(prefix+'Q','Kid or camp'));
+  return wcTabs(prefix+'Wc',{rows})+bar(dd(prefix+'Sort','Sort by',sortOpts(KID_SORT),'pot'),dd(prefix+'Style','Style',[['','Any style'],...styles.map(x=>[x,x])],''),dd(prefix+'Status','Show',[['','Everyone'],['free','Unsigned'],['rival','Rival offers'],['star','Watched'],['mine','Yours']],''));
 }
 function kidFilter(rows,prefix){
-  const wc=pref(prefix+'Wc',''),st=pref(prefix+'Style',''),ss=pref(prefix+'Status',''),qq=pref(prefix+'Q','');
+  const wc=pref(prefix+'Wc',''),st=pref(prefix+'Style',''),ss=pref(prefix+'Status',''),qq='';
   return sortBy(rows.filter(k=>(!wc||k.weightClass===wc)&&(!st||k.style===st)&&(has(k.name,qq)||has(k.camp,qq))&&
     (!ss||(ss==='free'?!k.mine&&!k.signedWith:ss==='rival'?k.rivalOffers>0:ss==='star'?k.starred:ss==='mine'?k.mine:true))),KID_SORT,pref(prefix+'Sort','pot'));
 }
@@ -1178,21 +1177,21 @@ function emptyRoster(){
 }
 function vRoster(){
   const all=call('Roster');
-  const wc=pref('rosterWc',''),qq=pref('rosterQ','');
+  const wc=pref('rosterWc',''),qq='';
   const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&statusOk(f,pref('rosterSt',''))&&has(f.name,qq)),PRO_SORT,pref('rosterSort','ovr'));
   const groups=wc?[[wc,l]]:WC.map(w=>[w,l.filter(f=>f.weightClass===w)]).filter(g=>g[1].length);
   const view='cards';
   app.innerHTML=head('Roster',`${all.length} fighters under contract. Tap a fighter for their profile, contract talks and an exhibition fight.`)+wcTabs('rosterWc',{rows:all})+
-    bar(dd('rosterSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','fights','name']),'ovr'),dd('rosterSt','Show',STATUS,''),searchBox('rosterQ','Fighter name'))+
+    bar(dd('rosterSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','fights','name']),'ovr'),dd('rosterSt','Show',STATUS,''))+
     `<div class="between"><p class="muted small" style="margin:0">${l.length} of ${all.length} fighters</p>${viewSeg('rosterView')}</div>`+
     (l.length?groups.map(([w,g])=>view==='cards'?`<section class="wcgroup"><h2>${wcName(w)} <span class="muted small">${g.length}</span></h2><div class="fcards">${g.map(fighterCard).join('')}</div></section>`:`<section class="card"><h2>${wcName(w)} <span class="muted small">${g.length}</span></h2>${proTable(g)}</section>`).join(''):all.length?empty('Nobody matches these filters.'):emptyRoster());
 }
 function vFA(){
   const all=call('FreeAgents','');
   const wc=pref('faWc','');
-  const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&ageOk(f.age,pref('faAge',''))&&(pref('faMkt','')!=='market'||f.onMarket)&&has(f.name,pref('faQ',''))),PRO_SORT,pref('faSort','ovr'));
+  const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&ageOk(f.age,pref('faAge',''))&&(pref('faMkt','')!=='market'||f.onMarket)&&has(f.name,'')),PRO_SORT,pref('faSort','ovr'));
   app.innerHTML=head('Free agents','Unsigned pros. Agents price their fighter from ability, hype and record. Ones marked On market have rival bids already.')+wcTabs('faWc',{rows:all})+
-    bar(dd('faSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','asking','name']),'ovr'),dd('faAge','Age',AGES,''),dd('faMkt','Show',[['','Everyone'],['market','Being bid on']],''),searchBox('faQ','Fighter name'))+
+    bar(dd('faSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','asking','name']),'ovr'),dd('faAge','Age',AGES,''),dd('faMkt','Show',[['','Everyone'],['market','Being bid on']],''))+
     `<div class="between"><p class="muted small" style="margin:0">${l.length} of ${all.length} free agents${l.length>60?', best 60 shown':''}</p>${viewSeg('faView')}</div>`+
     (!l.length?empty('Nobody matches these filters.'):true?`<div class="fcards">${l.slice(0,60).map(fighterCard).join('')}</div>`:`<section class="card">${proTable(l,{wc:!wc,asking:true})}</section>`);
 }
@@ -1467,14 +1466,14 @@ function vMarket(){
   const all=call('MarketList');
   const wc=pref('mkWc',''),show=pref('mkShow','');
   const SORT={rank:['World rank',m=>m.fighter.worldRank||999],close:['Closing soonest',m=>m.closesIn],ovr:['Overall',m=>-m.fighter.ovr],bid:['Biggest rival bid',m=>-(m.bestBid?m.bestBid.show+m.bestBid.win:0)]};
-  const l=sortBy(all.filter(m=>(!wc||m.fighter.weightClass===wc)&&(!show||(show==='yours'?m.yours:show==='ending'?!m.freeAgent&&!m.yours:m.freeAgent))&&has(m.fighter.name,pref('mkQ',''))),SORT,pref('mkSort','rank'));
+  const l=sortBy(all.filter(m=>(!wc||m.fighter.weightClass===wc)&&(!show||(show==='yours'?m.yours:show==='ending'?!m.freeAgent&&!m.yours:m.freeAgent))&&has(m.fighter.name,'')),SORT,pref('mkSort','rank'));
   const yours=l.filter(m=>m.yours),rest=l.filter(m=>!m.yours);
   const row=m=>`<div class="mrow"><div><button class="link" data-pro="${esc(m.fighter.id)}"><b>${esc(m.fighter.name)}</b></button> ${wr(m.fighter)}${m.fighter.champion?' <span class="pill gold">Champ</span>':''}
       <div class="muted small">${esc(wcName(m.fighter.weightClass))}, ${esc(m.fighter.record)}, OVR ${m.fighter.ovr} &middot; ${m.freeAgent?'Free agent':'Deal with '+esc(m.from)+' ending'}</div></div>
     <div class="small">${m.bestBid?`Best rival bid: <b>${esc(m.bestBid.promotionShort)}</b> ${k$(m.bestBid.show)} + ${k$(m.bestBid.win)}, ${m.bestBid.fights} fights`:'<span class="muted">No rival bids yet</span>'}<div class="muted">${m.bids} bid${m.bids===1?'':'s'} &middot; closes ${m.closesIn<=0?'this week':'in '+m.closesIn+' wk'}</div></div>
     <button data-pro="${esc(m.fighter.id)}">${m.yours?'Re-sign':'Bid'}</button></div>`;
   app.innerHTML=head('Contract watch','Deals ending across the sport and free agents in demand. Promotions bid until the deadline, then the agent takes the best offer. Fighters under a running rival contract can still be bought out from their profile.')+
-  wcTabs('mkWc',{rows:all.map(m=>m.fighter)})+bar(dd('mkShow','Show',[['','Everything'],['yours','Your fighters'],['ending','Rival deals ending'],['fa','Free agents']],''),dd('mkSort','Sort by',sortOpts(SORT),'rank'),searchBox('mkQ','Fighter name'))+`
+  wcTabs('mkWc',{rows:all.map(m=>m.fighter)})+bar(dd('mkShow','Show',[['','Everything'],['yours','Your fighters'],['ending','Rival deals ending'],['fa','Free agents']],''),dd('mkSort','Sort by',sortOpts(SORT),'rank'))+`
   ${yours.length?`<section class="card"><h2>Your fighters on the market</h2><p class="muted small" style="margin:0">Rivals are bidding. Re-sign them before bids close or you lose them.</p><div class="list">${yours.map(row).join('')}</div></section>`:''}
   ${show==='yours'&&!yours.length?empty('None of your fighters are on the market.'):show==='yours'?'':`<section class="card"><h2>Open bidding <span class="muted small">${rest.length}</span></h2><div class="list">${rest.map(row).join('')||`<p class="muted">${all.length?'Nobody matches these filters.':'Nobody on the market right now. Advance a few weeks: deals end all the time.'}</p>`}</div></section>`}`;
 }
