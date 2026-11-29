@@ -65,6 +65,14 @@ namespace DefyMma.Tests
             // Every event on the player's card carries gas, damage and position for the live view.
             Assert.All(fought, b => Assert.All(b.Log, x => { Assert.NotNull(x.State); Assert.False(string.IsNullOrEmpty(x.Pos)); }));
             Assert.All(fought, b => Assert.Contains(b.Log, x => x.State![2] > 0 || x.State[3] > 0));
+            // The running stats end where the official totals do.
+            Assert.All(fought, b =>
+            {
+                var st = b.Log[^1].Stats!;
+                Assert.Equal(b.Result!.Totals[0].SigLanded, st[0]);
+                Assert.Equal(b.Result.Totals[1].SigLanded, st[9]);
+                Assert.Equal(b.Result.Totals[0].Takedowns, st[4]);
+            });
             // Stamping only reads the fight: the same seed plays out the same way.
             var (w2, e2) = FoughtCard(5);
             Assert.Equal(e.Bouts.Select(b => b.Result?.MethodText), e2.Bouts.Select(b => b.Result?.MethodText));

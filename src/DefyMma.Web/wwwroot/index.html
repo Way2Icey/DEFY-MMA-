@@ -498,6 +498,63 @@ table tbody tr:hover td{background:color-mix(in srgb,var(--panel2) 70%,transpare
 .wcgroup{display:grid;gap:12px}
 .wcgroup>h2{position:relative;padding-left:12px}
 .wcgroup>h2::before{content:"";position:absolute;left:0;top:.18em;bottom:.22em;width:4px;border-radius:2px;background:var(--red)}
+
+/* live fight viewer: stats, now bar, winner */
+.now{display:grid;gap:4px;min-height:92px;align-content:center;padding:14px 16px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--line);animation:in .2s ease-out}
+.now time{font:600 12px var(--body);letter-spacing:.08em;color:var(--mute);text-transform:uppercase}
+.now p{margin:0;font:500 17px/1.4 var(--body)}
+.now small{color:var(--gold);font-style:italic}
+.now.ra{border-left-color:var(--red)}.now.ba{border-left-color:var(--blue)}
+.now.rnd p{font:400 22px/1.15 var(--display);letter-spacing:.02em}
+.now.adv{border-left-color:var(--gold)}.now.adv p{font-style:italic}
+.now.big{box-shadow:0 0 0 1px color-mix(in srgb,var(--gold) 50%,transparent)}.now.big p{font-weight:700}
+.now.final{border-left-color:var(--gold)}.now.final p{color:var(--gold);font-weight:700}
+.fstats{display:grid;gap:10px}
+.fsh{display:grid;grid-template-columns:1fr auto 1fr;font:400 20px/1 var(--display);text-transform:uppercase}
+.fsh .ra{color:var(--red)}.fsh .ba{color:var(--blue);text-align:right}
+.fsr{display:grid;grid-template-columns:1fr auto 1fr;align-items:baseline;gap:2px 10px}
+.fsr em{font:600 12px var(--body);font-style:normal;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);text-align:center}
+.fsr .fv-a,.fsr .fv-b{font:400 24px/1 var(--display);font-variant-numeric:tabular-nums}
+.fsr .fv-b{text-align:right}
+.fsr small{font:600 13px var(--body);color:var(--mute)}
+.fsbar{grid-column:1/-1;display:flex;gap:2px;height:6px;border-radius:3px;overflow:hidden;background:var(--track)}
+.fsbar i{display:block;height:100%;transition:width .35s}
+.fsbar i.ra{background:var(--red)}.fsbar i.ba{background:var(--blue)}
+details.pbp{border-top:1px solid var(--line);padding-top:10px}
+details.pbp summary{cursor:pointer;font-weight:600;color:var(--mute)}
+details.pbp[open] summary{color:var(--ink);margin-bottom:6px}
+details.pbp .feed{min-height:0;max-height:480px;padding:4px 0}
+#fres:empty{display:none}
+#fres .result{border-top:1px solid var(--line);padding-top:12px}
+.names .cr,.names .cb{transition:opacity .3s}
+.names .win .nm{color:var(--gold)!important;text-shadow:0 0 24px rgba(240,192,64,.35)}
+.names .win small::after{content:" \00b7  WINNER";color:var(--gold);font-weight:700;letter-spacing:.08em}
+.names .lose{opacity:.55}
+.wname{color:var(--gold)}
+
+/* bout builder: red and blue corners */
+.addb{display:inline-flex;align-items:center;gap:6px}
+.addb span{font:700 20px/1 var(--body);margin-top:-2px}
+.builder{display:grid;gap:12px;padding:16px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);animation:in .15s ease-out}
+.corners{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:start}
+.corner{display:grid;gap:8px;padding:12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--red)}
+.corner.blue{border-top-color:var(--blue)}
+.corner.red .k{color:#ff8a92}.corner.blue .k{color:#9cc2ff}
+.corner-vs{font:400 26px/1 var(--display);color:var(--mute);align-self:center}
+.cc-info{display:grid;gap:4px}
+.cc-top{display:flex;justify-content:space-between;align-items:baseline}
+.cc-rec{font:400 22px/1 var(--display)}
+.cc-ovr{font:600 12px var(--body);color:var(--mute);letter-spacing:.06em}.cc-ovr b{font:400 20px var(--display);color:var(--ink)}
+.cc-form{display:flex;gap:3px;margin-top:2px}
+@media(max-width:560px){.corners{grid-template-columns:minmax(0,1fr)}.corner-vs{justify-self:center;font-size:20px}}
+.wantline{color:var(--gold)}.wantline .k{color:var(--gold);margin-right:4px}
+/* the fight the fans want */
+.fw{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center}
+.fw-c{display:grid;gap:2px;text-align:left;min-height:64px;padding:10px 14px;border-radius:12px;background:var(--panel2);border-left:4px solid var(--red)}
+.fw-c.ba{border-left:1px solid var(--line);border-right:4px solid var(--blue);text-align:right}
+.fw-c b{font:400 20px/1.05 var(--display);text-transform:uppercase}
+.fw-c span{font-size:13px;color:var(--mute)}
+.fw-vs{font:400 22px var(--display);color:var(--mute)}
 </style>
 </head>
 <body>
@@ -969,6 +1026,7 @@ function fighterCard(f){
     ${f.traits&&f.traits.length?`<div>${f.traits.slice(0,3).map(t=>`<span class="pill trait">${esc(t)}</span>`).join('')}</div>`:''}
     <div class="fc-meters">${meter('Striking',f.striking,'red')}${meter('Grappling',f.grappling,'blue')}</div>
     ${formStrip(f)}
+    ${f.mine&&f.wants&&f.wants.length?`<div class="wantline small"><span class="k">Wants</span> ${esc(f.wants.slice(0,2).join('; '))}</div>`:''}
     <div class="fc-foot">${foot}</div>
   </article>`;
 }
@@ -1249,6 +1307,23 @@ function vPro(id){
 }
 
 // Up and down steppers for a contract offer. Money moves in steps of about 5% of what the agent asks.
+// A number picked with up and down buttons. The value lives in a hidden input, so code reads it like any field.
+function numStep(id,label,v,min,max,step,{fmt=x=>'$'+x.toLocaleString(),hint='',disabled=false}={}){
+  return `<div class="stepper"><span class="k" id="lb-${id}">${label}</span><div class="stp" role="group" aria-labelledby="lb-${id}">
+    <button type="button" class="stp-b" data-ns="${id}" data-d="${-step}" ${disabled||v<=min?'disabled':''} aria-label="Lower ${label}">&#9660;</button>
+    <output class="stp-v" id="o-${id}" aria-live="polite">${fmt(v)}</output>
+    <button type="button" class="stp-b" data-ns="${id}" data-d="${step}" ${disabled||v>=max?'disabled':''} aria-label="Raise ${label}">&#9650;</button>
+  </div><input type="hidden" id="${id}" value="${v}" data-min="${min}" data-max="${max}">${hint?`<span class="muted small">${hint}</span>`:''}</div>`;
+}
+const NSFMT={};
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-ns]');if(!b||b.disabled)return;
+  const id=b.dataset.ns,inp=$(id);if(!inp)return;
+  const min=+inp.dataset.min,max=+inp.dataset.max,v=Math.max(min,Math.min(max,+inp.value+ +b.dataset.d));
+  inp.value=v;const o=$('o-'+id);if(o)o.textContent=(NSFMT[id]||(x=>'$'+x.toLocaleString()))(v);
+  document.querySelectorAll(`[data-ns="${id}"]`).forEach(x=>x.disabled=+x.dataset.d<0?v<=min:v>=max);
+  inp.dispatchEvent(new Event('change',{bubbles:true}));
+});
 function moneyStep(asking){return Math.max(100,Math.round(asking*0.05/100)*100)}
 function stepper(key,label,value,shown,min,max,step,hint){
   return `<div class="stepper"><span class="k" id="lb-${key}">${label}</span>
@@ -1315,8 +1390,7 @@ function bookForm(evs){
     <label><span class="k">Name (optional)</span><input type="text" id="bn" maxlength="60" placeholder="Leave blank for the next numbered event"></label>
     <label><span class="k">Date</span><select id="bw">${weekOptions(taken,S.week+4)}</select></label>
     ${venueCards(v,0,'bv')}
-    <div class="grid g2"><label><span class="k">Ticket price ($)</span><input type="number" id="bt" min="5" max="2000" value="40"></label>
-    <label><span class="k">PPV price ($)</span><input type="number" id="bpp" min="10" max="150" value="50" ${S.ppvUnlocked?'':'disabled'}></label></div>
+    <div class="steppers">${numStep('bt','Ticket price',40,5,250,5)}${numStep('bpp','PPV price',50,10,150,5,{disabled:!S.ppvUnlocked,hint:S.ppvUnlocked?'':'Needs reputation 45'})}</div>
     <label class="toggle" for="bp" style="color:var(--ink)"><input type="checkbox" id="bp" ${S.ppvUnlocked?'':'disabled'}> Sell on pay-per-view${S.ppvUnlocked?'':' (needs reputation 45)'}</label>
     <div class="row"><button class="primary" id="book">Book it</button>${evs.length?'<button id="bookx">Back to my events</button>':''}</div>
   </section>`;
@@ -1368,17 +1442,14 @@ function vEvent(){
   app.innerHTML=head(c.name,`${esc(c.venue)} &middot; ${esc(wkLabel(c.absoluteWeek))} &middot; ${c.weeksOut<=0?'this week':c.weeksOut+' weeks out'}. The event runs when the calendar reaches it.`)+eventSwitcher(evs,c)+(c.competition<1?`<p class="warnbar">A rival promotion has a show the same weekend. Expect about ${Math.round((1-c.competition)*100)}% fewer fans. Move the date in Event details to avoid it.</p>`:'')+`
   <div class="grid g21">
     <div class="grid" style="align-content:start">
-      <section class="card"><div class="between"><h2>The card</h2><span class="muted small">${c.bouts.length} of ${c.maxBouts} bouts &middot; main card ${mainN} of ${c.maxMainCard}</span></div>
+      <section class="card"><div class="between"><h2>The card</h2><div class="row"><span class="muted small">${c.bouts.length} of ${c.maxBouts} bouts &middot; main card ${mainN} of ${c.maxMainCard}</span>${bbOpen?'':`<button class="primary addb" id="bbopen" ${c.bouts.length>=c.maxBouts?'disabled':''} aria-label="Add a bout"><span aria-hidden="true">+</span> Add a bout</button>`}</div></div>
+        ${bbOpen?boutBuilder():''}
         ${evMsg?`<p class="err" style="margin:0">${esc(evMsg)}</p>`:''}
-        ${c.bouts.length?segs.filter(x=>x[2].length).map(([k,l,list])=>`<div class="seg-block"><h3>${l} <span class="muted small">${list.length}</span></h3>${list.map(b=>boutRow(b,c)).join('')}</div>`).join(''):(call('Roster').length<2?'<p class="muted" style="margin:0">No bouts yet, and you need at least two fighters in the same class to make one. <button class="link" data-go="fa">Sign free agents</button>.</p>':'<p class="muted" style="margin:0">No bouts yet. Offer one from the fights fans want, or build your own below.</p>')}
+        ${c.bouts.length?segs.filter(x=>x[2].length).map(([k,l,list])=>`<div class="seg-block"><h3>${l} <span class="muted small">${list.length}</span></h3>${list.map(b=>boutRow(b,c)).join('')}</div>`).join(''):(call('Roster').length<2?'<p class="muted" style="margin:0">No bouts yet, and you need at least two fighters in the same class to make one. <button class="link" data-go="fa">Sign free agents</button>.</p>':'<p class="muted" style="margin:0">No bouts yet. Offer the fight the fans want, or tap Add a bout to pick your own red and blue corners.</p>')}
         <p class="note" style="margin:0">Use the arrows to set the running order. The top bout is the main event. Title fights stay on the main card at 5 rounds.</p>
       </section>
       ${pending?pendingPanel():''}
-      <section class="card"><h2>Offer a bout</h2>${boutBuilder()}</section>
-      <section class="card"><h2>Fights the fans want</h2>${wcTabs('fanWc')}
-        <div class="list">${wants.fights.map((x,i)=>`<div style="display:grid;gap:4px;padding:8px 0;border-top:${i?'1px solid var(--line)':'0'}"><div class="between"><b>${esc(x.a.name)} vs ${esc(x.b.name)}</b>${x.ready?`<button data-offer="${esc(x.a.id)}|${esc(x.b.id)}">Offer</button>`:`<span class="muted small">Ready ${esc(x.readyLabel)}</span>`}</div>${fanBar(x.fans)}</div>`).join('')||'<p class="muted">Sign more fighters to get matchups. <button class="link" data-go="fa">Free agents</button></p>'}</div>
-        ${wants.asks.length?`<h3>What your fighters are asking for</h3><div class="list">${wants.asks.map(a=>`<div class="item"><div><button class="link" data-pro="${esc(a.id)}">${esc(a.name)}</button><div class="muted small">${esc(a.wants.join('; '))}</div></div></div>`).join('')}</div>`:''}
-      </section>
+      ${fanPick(wants)}
     </div>
     <div class="grid" style="align-content:start">
       <section class="card"><h2>Projected money</h2>
@@ -1388,9 +1459,8 @@ function vEvent(){
           ${[['Gate',m.gate],['PPV ('+m.ppvBuys.toLocaleString()+' buys)',m.ppvRevenue],['TV rights',m.tvRights],['Sponsors',m.sponsors],['Merch',m.merch]].filter(x=>x[1]||x[0]==='Gate').map(x=>`<tr><td>${x[0]}</td><td class="money pos-n">${money(x[1])}</td></tr>`).join('')}
           ${[['Purses',m.purses],['Win bonuses',m.winBonuses],['Night bonuses',m.performanceBonuses],['Venue rent',m.venueRent],['Production',m.production],['Travel',m.travel],['Medicals',m.medicals],['Sanctioning fees',m.sanctioning],['Refunds',m.refunds]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money neg-n">${money(-x[1])}</td></tr>`).join('')}
           <tr class="tot"><td>Profit</td><td class="money">${money(m.profit)}</td></tr></tbody></table>
-        <div><label class="k" for="tp">Ticket price: <b style="color:var(--ink)">$${c.ticket}</b></label><input type="range" id="tp" min="5" max="250" step="5" value="${c.ticket}"></div>
+        <div class="steppers">${numStep('tp','Ticket price',c.ticket,5,250,5,{hint:`${m.attendance.toLocaleString()} of ${c.capacity.toLocaleString()} seats at this price`})}${c.ppv?numStep('ppp','PPV price',c.ppvPrice,10,150,5):''}</div>
         <label class="toggle" for="pp" style="color:var(--ink)"><input type="checkbox" id="pp" ${c.ppv?'checked':''} ${S.ppvUnlocked?'':'disabled'}> Pay-per-view${S.ppvUnlocked?'':' (needs reputation 45)'}</label>
-        ${c.ppv?`<div><label class="k" for="ppp">PPV price: <b style="color:var(--ink)">$${c.ppvPrice}</b></label><input type="range" id="ppp" min="10" max="150" step="5" value="${c.ppvPrice}"></div>`:''}
         <button id="go" class="primary">Advance to fight night (${c.weeksOut} wk)</button>
         ${S.hasResults?'<button data-go="results">Last results</button>':''}
       </section>
@@ -1416,9 +1486,10 @@ function vEvent(){
   if($('evsel'))$('evsel').onchange=e=>{if(e.target.value){evMsg=null;act('SelectEvent',+e.target.value);refresh();vEvent()}};
   if($('evnew'))$('evnew').onclick=()=>{evNew=true;vEvent()};
   let tpT=null;
-  $('tp').oninput=e=>{clearTimeout(tpT);const v=+e.target.value;e.target.previousElementSibling.querySelector('b').textContent='$'+v;tpT=setTimeout(()=>cardEdit('Price',v,c.ppv,c.ppvPrice),200)};
+  const priceEdit=(id,f)=>{clearTimeout(tpT);tpT=setTimeout(()=>{const fo=document.activeElement&&document.activeElement.dataset?document.activeElement.dataset.d:null;f();const again=app.querySelector(`[data-ns="${id}"][data-d="${fo}"]`);if(again&&!again.disabled)again.focus()},350)};
+  $('tp').onchange=e=>{const v=+e.target.value;priceEdit('tp',()=>cardEdit('Price',v,c.ppv,c.ppvPrice))};
   $('pp').onchange=e=>cardEdit('Price',c.ticket,e.target.checked,c.ppvPrice);
-  if($('ppp'))$('ppp').oninput=e=>{clearTimeout(tpT);const v=+e.target.value;e.target.previousElementSibling.querySelector('b').textContent='$'+v;tpT=setTimeout(()=>cardEdit('Price',c.ticket,true,v),200)};
+  if($('ppp'))$('ppp').onchange=e=>{const v=+e.target.value;priceEdit('ppp',()=>cardEdit('Price',c.ticket,true,v))};
   $('go').onclick=()=>{advance(Math.max(1,c.weeksOut));setTimeout(()=>{location.hash='results'},60)};
   $('bsave').onclick=()=>{const r=cardEdit('SetBonuses',+$('fotn').value,+$('potn').value,+$('potnc').value);if(!r.error)toast('Bonuses saved.')};
   $('ensave').onclick=()=>cardEdit('RenameEvent',$('en').value.trim());
@@ -1436,30 +1507,59 @@ function vEvent(){
   app.querySelectorAll('[data-purse]').forEach(x=>x.onclick=()=>{const i=+x.dataset.purse;openPurse=openPurse===i?null:i;rerender()});
   app.querySelectorAll('[data-psave]').forEach(x=>x.onclick=()=>{const [i,sd]=x.dataset.psave.split('|');const r=cardEdit('SetBoutPurse',+i,+sd,+app.querySelector(`[data-ps="${i}|${sd}"]`).value,+app.querySelector(`[data-pw="${i}|${sd}"]`).value);if(!r.error)toast('Purse saved.')});
   app.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{const i=+x.dataset.rm;if(sureRemove!==i){sureRemove=i;rerender();return}sureRemove=null;openPurse=null;cardEdit('RemoveBout',i)});
-  app.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.offer.split('|');propose(x,y,false)});
+  app.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.offer.split('|');fanSkip=0;propose(x,y,false)});
+  if($('fannext'))$('fannext').onclick=()=>{fanSkip++;rerender()};
+  if($('bbopen'))$('bbopen').onclick=()=>{bbOpen=true;rerender();const f=$('pk-ba');if(f)f.focus()};
   wireBuilder();wirePending();
 }
+let fanSkip=0;
+function fanPick(wants){
+  const list=wants.fights;
+  if(!list.length)return `<section class="card"><h2>The fight the fans want</h2><p class="muted" style="margin:0">Sign more fighters to get matchups. <button class="link" data-go="fa">Free agents</button></p></section>`;
+  const i=fanSkip%list.length,x=list[i];
+  return `<section class="card fanwant"><div class="between"><h2>The fight the fans want</h2>${dd('fanWc','Class',[['','Any class'],...WC.map(w=>[w,wcName(w)])],'')}</div>
+    <div class="fw"><button class="fw-c ra" data-pro="${esc(x.a.id)}"><b>${esc(x.a.name)}</b><span>${esc(x.a.record)} &middot; OVR ${x.a.ovr}</span></button><span class="fw-vs">VS</span><button class="fw-c ba" data-pro="${esc(x.b.id)}"><b>${esc(x.b.name)}</b><span>${esc(x.b.record)} &middot; OVR ${x.b.ovr}</span></button></div>
+    ${fanBar(x.fans)}
+    <div class="row">${x.ready?`<button class="primary" data-offer="${esc(x.a.id)}|${esc(x.b.id)}">Offer this fight</button>`:`<span class="muted small">Both ready ${esc(x.readyLabel)}</span>`}${list.length>1?`<button id="fannext">Show another (${i+1} of ${list.length})</button>`:''}</div>
+  </section>`;
+}
 function fanBar(fi){return `<div class="fanbar"><div class="meter ${fi.score>=80?'gold':fi.score>=60?'red':''}"><i style="width:${fi.score}%"></i></div><b class="money">${fi.score}</b></div><div class="reasons">${esc(fi.label)}${fi.reasons.length?' &middot; '+esc(fi.reasons.join(', ')):''}</div>`}
-let bb={a:'',b:'',title:false};
+let bb={a:'',b:'',title:false},bbOpen=false;
+function cornerCard(f,side){
+  if(!f)return `<div class="cc-empty muted small">Nobody available</div>`;
+  return `<div class="cc-info"><div class="cc-top"><span class="cc-rec">${esc(f.record)}</span><span class="cc-ovr">OVR <b>${f.ovr}</b></span></div><div class="small">${esc(f.styleText||f.style)}</div>
+    <div class="small muted">${f.age} &middot; ${esc(f.hometown||f.country||'')}${f.worldRank?` &middot; World #${f.worldRank}`:''}${f.champion?' &middot; Champion':''}</div>
+    <div class="cc-form">${formMini(f)||'<span class="muted small">No pro fights yet</span>'}</div>${f.wants&&f.wants.length?`<div class="small wantline">Wants ${esc(f.wants[0])}</div>`:''}</div>`;
+}
 function boutBuilder(){
-  const bw=pref('bbWc','');
-  const r=call('Roster').filter(f=>f.available&&(!f.contract||f.contract.fightsLeft>0)&&(!bw||f.weightClass===bw));
+  const all=call('Roster');
+  if(!all.length)return `<div class="builder"><p style="margin:0">You have no fighters to match yet.</p><div class="row"><button class="primary" data-go="fa">Sign free agents</button><button data-go="camps">Find gyms</button><button id="bbx">Close</button></div></div>`;
+  const r=all.filter(f=>f.available&&(!f.contract||f.contract.fightsLeft>0));
   if(!r.find(f=>f.id===bb.a))bb.a=r[0]?r[0].id:'';
   const A0=r.find(f=>f.id===bb.a);
   const opp=r.filter(f=>A0&&f.weightClass===A0.weightClass&&f.id!==bb.a);
   if(!opp.find(f=>f.id===bb.b))bb.b=opp[0]?.id||'';
+  const B0=opp.find(f=>f.id===bb.b);
   const owned=new Set(S.belts||[]);
-  if(!call('Roster').length)return `<p style="margin:0">You have no fighters to match yet.</p><div class="row"><button class="primary" data-go="fa">Sign free agents</button><button data-go="camps">Find gyms</button></div>`;
-  return `${dd('bbWc','Class',[['','All classes'],...WC.map(w=>[w,wcName(w)])],'')}${r.length?'':'<p class="muted small" style="margin:0">Nobody in this class is cleared to fight.</p>'}<div class="row"><select id="ba" aria-label="Fighter">${r.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.a?'selected':''}>${esc(f.name)} (${esc(wcName(f.weightClass))}, ${esc(f.record)})</option>`).join('')}</select><span class="vs" style="padding:0">VS</span><select id="bo" aria-label="Opponent">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(f.name)} (${esc(f.record)}, OVR ${f.ovr})</option>`).join('')||'<option value="">Nobody available in this class</option>'}</select></div>
-  <div class="row">${dd('bbSeg','Slot',SEGS,'MainCard')}<label class="toggle" for="bt2" style="color:var(--ink)"><input type="checkbox" id="bt2" ${bb.title?'checked':''} ${A0&&!owned.has(A0.weightClass)?'disabled':''}> Title fight${A0&&!owned.has(A0.weightClass)?` <button class="link" data-go="belts">(buy the ${esc(wcName(A0.weightClass))} belt first)</button>`:''}</label><button class="primary" id="bgo" ${bb.b?'':'disabled'}>Offer bout</button></div>
-  <p class="note" style="margin:0">Only fighters cleared to fight are listed.</p>`;
+  const canTitle=A0&&owned.has(A0.weightClass);
+  return `<div class="builder"><div class="between"><h3>New bout</h3><button id="bbx" aria-label="Close the bout builder">Close</button></div>
+    ${r.length<2?'<p class="muted small" style="margin:0">You need two fighters cleared to fight in the same class.</p>':''}
+    <div class="corners">
+      <div class="corner red"><span class="k">Red corner</span><select id="ba" aria-label="Red corner">${WC.filter(w=>r.some(f=>f.weightClass===w)).map(w=>r.filter(f=>f.weightClass===w).map(f=>`<option value="${esc(f.id)}" ${f.id===bb.a?'selected':''}>${esc(f.name)} · ${esc(wcShort(w))}</option>`).join('')).join('')}</select>${cornerCard(A0)}</div>
+      <div class="corner-vs">VS</div>
+      <div class="corner blue"><span class="k">Blue corner</span><select id="bo" aria-label="Blue corner">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(f.name)} · ${esc(f.record)}</option>`).join('')||'<option value="">Nobody else in this class</option>'}</select>${cornerCard(B0)}</div>
+    </div>
+    <div class="row">${dd('bbSeg','Slot',SEGS,'MainCard')}<label class="toggle" for="bt2" style="color:var(--ink)"><input type="checkbox" id="bt2" ${bb.title&&canTitle?'checked':''} ${canTitle?'':'disabled'}> Title fight${A0&&!canTitle?` <button class="link" data-go="belts">(buy the ${esc(wcName(A0.weightClass))} belt first)</button>`:''}</label></div>
+    <div class="row"><button class="primary" id="bgo" ${bb.b?'':'disabled'}>Offer the fight</button><span class="muted small">Only fighters cleared to fight are listed. Both camps answer right away.</span></div>
+  </div>`;
 }
 function wireBuilder(){
+  if($('bbx'))$('bbx').onclick=()=>{bbOpen=false;rerender()};
   if(!$('ba'))return;
-  $('ba').onchange=e=>{bb.a=e.target.value;bb.b='';vEvent()};
-  $('bo').onchange=e=>{bb.b=e.target.value};
+  $('ba').onchange=e=>{bb.a=e.target.value;bb.b='';rerender()};
+  $('bo').onchange=e=>{bb.b=e.target.value;rerender()};
   $('bt2').onchange=e=>{bb.title=e.target.checked};
-  $('bgo').onclick=()=>propose(bb.a,bb.b,bb.title);
+  $('bgo').onclick=()=>{bbOpen=false;propose(bb.a,bb.b,bb.title)};
 }
 function propose(a,b,title){
   const r=act('ProposeBoutOn',a,b,title,title?'MainCard':pref('bbSeg','MainCard'));
@@ -1473,13 +1573,13 @@ function pendingPanel(){
   const ans=x=>`<div class="answer"><div class="between"><b>${esc(x.name)}</b><span class="pill ${x.stance==='Accept'?'gold':x.stance==='Decline'?'bad':''}">${x.stance==='Accept'?(x.wanted?'Wants it':'In'):x.stance==='Demand'?'Wants +'+money(x.extra):'Declines'}</span></div><q>${esc(x.line)}</q></div>`;
   return `<section class="card"><h2>Their answers</h2>${fanBar(p.fans)}${ans(p.a)}${ans(p.b)}
   ${p.declined?'<p class="muted" style="margin:0">Not booked. Try someone else, or ask again another week.</p><button id="pclose" style="justify-self:start">OK</button>':p.pending?`
-    ${[['a',p.a],['b',p.b]].filter(([,x])=>x.stance==='Demand').map(([k,x])=>`<div><label class="k" for="pay${k}">Pay ${esc(x.name.split(' ').slice(-1)[0])}: <b style="color:var(--ink)">${money(payState[k])}</b> of ${money(x.extra)} asked${x.mercenary?' (wants every dollar)':''}</label><input type="range" id="pay${k}" min="0" max="${x.extra}" step="100" value="${payState[k]}"></div>`).join('')}
+    ${[['a',p.a],['b',p.b]].filter(([,x])=>x.stance==='Demand').map(([k,x])=>numStep('pay'+k,'Pay '+esc(x.name.split(' ').slice(-1)[0]),payState[k],0,x.extra,Math.max(100,Math.round(x.extra/10/100)*100),{fmt:money,hint:`of ${money(x.extra)} asked${x.mercenary?' (wants every dollar)':''}`})).join('')}
     <div class="row"><button class="primary" id="ppay">Pay and book</button><button id="pdrop">Walk away</button></div>`:''}</section>`;
 }
 function wirePending(){
   if(!pending)return;
   if($('pclose'))$('pclose').onclick=()=>{pending=null;vEvent()};
-  ['a','b'].forEach(k=>{if($('pay'+k))$('pay'+k).oninput=e=>{payState[k]=+e.target.value;e.target.previousElementSibling.querySelector('b').textContent=money(payState[k])}});
+  ['a','b'].forEach(k=>{NSFMT['pay'+k]=money;if($('pay'+k))$('pay'+k).onchange=e=>{payState[k]=+e.target.value}});
   if($('ppay'))$('ppay').onclick=()=>{const r=act('PayDemands',pending.a.stance==='Demand'?payState.a:0,pending.b.stance==='Demand'?payState.b:0);toast(r.message||r.error);pending=null;refresh();vEvent()};
   if($('pdrop'))$('pdrop').onclick=()=>{act('DropBout');pending=null;vEvent()};
 }
@@ -1490,7 +1590,7 @@ function vResults(){
   const m=r.money;
   app.innerHTML=head(r.name+' results',`${esc(r.venue)}, week ${r.week}. Under each bout: the big moments, and what the game plans and corners actually did.`)+`
   <div class="grid g21">
-    <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`${esc((b.winner===0?b.a:b.b).name)} def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div>${b.weighIn?`<div class="small weigh">Weigh-in: ${weighLine(b.weighIn)}</div>`:''}<div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}${b.drama?` &middot; excitement ${b.drama.excitement}/100${b.drama.swings?` &middot; ${b.drama.swings} momentum swing${b.drama.swings>1?'s':''}`:''}`:''}</div>${b.drama&&b.drama.highlights.length?`<div class="small">${b.drama.highlights.slice(0,2).map(h=>`R${h.r} ${clock(h.t)} ${esc(h.text)}`).join('<br>')}</div>`:''}${whyList(b.insights)}</div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
+    <section class="card"><h2>Bouts</h2><div class="list">${r.bouts.map(b=>`<div class="item"><div><div class="t">${b.cancelled?`${esc(b.a.name)} vs ${esc(b.b.name)}`:b.winner<0?`${esc(b.a.name)} and ${esc(b.b.name)} draw`:`<span class="wname">${esc((b.winner===0?b.a:b.b).name)}</span> def. ${esc((b.winner===0?b.b:b.a).name)}`}${b.title?' <span class="pill gold">Title</span>':''}${b.award?` <span class="pill gold">${esc(b.award)}</span>`:''}</div>${b.weighIn?`<div class="small weigh">Weigh-in: ${weighLine(b.weighIn)}</div>`:''}<div class="muted small">${b.cancelled?'Cancelled: '+esc(b.reason):`${esc(b.method)}, R${b.round} ${esc(b.time)}`}${b.drama?` &middot; excitement ${b.drama.excitement}/100${b.drama.swings?` &middot; ${b.drama.swings} momentum swing${b.drama.swings>1?'s':''}`:''}`:''}</div>${b.drama&&b.drama.highlights.length?`<div class="small">${b.drama.highlights.slice(0,2).map(h=>`R${h.r} ${clock(h.t)} ${esc(h.text)}`).join('<br>')}</div>`:''}${whyList(b.insights)}</div>${b.cancelled?'':`<button data-watch="${b.index}">Watch</button>`}</div>`).join('')||'<p class="muted">No bouts were on the card.</p>'}</div></section>
     ${m?`<section class="card"><h2>Money</h2><div class="big money ${m.profit>=0?'pos-n':'neg-n'}">${money(m.profit)}</div><table class="pl"><tbody>
       ${[['Gate ('+m.attendance.toLocaleString()+' fans)',m.gate],['PPV',m.ppvRevenue],['TV rights',m.tvRights],['Sponsors',m.sponsors],['Merch',m.merch]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money pos-n">${money(x[1])}</td></tr>`).join('')}
       ${[['Purses',m.purses],['Win bonuses',m.winBonuses],['Night bonuses',m.performanceBonuses],['Venue rent',m.venueRent],['Production',m.production],['Travel',m.travel],['Medicals',m.medicals],['Sanctioning fees',m.sanctioning],['Refunds',m.refunds]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money neg-n">${money(-x[1])}</td></tr>`).join('')}
@@ -1522,7 +1622,7 @@ function vNight(){
   const cut=r.bouts.filter(b=>b.cancelled);
   app.innerHTML=`<section class="hero"><div class="kicker">Fight night &middot; ${esc(r.venue)}</div><h1>${esc(r.name)}</h1><p>${NIGHT.order.length} fight${NIGHT.order.length===1?'':'s'} on the card. Watch them live from the first prelim to the main event, or skip straight to the results.</p>
     <div class="row"><button class="primary" id="ngo">${NIGHT.i>=0&&NIGHT.i<NIGHT.order.length?'Keep watching':'Start the broadcast'}</button><button id="nskip">Skip to results</button></div></section>
-  <section class="card"><h2>The card</h2><div class="nbs">${NIGHT.order.map((ix,k)=>{const b=byIdx[ix];const main=k===NIGHT.order.length-1;return `<button class="nb ${k<NIGHT.i?'seen':''}" data-nb="${k}"><span class="bn">${main?'Main event':segName(b.segment)}</span><span class="bv"><b>${esc(b.a.name)}</b><i>vs</i><b>${esc(b.b.name)}</b></span>${b.title?'<span class="pill gold">Title</span>':''}${b.weighIn?`<span class="small weigh">${weighLine(b.weighIn)}</span>`:''}</button>`}).reverse().join('')}</div>
+  <section class="card"><h2>The card</h2><div class="nbs">${NIGHT.order.map((ix,k)=>{const b=byIdx[ix];const main=k===NIGHT.order.length-1;return `<button class="nb ${k<NIGHT.i?'seen':''}" data-nb="${k}"><span class="bn">${main?'Main event':segName(b.segment)}</span><span class="bv"><b class="${k<NIGHT.i&&b.winner===0?'wname':''}">${esc(b.a.name)}</b><i>vs</i><b class="${k<NIGHT.i&&b.winner===1?'wname':''}">${esc(b.b.name)}</b>${k<NIGHT.i&&b.method?`<span class="muted small">${esc(b.method)}, R${b.round}</span>`:''}</span>${b.title?'<span class="pill gold">Title</span>':''}${b.weighIn?`<span class="small weigh">${weighLine(b.weighIn)}</span>`:''}</button>`}).reverse().join('')}</div>
     ${cut.length?`<p class="muted small" style="margin:10px 0 0">Off the card: ${cut.map(b=>`${esc(b.a.name)} vs ${esc(b.b.name)} (${esc(b.reason)})`).join('; ')}</p>`:''}</section>`;
   $('ngo').onclick=()=>nightBout(Math.max(0,NIGHT.i));
   $('nskip').onclick=()=>{NIGHT=null;location.hash='results'};
@@ -1539,10 +1639,7 @@ function vFight(){
   ${inNight&&F.weighIn?`<div class="weighbar">Weigh-in: ${weighLine(F.weighIn)}</div>`:''}
   <div class="fv">
     <section class="card">
-      <div class="names"><div class="cr"><div class="nm">${esc(F.a.first)}<br>${esc(F.a.last)}</div><small>${F.a.nick?'"'+esc(F.a.nick)+'" &middot; ':''}${esc(F.a.rec)}</small></div><div class="vs">VS</div><div class="cb"><div class="nm">${esc(F.b.first)}<br>${esc(F.b.last)}</div><small>${F.b.nick?'"'+esc(F.b.nick)+'" &middot; ':''}${esc(F.b.rec)}</small></div></div>
-      <div class="tape">${[['Age',F.a.age,F.b.age],['Height',ht(F.a.h),ht(F.b.h)],['Reach',Math.round(F.a.reach/2.54)+'"',Math.round(F.b.reach/2.54)+'"'],['Stance',F.a.stance,F.b.stance],['Style',F.a.style,F.b.style],['From',F.a.home,F.b.home]].map(r=>`<div class="trow"><span>${esc(r[1])}</span><em>${r[0]}</em><span>${esc(r[2])}</span></div>`).join('')}
-      ${['Striking','Grappling','Physical','Mental'].map((n,i)=>`<div class="trow"><div class="meter bl"><i style="width:${F.a.ovr[i]}%"></i></div><em>${n} ${F.a.ovr[i]}&middot;${F.b.ovr[i]}</em><div class="meter br"><i style="width:${F.b.ovr[i]}%"></i></div></div>`).join('')}
-      <div class="trow"><div class="meter bl"><i style="width:${F.a.hype}%"></i></div><em>Hype</em><div class="meter br"><i style="width:${F.b.hype}%"></i></div></div></div>
+      <div class="names"><div class="cr" id="nA"><div class="nm">${esc(F.a.first)}<br>${esc(F.a.last)}</div><small>${F.a.nick?'"'+esc(F.a.nick)+'" &middot; ':''}${esc(F.a.rec)}</small></div><div class="vs">VS</div><div class="cb" id="nB"><div class="nm">${esc(F.b.first)}<br>${esc(F.b.last)}</div><small>${F.b.nick?'"'+esc(F.b.nick)+'" &middot; ':''}${esc(F.b.rec)}</small></div></div>
       <div class="hud">
         <div class="hm" id="mA"></div>
         <div><svg class="oct" viewBox="0 0 150 150" aria-label="Octagon view"><polygon points="44,6 106,6 144,44 144,106 106,144 44,144 6,106 6,44" fill="var(--panel2)" stroke="#3a404a" stroke-width="3"/><circle cx="75" cy="75" r="22" fill="none" stroke="var(--line)" stroke-width="2"/><g id="dots"><circle id="dA" r="11" fill="var(--red)" stroke="var(--bg)" stroke-width="3" style="transition:cx .5s,cy .5s" cx="50" cy="75"/><circle id="dB" r="11" fill="var(--blue)" stroke="var(--bg)" stroke-width="3" style="transition:cx .5s,cy .5s" cx="100" cy="75"/></g></svg><div class="pos" id="pos">Standing</div></div>
@@ -1550,8 +1647,13 @@ function vFight(){
       </div>
       <div class="clock" id="clock">R1 5:00<small>Round 1 of ${F.rounds}</small></div>
       ${F.mo?`<div class="molabel"><span>${esc(F.a.last)}</span><span>Momentum</span><span>${esc(F.b.last)}</span></div><div class="mobar" aria-label="Momentum"><span class="mid"></span><i id="mo"></i></div>`:''}
+      <div class="now" id="now" aria-live="polite"><time></time><p>The fighters are introduced.</p></div>
     </section>
-    <section class="card feedcard"><div class="feedhead"><h2>Live feed</h2><span class="hm">${F.live?'Exhibition':inNight?'Live':'Replay'}</span></div><div class="feed" id="feed"></div></section>
+    <section class="card"><div class="between"><h2>Fight stats</h2><span class="pill ${F.live||inNight?'bad':''}">${F.live?'Exhibition':inNight?'Live':'Replay'}</span></div>
+      <div class="fstats" id="fstats"></div>
+      <div id="fres"></div>
+      <details class="pbp" id="pbp"><summary>Full play-by-play</summary><div class="feed" id="feed"></div></details>
+    </section>
   </div>`;
   const setSpeed=(v,id)=>{fspeed=v;['sp1','sp4','spx'].forEach(x=>$(x).classList.toggle('on',x===id));if(v===0)fskip();else if(!fpaused&&!fdone)ftick()};
   $('sp1').onclick=()=>setSpeed(1,'sp1');$('sp4').onclick=()=>setSpeed(4,'sp4');$('spx').onclick=()=>setSpeed(0,'spx');
@@ -1560,7 +1662,24 @@ function vFight(){
   $('play').onclick=()=>{if(fdone){fstart();return}fpaused=!fpaused;$('play').textContent=fpaused?'Play':'Pause';if(!fpaused)ftick()};
   fstart();
 }
-function fstart(){clearTimeout(ftimer);fidx=0;fpaused=false;fdone=false;fpos='D';$('feed').innerHTML='';$('play').textContent='Pause';meters(FIGHT.live||FIGHT.stamped?[100,100,0,0]:null);oct('D');if(fspeed===0)fskip();else ftick()}
+// Running stats: from the stamped events when we have them, otherwise from each finished round.
+const FST=[['Sig. strikes',0,1],['Total strikes',2,3],['Takedowns',4,5],['Knockdowns',6,-1],['Sub attempts',7,-1],['Control',8,-2]];
+function drawStats(st){
+  const el=$('fstats');if(!el)return;
+  if(!st){el.innerHTML='<p class="muted small" style="margin:0">Stats fill in as the rounds finish.</p>';return}
+  el.innerHTML=`<div class="fsh"><b class="ra">${esc(FIGHT.a.last)}</b><span></span><b class="ba">${esc(FIGHT.b.last)}</b></div>`+FST.map(([lab,i,j])=>{
+    const A=st[i],B=st[9+i];
+    const fmt=(l,t)=>j===-2?clock(l):j>=0?`${l}<small>/${t}</small>`:String(l);
+    const tot=A+B,pa=tot?A/tot*100:50;
+    return `<div class="fsr"><span class="fv-a">${fmt(A,st[j])}</span><em>${lab}</em><span class="fv-b">${fmt(B,st[9+j])}</span><div class="fsbar"><i class="ra" style="width:${tot?pa:0}%"></i><i class="ba" style="width:${tot?100-pa:0}%"></i></div></div>`}).join('');
+}
+function roundStats(n){
+  // Sum the first n finished rounds from the replay's per-round numbers: [sigL, sigA, td, tda, ctrl].
+  if(!FIGHT.rs)return null;const st=new Array(18).fill(0);
+  FIGHT.rs.slice(0,n).forEach(r=>[0,1].forEach(c=>{const x=r[c],o=c*9;st[o]+=x[0];st[o+1]+=x[1];st[o+2]+=x[0];st[o+3]+=x[1];st[o+4]+=x[2];st[o+5]+=x[3];st[o+8]+=x[4]}));
+  return st;
+}
+function fstart(){clearTimeout(ftimer);fidx=0;fpaused=false;fdone=false;fpos='D';$('feed').innerHTML='';$('fres').innerHTML='';$('pbp').open=false;['nA','nB'].forEach(x=>$(x).classList.remove('win','lose'));drawStats(FIGHT.ev.some(e=>e.st)?new Array(18).fill(0):null);$('play').textContent='Pause';meters(FIGHT.live||FIGHT.stamped?[100,100,0,0]:null);oct('D');if(fspeed===0)fskip();else ftick()}
 function meters(s){
   const L=FIGHT.a.last,R=FIGHT.b.last;
   if(!s){$('mA').innerHTML=esc(L);$('mB').innerHTML=esc(R);return}
@@ -1591,6 +1710,10 @@ function fline(e){
   else{const side=e.a===0?'ra':e.a===1?'ba':'';h=`<div class="ln i${Math.min(2,e.i)} ${side}"><time>R${e.r} ${clock(e.t)}</time><p>${esc(e.x)}</p></div>`}
   feed.insertAdjacentHTML('beforeend',h);
   const ci=fidx-1;
+  const nw=$('now');
+  if(nw&&e.x&&e.k!=='Lull'){nw.className='now'+(e.k==='RoundStart'||e.k==='RoundEnd'?' rnd':e.k==='CornerAdvice'?' adv':e.a===0?' ra':e.a===1?' ba':'')+(e.i>=2?' big':'');
+    nw.innerHTML=`<time>${e.r>0&&e.k!=='RoundStart'?'R'+e.r+' '+clock(e.t):''}</time><p>${esc(e.x)}</p>${FIGHT.crowd&&FIGHT.crowd[ci]?`<small>${esc(FIGHT.crowd[ci])}</small>`:''}`}
+  if(e.st)drawStats(e.st);else if(e.k==='RoundEnd'&&FIGHT.rs)drawStats(roundStats(e.r));
   if(FIGHT.crowd&&FIGHT.crowd[ci])feed.insertAdjacentHTML('beforeend',`<div class="crowd">${esc(FIGHT.crowd[ci])}</div>`);
   if(FIGHT.mo&&$('mo')){const v=FIGHT.mo[ci]||0,w=Math.abs(v)/2;$('mo').style.cssText=v>=0?`right:50%;width:${w}%;background:var(--red)`:`left:50%;width:${w}%;background:var(--blue)`}
   if(e.k==='RoundEnd'&&FIGHT.rs&&FIGHT.rs[e.r-1]){const r=FIGHT.rs[e.r-1];const f=(n,x)=>`${esc(n)}: ${x[0]}/${x[1]} strikes, ${x[2]}/${x[3]} TD, ${clock(x[4])} control`;feed.insertAdjacentHTML('beforeend',`<div class="sum">${f(FIGHT.a.last,r[0])}<br>${f(FIGHT.b.last,r[1])}</div>`)}
@@ -1601,13 +1724,17 @@ function fline(e){
 function fresult(){
   const r=FIGHT.res,A=FIGHT.a,B=FIGHT.b,W=r.w<0?null:(r.w===0?A:B),t=r.tot;
   const rows=[['Significant strikes',t[0][0]+'/'+t[0][1],t[1][0]+'/'+t[1][1]],['Head / body / legs',t[0][2]+'/'+t[0][3]+'/'+t[0][4],t[1][2]+'/'+t[1][3]+'/'+t[1][4]],['Knockdowns',t[0][5],t[1][5]],['Takedowns',t[0][6]+'/'+t[0][7],t[1][6]+'/'+t[1][7]],['Sub attempts',t[0][8],t[1][8]],['Control time',clock(t[0][9]),clock(t[1][9])]];
-  $('feed').insertAdjacentHTML('beforeend',`<div class="result"><h3>${W?esc(W.first+' '+W.last)+' wins':'Draw'}</h3><p>${esc(r.m)}, round ${r.rd}, ${esc(r.tm)}</p>${r.cards&&r.cards.length?`<p>${r.cards.map(c=>c.join('-')).join(' &middot; ')}</p>`:''}<div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(A.last)}</th><th>${esc(B.last)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="l">${x[0]}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table></div>
+  if(r.w>=0){$(r.w===0?'nA':'nB').classList.add('win');$(r.w===0?'nB':'nA').classList.add('lose')}
+  if(!FIGHT.ev.some(e=>e.st)&&FIGHT.rs)drawStats(roundStats(FIGHT.rs.length));
+  $('pbp').open=false;
+  $('fres').insertAdjacentHTML('beforeend',`<div class="result"><h3>${W?esc(W.first+' '+W.last)+' wins':'Draw'}</h3><p>${esc(r.m)}, round ${r.rd}, ${esc(r.tm)}</p>${r.cards&&r.cards.length?`<p>${r.cards.map(c=>c.join('-')).join(' &middot; ')}</p>`:''}<div class="tbl"><table><thead><tr><th class="l"></th><th>${esc(A.last)}</th><th>${esc(B.last)}</th></tr></thead><tbody>${rows.map(x=>`<tr><td class="l">${x[0]}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td></tr>`).join('')}</tbody></table></div>
     ${FIGHT.hl&&FIGHT.hl.length?`<h3 class="sub">Highlights</h3><div class="why">${FIGHT.hl.map(h=>`<div class="meh">R${h.r} ${clock(h.t)} ${esc(h.text)}</div>`).join('')}</div>`:''}
     ${FIGHT.insights&&FIGHT.insights.length?`<h3 class="sub">Why it went this way</h3>${whyList(FIGHT.insights)}`:''}
     ${FIGHT.excitement!=null?`<p class="muted small">Excitement ${FIGHT.excitement}/100 &middot; ${FIGHT.swings} momentum swing${FIGHT.swings===1?'':'s'}</p>`:''}
     ${NIGHT&&NIGHT.i>=0&&!FIGHT.live?`<button class="primary" id="fnext2">${NIGHT.i===NIGHT.order.length-1?'See the results':'Next fight'}</button>`:''}</div>`);
   if($('fnext2'))$('fnext2').onclick=()=>nightBout(NIGHT.i+1);
-  $('clock').innerHTML=`FINAL<small>${esc(r.m)}</small>`;$('feed').scrollTop=$('feed').scrollHeight;$('play').textContent='Replay';
+  $('clock').innerHTML=`FINAL<small>${esc(r.m)}</small>`;$('play').textContent='Replay';
+  const nw=$('now');if(nw){nw.className='now final';nw.innerHTML=`<time>Final</time><p>${W?esc(W.first+' '+W.last)+' wins by '+esc(r.m)+', round '+r.rd+', '+esc(r.tm):'It\'s a draw: '+esc(r.m)}</p>`}
 }
 const fdelay=e=>e.k==='RoundStart'||e.k==='RoundEnd'?1300:e.i>=2?1500:e.i===1?850:520;
 function ftick(){clearTimeout(ftimer);if(fpaused||!$('feed'))return;if(fidx>=FIGHT.ev.length){if(!fdone){fdone=true;fresult()}return}const e=FIGHT.ev[fidx++];fline(e);ftimer=setTimeout(ftick,fdelay(e)/fspeed)}

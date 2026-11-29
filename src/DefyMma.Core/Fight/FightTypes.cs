@@ -47,6 +47,8 @@ namespace DefyMma.Core.Fight
         public int[]? State { get; set; }
         /// <summary>Where the fight was right after this event: D distance, C clinch, G{top}{position} on the ground.</summary>
         public string? Pos { get; set; }
+        /// <summary>Running fight stats for both corners right after this event (see FightEngine.LiveStats). Player's cards only.</summary>
+        public int[]? Stats { get; set; }
 
         public string Clock => $"{SecondsLeft / 60}:{SecondsLeft % 60:00}";
         public override string ToString() => $"R{Round} {Clock}  {Text}";
