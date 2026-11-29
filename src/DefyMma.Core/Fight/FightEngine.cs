@@ -67,9 +67,33 @@ namespace DefyMma.Core.Fight
         public GamePlan Plan(int corner) => _c[corner].Plan;
         public IReadOnlyList<FightStats> RoundStats(int corner) => _c[corner].Rounds;
 
+        /// <summary>Everything a corner has done so far, the current round included.</summary>
+        public FightStats Totals(int corner)
+        {
+            var c = _c[corner];
+            var t = new FightStats();
+            foreach (var r in c.Rounds) t.Add(r);
+            if (!c.Rounds.Contains(c.Round)) t.Add(c.Round);
+            return t;
+        }
+
+        /// <summary>Live fight stats for both corners: sig landed, sig thrown, total landed, total thrown, takedowns, takedown tries, knockdowns, sub attempts, control seconds.</summary>
+        public int[] LiveStats()
+        {
+            var o = new int[18];
+            for (int i = 0; i < 2; i++)
+            {
+                var t = Totals(i);
+                var v = new[] { t.SigLanded, t.SigAttempted, t.TotalLanded, t.TotalAttempted, t.Takedowns, t.TakedownAttempts, t.Knockdowns, t.SubAttempts, t.ControlSeconds };
+                Array.Copy(v, 0, o, i * 9, 9);
+            }
+            return o;
+        }
+
         /// <summary>Writes the current gas, damage and position onto an event.</summary>
         public void Stamp(FightEvent x)
         {
+            x.Stats = LiveStats();
             x.State = new[] { (int)Math.Round(Stamina(0)), (int)Math.Round(Stamina(1)), (int)Math.Round(HeadDamage(0) + BodyDamage(0) * 0.5), (int)Math.Round(HeadDamage(1) + BodyDamage(1) * 0.5) };
             x.Pos = Position == Position.Distance ? "D" : Position == Position.Clinch ? "C" : $"G{TopIndex}{GroundPosition}";
         }

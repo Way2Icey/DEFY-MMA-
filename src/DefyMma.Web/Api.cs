@@ -261,6 +261,7 @@ namespace DefyMma.Web
                 f.Country, f.Hometown, finishes = f.Fights.Count(x => x.Result == "W" && x.Finish),
                 form = string.Concat(f.Fights.Skip(Math.Max(0, f.Fights.Count - 5)).Select(x => x.Result)),
                 recent = RecentForm(f),
+                wants = emp == W.Player ? W.Wants(f) : null,
                 striking = f.Attributes.StrikingOverall, grappling = f.Attributes.GrapplingOverall,
                 discipline = W.Discipline(f), cut = W.CutLabel(f),
                 ovr = f.Attributes.Overall, f.Hype, elo = Math.Round(f.Elo), champion = W.IsChampion(f),
@@ -661,7 +662,7 @@ namespace DefyMma.Web
             };
         }
 
-        private static object Ev(FightEvent x) => new { r = x.Round, t = x.SecondsLeft, k = x.Kind.ToString(), a = x.Actor, i = x.Importance, d = x.Detail, x = x.Text, s = x.State, p = x.Pos };
+        private static object Ev(FightEvent x) => new { r = x.Round, t = x.SecondsLeft, k = x.Kind.ToString(), a = x.Actor, i = x.Importance, d = x.Detail, x = x.Text, s = x.State, p = x.Pos, st = x.Stats };
 
         private static object Tape(Fighter f) => new
         {
@@ -713,7 +714,8 @@ namespace DefyMma.Web
                 var step = engine.Step();
                 var s = new[] { (int)Math.Round(engine.Stamina(0)), (int)Math.Round(engine.Stamina(1)), (int)Math.Round(engine.HeadDamage(0) + engine.BodyDamage(0) * 0.5), (int)Math.Round(engine.HeadDamage(1) + engine.BodyDamage(1) * 0.5) };
                 string p = engine.Position == Position.Distance ? "D" : engine.Position == Position.Clinch ? "C" : $"G{engine.TopIndex}{engine.GroundPosition}";
-                foreach (var x in step) evs.Add(new { r = x.Round, t = x.SecondsLeft, k = x.Kind.ToString(), a = x.Actor, i = x.Importance, d = x.Detail, x = x.Text, s, p });
+                var st = engine.LiveStats();
+                foreach (var x in step) evs.Add(new { r = x.Round, t = x.SecondsLeft, k = x.Kind.ToString(), a = x.Actor, i = x.Importance, d = x.Detail, x = x.Text, s, p, st });
             }
             var rs = Enumerable.Range(0, engine.RoundStats(0).Count).Select(r => new[] { 0, 1 }.Select(cn => { var st = engine.RoundStats(cn)[r]; return new[] { st.SigLanded, st.SigAttempted, st.Takedowns, st.TakedownAttempts, st.ControlSeconds }; }).ToList()).ToList();
             return new { a = Tape(a), b = Tape(c), rounds, ev = evs, rs, res = ResultOut(engine.Result!), live = true };
