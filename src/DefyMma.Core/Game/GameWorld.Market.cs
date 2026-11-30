@@ -51,6 +51,15 @@ namespace DefyMma.Core.Game
             var list = Pros.Where(f => f.WeightClass == wc && f.Record.Wins + f.Record.Losses + f.Record.Draws >= 3
                              && (ContractOf(f.Id) != null || (f.LastFightWeek >= 0 && Week - f.LastFightWeek < 52)))
                 .OrderByDescending(RankScore).ToList();
+            // A champion is never ranked below someone from their own promotion: they hold the belt over all of them.
+            foreach (var p in Promotions)
+            {
+                if (!p.Champions.TryGetValue(wc, out var cid)) continue;
+                int at = list.FindIndex(f => f.Id == cid);
+                if (at < 0) continue;
+                int first = list.FindIndex(f => ContractOf(f.Id)?.PromotionId == p.Id);
+                if (first >= 0 && first < at) { var champ = list[at]; list.RemoveAt(at); list.Insert(first, champ); }
+            }
             _worldRankCache[wc] = list;
             return new List<Fighter>(list);
         }

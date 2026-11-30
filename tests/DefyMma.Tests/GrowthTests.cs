@@ -250,5 +250,24 @@ namespace DefyMma.Tests
             new Autopilot(w).Run(1);
             Assert.Contains(w.Pros, f => f.Fights.Any(x => x.Statement));
         }
+    
+
+        [Fact]
+        public void AChampionIsNeverRankedBelowTheirOwnFighters()
+        {
+            var w = World(7);
+            new Autopilot(w).Run(1);
+            int checkedChamps = 0;
+            foreach (var p in w.Promotions)
+                foreach (var (wc, id) in p.Champions)
+                {
+                    var list = w.WorldRankings(wc);
+                    int at = list.FindIndex(f => f.Id == id);
+                    if (at < 0) continue;
+                    checkedChamps++;
+                    Assert.DoesNotContain(list.Take(at), f => w.ContractOf(f.Id)?.PromotionId == p.Id);
+                }
+            Assert.True(checkedChamps > 0);
+        }
     }
 }
