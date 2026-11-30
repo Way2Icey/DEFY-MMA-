@@ -2026,7 +2026,7 @@ function vFight(){
   app.innerHTML=head(inNight?F.eventName:F.live?'Exhibition':'Replay',sub,`<div class="row"><div class="seg" role="group" aria-label="Speed"><button id="sp1">Live</button><button id="sp4">Fast</button><button id="spx">Result</button></div><button id="play">Pause</button>${inNight?'<button id="fnext">Next fight</button><button id="fout">Skip to results</button>':''}</div>`)+`
   <div class="fv">
     <section class="card">
-      <div class="names"><div class="cr" id="nA"><div class="nm">${esc(F.a.first)}<br>${esc(F.a.last)}</div><small>${F.a.champ?'Champion &middot; ':F.a.rank?'#'+F.a.rank+' &middot; ':''}${F.a.nick?'"'+esc(F.a.nick)+'" &middot; ':''}${esc(F.a.rec)}</small>${weighOne(F,0)}</div><div class="vs">VS</div><div class="cb" id="nB"><div class="nm">${esc(F.b.first)}<br>${esc(F.b.last)}</div><small>${F.b.champ?'Champion &middot; ':F.b.rank?'#'+F.b.rank+' &middot; ':''}${F.b.nick?'"'+esc(F.b.nick)+'" &middot; ':''}${esc(F.b.rec)}</small>${weighOne(F,1)}</div></div>
+      <div class="names"><div class="cr" id="nA"><div class="nm">${esc(F.a.first)}<br>${esc(F.a.last)}</div><small>${F.a.champ?'Champion &middot; ':F.a.rank?'#'+F.a.rank+' &middot; ':''}${F.a.nick?'"'+esc(F.a.nick)+'" &middot; ':''}<span class="frec">${esc(F.a.rec)}</span></small>${weighOne(F,0)}</div><div class="vs">VS</div><div class="cb" id="nB"><div class="nm">${esc(F.b.first)}<br>${esc(F.b.last)}</div><small>${F.b.champ?'Champion &middot; ':F.b.rank?'#'+F.b.rank+' &middot; ':''}${F.b.nick?'"'+esc(F.b.nick)+'" &middot; ':''}<span class="frec">${esc(F.b.rec)}</span></small>${weighOne(F,1)}</div></div>
       <div class="hud">
         <div class="hm" id="mA"></div>
         <div><svg class="oct" id="octsvg" viewBox="0 0 150 150" aria-label="Octagon view"><polygon points="44,6 106,6 144,44 144,106 106,144 44,144 6,106 6,44" fill="var(--panel2)" stroke="#3a404a" stroke-width="3"/><circle cx="75" cy="75" r="22" fill="none" stroke="var(--line)" stroke-width="2"/><g id="dots"><circle id="dA" r="11" fill="var(--red)" stroke="var(--bg)" stroke-width="3" style="transition:cx .5s,cy .5s" cx="50" cy="75"/><circle id="dB" r="11" fill="var(--blue)" stroke="var(--bg)" stroke-width="3" style="transition:cx .5s,cy .5s" cx="100" cy="75"/></g></svg><div class="octpos" id="pos">Standing</div></div>
@@ -2066,7 +2066,7 @@ function roundStats(n){
   FIGHT.rs.slice(0,n).forEach(r=>[0,1].forEach(c=>{const x=r[c],o=c*10;st[o]+=x[0];st[o+1]+=x[1];st[o+2]+=x[0];st[o+3]+=x[1];st[o+4]+=x[2];st[o+5]+=x[3];st[o+8]+=x[4]}));
   return st;
 }
-function fstart(){clearTimeout(ftimer);fidx=0;fpaused=false;fdone=false;fpos='D';$('feed').innerHTML='';$('fres').innerHTML='';$('pbp').open=false;['nA','nB'].forEach(x=>$(x).classList.remove('win','lose'));drawStats(FIGHT.ev.some(e=>e.st)?new Array(20).fill(0):null);$('play').textContent='Pause';meters(FIGHT.live||FIGHT.stamped?[100,100,0,0]:null);oct('D');if(fspeed===0)fskip();else ftick()}
+function fstart(){clearTimeout(ftimer);fidx=0;fpaused=false;fdone=false;fpos='D';$('feed').innerHTML='';$('fres').innerHTML='';$('pbp').open=false;['nA','nB'].forEach(x=>$(x).classList.remove('win','lose'));document.querySelectorAll('.names .frec').forEach((el,i)=>el.textContent=(i?FIGHT.b:FIGHT.a).rec);drawStats(FIGHT.ev.some(e=>e.st)?new Array(20).fill(0):null);$('play').textContent='Pause';meters(FIGHT.live||FIGHT.stamped?[100,100,0,0]:null);oct('D');if(fspeed===0)fskip();else ftick()}
 function meters(s){
   const L=FIGHT.a.last,R=FIGHT.b.last;
   if(!s){$('mA').innerHTML='';$('mB').innerHTML='';return}
@@ -2126,6 +2126,8 @@ function fline(e){
   feed.scrollTop=feed.scrollHeight;
 }
 function fresult(){
+  // The record moves only once the fight is over.
+  document.querySelectorAll('.names .frec').forEach((el,i)=>{const t=i?FIGHT.b:FIGHT.a;if(t.recAfter)el.textContent=t.recAfter});
   const r=FIGHT.res,A=FIGHT.a,B=FIGHT.b,W=r.w<0?null:(r.w===0?A:B),t=r.tot;
   const rows=[['Significant strikes',t[0][0]+'/'+t[0][1],t[1][0]+'/'+t[1][1]],['Head / body / legs',t[0][2]+'/'+t[0][3]+'/'+t[0][4],t[1][2]+'/'+t[1][3]+'/'+t[1][4]],['Knockdowns',t[0][5],t[1][5]],['Takedowns',t[0][6]+'/'+t[0][7],t[1][6]+'/'+t[1][7]],['Sub attempts',t[0][8],t[1][8]],['Control time',clock(t[0][9]),clock(t[1][9])]];
   if(r.w>=0){$(r.w===0?'nA':'nB').classList.add('win');$(r.w===0?'nB':'nA').classList.add('lose')}
