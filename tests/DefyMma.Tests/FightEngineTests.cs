@@ -203,5 +203,17 @@ namespace DefyMma.Tests
             Assert.InRange(favWins / (double)n, 0.55, 0.85);
             Assert.True(splits * 100 / decisions >= 12, $"only {splits} of {decisions} decisions were split or majority");
         }
+    
+
+        [Fact]
+        public void APhenomAgainstClearlyWorseOppositionRarelySlips()
+        {
+            var kid = Make("Kid", 35); var opp = Make("Opp", 20);
+            int wins = 0, n = 1000;
+            for (ulong s = 1; s <= (ulong)n; s++)
+                if (new FightEngine(kid, opp, new FightOptions { Seed = s }).RunToEnd().Winner == 0) wins++;
+            // About 19 in 20: a careful build has a real shot at 10-0, but it isn't guaranteed.
+            Assert.InRange(wins / (double)n, 0.9, 0.99);
+        }
     }
 }
