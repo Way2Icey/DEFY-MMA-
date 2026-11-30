@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>DEFY MMA</title>
+<meta name="theme-color" content="#101318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="DEFY MMA">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
@@ -727,6 +735,51 @@ details.pbp .feed{min-height:0;max-height:480px;padding:4px 0}
 .pminis.compact .pmini{padding:10px 12px}
 .status .s:first-child b{color:var(--gold)}
 .meet{line-height:1.45}.meet .pill{margin-right:4px}
+
+/* ---------- phones ---------- */
+button,a,[data-pro],summary{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+body.fightmode .dock{display:none}
+body.fightmode{padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+@media(max-width:600px){
+  /* A slim status strip: one row that scrolls sideways instead of two tall rows. */
+  .topbar{padding-block:7px}
+  .topbar .brand{display:none}
+  .topbar .status{flex-wrap:nowrap;overflow-x:auto;gap:18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .topbar .status::-webkit-scrollbar{display:none}
+  .status .s{flex:none}
+  .status .s b{font-size:17px}
+  .status .s span{font-size:10px}
+  /* Bigger hit areas on small links and chips, without moving the layout. */
+  button.link{padding:11px 6px;margin:-11px -6px}
+  button.pill,.pill.champ2{padding:6px 10px;margin:3px 4px 3px 0}
+  .cb2-head{gap:6px}.cb2-head .k{font-size:11px;letter-spacing:.06em}
+  .cb2-act{gap:3px}.cb2-act .icon{min-width:32px;min-height:32px;padding:0 6px}
+  input,select,textarea{font-size:16px}
+  /* Bouts on the card: both corners side by side again. */
+  .cb2{padding:12px}
+  .cb2-fight{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}
+  .cb2-f{padding:8px 10px}
+  .cb2-f.ba{text-align:right;border-left:1px solid var(--line);border-right:4px solid var(--blue)}
+  .cb2-f b{font-size:16px}
+  .cb2-f small{font-size:11px}
+  .cb2-vs{font-size:14px}
+  .tape2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  /* The fight screen fits the action, the clock and the latest call on one phone screen. */
+  body.fightmode .topbar{display:none}
+  body.fightmode .head h1{font-size:28px}
+  body.fightmode .head p{margin:2px 0 0;font-size:14px}
+  body.fightmode .head .row{gap:6px}
+  body.fightmode .head .row button{min-height:38px;padding:0 12px;font-size:14px}
+  .fv .card{padding:14px}
+  .nm{font-size:22px}
+  .names small{font-size:12px;margin-top:4px}
+  .hud{grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr);gap:8px}
+  .oct{width:92px;height:92px}
+  .octpos{font-size:12px}
+  .clock{font-size:24px}
+  .now{min-height:70px;padding:10px 12px}
+  .now p{font-size:15px}
+}
 </style>
 </head>
 <body>
@@ -2223,6 +2276,7 @@ function route(keep){
   if(!A||!S)return;
   clearTimeout(ftimer);
   let h=location.hash.slice(1)||'hq',tab=h;
+  document.body.classList.toggle('fightmode',h==='fight'||h==='night');
   try{
     if(S.bankrupt){vGameOver();tab='hq'}
     else if(h.startsWith('camp-')){tab='camps';vCamp(h.slice(5))}
