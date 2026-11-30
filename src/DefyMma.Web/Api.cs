@@ -276,6 +276,7 @@ namespace DefyMma.Web
                 worldRank = W.WorldRank(f), onMarket = W.MarketFor(f) != null,
                 contract = c == null ? null : new { show = c.ShowPurse, win = c.WinBonus, c.FightsLeft },
                 available = W.Available(f, W.Week),
+                coachId = f.CoachId, bookedOn = Booked(f) ? W.Events.First(e => !e.Done && e.Bouts.Any(b => !b.Cancelled && (b.AId == f.Id || b.BId == f.Id))).Name : null,
                 outWeeks = Math.Max(0, Math.Max(f.UnavailableUntilWeek, f.LastFightWeek < 0 ? 0 : f.LastFightWeek + GameWorld.MinWeeksBetweenFights) - W.Week),
                 asking = W.AskFor(f, GameWorld.PreferredLength(f)),
                 legacy = new { score = W.Legacy(f).Score, tier = W.Legacy(f).Tier, tierIndex = W.Legacy(f).TierIndex },
@@ -561,13 +562,16 @@ namespace DefyMma.Web
         public static string Wants(string weightClass) => Guard(() => new
         {
             // Fights that can actually go on the card you're building come first; the rest say when they'd be ready.
-            fights = W.FanWishlist(W.Player, Wc(weightClass), 16).Where(x => x.fans.Score >= 30)
+            fights = W.FanWishlist(W.Player, Wc(weightClass), 16).Where(x => x.fans.Score >= 30 && !Booked(x.a) && !Booked(x.b))
                 .Select(x => new { x, ready = Ready(x.a) && Ready(x.b), readyWeek = Math.Max(ReadyWeek(x.a), ReadyWeek(x.b)) })
                 .OrderByDescending(y => y.ready).Take(12)
                 .Select(y => new { a = ProRow(y.x.a), b = ProRow(y.x.b), fans = Fans(y.x.fans), y.ready, readyLabel = y.ready ? null : WeekLabel(y.readyWeek) }).ToList(),
             asks = W.Roster(W.Player).Select(f => new { f, w = W.Wants(f) }).Where(x => x.w.Count > 0).OrderByDescending(x => x.f.Hype).Take(10)
                 .Select(x => new { x.f.Id, name = x.f.FullName, wants = x.w }).ToList(),
         });
+
+        /// <summary>Already in a bout on one of your upcoming cards.</summary>
+        private static bool Booked(Fighter f) => W.Events.Any(e => !e.Done && e.Bouts.Any(b => !b.Cancelled && (b.AId == f.Id || b.BId == f.Id)));
 
         private static object AnswerOut(BoutAnswer a) => new { a.Fighter.Id, name = a.Fighter.FullName, stance = a.Stance.ToString(), extra = a.ExtraPurse, line = a.Line, wanted = a.Wanted, mercenary = a.Fighter.Has(Trait.Mercenary) };
 
