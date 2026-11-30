@@ -645,7 +645,7 @@ namespace DefyMma.Web
             var shares = W.BoutIncome(e, proj);
             return new
             {
-                none = false, e.Id, e.Name, week = e.Week % 52 + 1, absoluteWeek = e.Week, postponed = e.Postponed, label = Label(e.Week), weeksOut = e.Week - W.Week, venue = e.Venue.Name, capacity = e.Venue.Capacity,
+                none = false, e.Id, e.Name, week = e.Week % 52 + 1, absoluteWeek = e.Week, postponed = e.Postponed, label = Label(e.Week), weeksOut = e.Week - W.Week, venue = e.Venue.Name, capacity = e.Venue.Capacity, ticketsSold = e.TicketsSold, presaleGate = e.PresaleGate,
                 venueIndex = Array.IndexOf(Venue.All, e.Venue),
                 region = e.RegionId == "" ? W.Player.HomeRegionId : e.RegionId, competition = Math.Round(W.Competition(e), 2),
                 ticket = e.TicketPrice, ppv = e.Ppv, ppvPrice = e.PpvPrice, draw = Math.Round(W.CardDraw(e)),

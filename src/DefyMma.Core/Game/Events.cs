@@ -113,6 +113,12 @@ namespace DefyMma.Core.Game
         public Finances? Finances { get; set; }
         /// <summary>Fight-week injuries have been rolled (a week out for the player's cards, so there's time to react).</summary>
         public bool FightWeekChecked { get; set; }
+        /// <summary>Week the card was booked; tickets go on sale then.</summary>
+        public int BookedWeek { get; set; } = -1;
+        /// <summary>Tickets already sold, each at the price it was on the week it sold.</summary>
+        public int TicketsSold { get; set; }
+        /// <summary>Money already taken for those tickets.</summary>
+        public long PresaleGate { get; set; }
     }
 
     /// <summary>The money for one event. Positive is income, costs are stored as positive numbers.</summary>

@@ -207,5 +207,22 @@ namespace DefyMma.Tests
             Assert.True(f.Profit > 0, $"profit {f.Profit}");
             Assert.True(f.PpvPoints > 0, "the main event stars should take PPV points");
         }
+
+        [Fact]
+        public void TicketsSoldStaySoldAtThePriceFansPaid()
+        {
+            var w = NewWorld(4);
+            var e = w.NewEvent(6, Venue.All[0], 40, false);
+            var (a, b) = Pair(w, w.Player);
+            Assert.Null(w.AddBout(e, a, b, false));
+            for (int i = 0; i < 3; i++) w.AdvanceWeek();
+            int sold = e.TicketsSold; long taken = e.PresaleGate;
+            Assert.True(sold > 0, "nothing sold in three weeks");
+            Assert.Equal(sold * 40L, taken);
+            e.TicketPrice = 120;
+            w.AdvanceWeek();
+            Assert.True(e.PresaleGate - taken == (e.TicketsSold - sold) * 120L, "new sales should be at the new price");
+            Assert.True(e.PresaleGate >= taken, "earlier sales keep their money");
+        }
     }
 }

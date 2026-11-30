@@ -208,6 +208,7 @@ namespace DefyMma.Tests
             var star = w.Roster(w.Player).OrderByDescending(f => f.Attributes.Overall).First();
             var nobody = w.Roster(w.Player).OrderBy(f => f.Attributes.Overall).First();
             star.Hype = 85; nobody.Hype = 10;
+            star.Attributes = star.Attributes.Shifted(Math.Max(0, 76 - star.Attributes.Overall)); // a star is good as well as famous
             w.Player.Reputation = 30;
             int starSmall = w.Ask(star), nobodySmall = w.Ask(nobody);
             w.Player.Reputation = 75;

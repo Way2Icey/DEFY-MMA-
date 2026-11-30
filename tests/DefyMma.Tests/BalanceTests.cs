@@ -28,7 +28,8 @@ namespace DefyMma.Tests
             Assert.True(sorted[sorted.Count / 2] < GameWorld.StartingInvestment * 3.5, $"year 1 ended at {string.Join(", ", years1.Select(x => x.ToString("N0")))}");
             // A hot rivalry in a lucky world can carry one seed a long way (seed 2 runs a grudge main event most
             // of its first year), so the single-world cap is looser than the average.
-            Assert.All(years1, y => Assert.True(y < GameWorld.StartingInvestment * 5, $"year 1 ended at {y:N0}"));
+            // Since hype alone no longer prices a journeyman like a star, a lucky world keeps its popular champion cheaper.
+            Assert.All(years1, y => Assert.True(y < GameWorld.StartingInvestment * 5.5, $"year 1 ended at {y:N0}"));
         }
 
         [Fact]

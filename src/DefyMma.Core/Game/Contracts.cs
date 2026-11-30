@@ -33,7 +33,8 @@ namespace DefyMma.Core.Game
     public static class Agents
     {
         /// <summary>How much of a star they are, 0 to 1: the hype that makes the stage matter to their price.</summary>
-        public static double Star(Fighter f) => Math.Max(0, Math.Min(1, (f.Hype - 30) / 50.0));
+        // A star is famous and good: hype alone (a popular journeyman) doesn't make a big-show price.
+        public static double Star(Fighter f) => Math.Max(0, Math.Min(1, (f.Hype - 30) / 50.0)) * Math.Max(0, Math.Min(1, (f.Attributes.Overall - 50) / 25.0));
 
         /// <summary>
         /// The size of the stage multiplies a star's price: a big promotion makes big money off them, and

@@ -18,7 +18,7 @@ namespace DefyMma.Core.Game
             foreach (var f in Pros.ToList())
             {
                 if (f.UnavailableUntilWeek > Week) continue;
-                double risk = 0.004 * (f.Has(Trait.InjuryProne) ? 2.2 : f.Has(Trait.Durable) ? 0.4 : 1) * (f.Age >= 33 ? 1.5 : 1)
+                double risk = 0.0032 * (f.Has(Trait.InjuryProne) ? 2.2 : f.Has(Trait.Durable) ? 0.4 : 1) * (f.Age >= 33 ? 1.5 : 1)
                               * (EmployerOf(f)?.IsPlayer == true ? 1 - 0.15 * Level("institute") : 1);
                 if (!_rng.Chance(risk)) continue;
                 bool serious = _rng.Chance(0.15);

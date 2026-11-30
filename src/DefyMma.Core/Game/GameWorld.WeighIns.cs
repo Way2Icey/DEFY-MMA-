@@ -64,7 +64,7 @@ namespace DefyMma.Core.Game
         /// <summary>Chance of missing weight outright, from discipline. Heavyweights rarely have to cut.</summary>
         public double MissChance(Fighter f)
         {
-            double k = 0.16 * Math.Pow((100 - Discipline(f)) / 100.0, 2.5);
+            double k = 0.13 * Math.Pow((100 - Discipline(f)) / 100.0, 2.5);
             return f.WeightClass == WeightClass.Heavyweight ? k * 0.2 : k;
         }
 
