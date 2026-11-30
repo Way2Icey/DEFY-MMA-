@@ -18,7 +18,7 @@ namespace DefyMma.Core.Game
             foreach (var f in Pros.ToList())
             {
                 if (f.UnavailableUntilWeek > Week) continue;
-                double risk = 0.0032 * (f.Has(Trait.InjuryProne) ? 2.2 : f.Has(Trait.Durable) ? 0.4 : 1) * (f.Age >= 33 ? 1.5 : 1)
+                double risk = 0.0025 * (f.Has(Trait.InjuryProne) ? 2.2 : f.Has(Trait.Durable) ? 0.4 : 1) * (f.Age >= 33 ? 1.5 : 1)
                               * (EmployerOf(f)?.IsPlayer == true ? 1 - 0.15 * Level("institute") : 1);
                 if (!_rng.Chance(risk)) continue;
                 bool serious = _rng.Chance(0.15);
@@ -36,7 +36,9 @@ namespace DefyMma.Core.Game
                 foreach (var e in Events.Where(x => !x.Done && x.Week < f.UnavailableUntilWeek))
                     foreach (var b in e.Bouts.Where(b => !b.Cancelled && (b.AId == f.Id || b.BId == f.Id)).ToList())
                     {
-                        if (e.PromotionId == Player.Id) Decide(InjuryDecision(e, b, f, serious, weeks));
+                        // Only your main event is worth a call; an undercard bout just comes off with a notice.
+                        if (e.PromotionId == Player.Id && e.Bouts.IndexOf(b) == 0) Decide(InjuryDecision(e, b, f, serious, weeks));
+                        else if (e.PromotionId == Player.Id) { e.Bouts.Remove(b); Reorder(e); Say($"{f.LastName}'s bout is off {e.Name}: the injury rules them out.", true); }
                         else { e.Bouts.Remove(b); Reorder(e); }
                     }
                 if (mine) Say($"INJURY: {f.FullName} got hurt in training: {(serious ? "a serious injury" : "a minor one")}, out about {weeks} weeks.", true);

@@ -36,7 +36,7 @@ namespace DefyMma.Core.Game
         /// <summary>Decisions that always matter: money deals, the investor, losing a star or a gym, a hurt fighter on a card.</summary>
         private static readonly HashSet<string> BigKinds = new HashSet<string> { "TvDeal", "Bailout", "GymOutbid", "Injury", "MainEvent", "Raise", "ShortCard", "Raid" };
         /// <summary>Quiet-week decisions come at most this often, so the inbox stays about big calls, not chores.</summary>
-        public const int QuietDecisionGapWeeks = 8;
+        public const int QuietDecisionGapWeeks = 14;
         private int _lastQuietDecision = -100;
         public IEnumerable<Decision> OpenDecisions => Inbox.Where(d => !d.Resolved);
         private int _decisionIds;
@@ -75,7 +75,7 @@ namespace DefyMma.Core.Game
             }
             // Quiet weeks only bring something when nothing has landed for a while, and it's worth deciding.
             if (Roster(Player).Any() && !OpenDecisions.Any() && Week - _lastQuietDecision >= QuietDecisionGapWeeks
-                && !Inbox.Any(d => Week - d.Week < 3) && _rng.Chance(0.5))
+                && !Inbox.Any(d => Week - d.Week < 4) && _rng.Chance(0.35))
             {
                 _lastQuietDecision = Week;
                 QuietWeekDecision();

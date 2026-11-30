@@ -708,7 +708,7 @@ namespace DefyMma.Core.Game
                 {
                     if (b.Cancelled || _hurtFighters.Contains(id)) continue;
                     var f = FighterById(id)!;
-                    double risk = f.Has(Trait.InjuryProne) ? 0.08 : f.Has(Trait.Durable) ? 0.016 : 0.032;
+                    double risk = f.Has(Trait.InjuryProne) ? 0.06 : f.Has(Trait.Durable) ? 0.012 : 0.024;
                     if (!_rng.Chance(risk)) continue;
                     b.Cancelled = true;
                     b.CancelReason = $"{f.FullName} pulled out injured";

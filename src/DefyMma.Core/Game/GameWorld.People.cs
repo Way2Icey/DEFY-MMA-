@@ -373,7 +373,7 @@ namespace DefyMma.Core.Game
         // ------------------------------------------------------------------ life outside the cage
 
         private int _lastLifeEvent = -100;
-        public const int LifeEventGapWeeks = 10;
+        public const int LifeEventGapWeeks = 14;
 
         private void LifeWeek()
         {
@@ -382,7 +382,7 @@ namespace DefyMma.Core.Game
             // Life happens, but not all at once: at most one story every few weeks across the roster.
             if (Week - _lastLifeEvent < LifeEventGapWeeks) return;
             var rng = StoryRng("life");
-            if (!rng.Chance(0.056)) return;
+            if (!rng.Chance(0.04)) return;
             var pick = roster[rng.Weighted(roster.Select(f => 1.0 + (f.Has(Trait.Hothead) || f.Has(Trait.PartyAnimal) ? 1.5 : 0) + (f.Has(Trait.Showman) ? 0.8 : 0) + f.Hype / 60.0).ToArray())];
             pick.Persona.LastLifeEventWeek = Week;
             _lastLifeEvent = Week;
