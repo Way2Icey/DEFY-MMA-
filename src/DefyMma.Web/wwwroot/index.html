@@ -1205,6 +1205,8 @@ function vKid(id){
 const wr=f=>f.worldRank?`<span class="pill wr">#${f.worldRank}</span>`:'';
 // Rank shown before a name: C for a champion, #n for the world top 15.
 const rkTxt=f=>f.champion?'(C) ':f.worldRank?'#'+f.worldRank+' ':'';
+// Promotion rank for dropdowns: " · Champion" or " · #2".
+const pkTxt=f=>f.champion&&f.mine?' · Champion':f.promoRank?' · #'+f.promoRank:'';
 const pkTag=f=>f.champion||f.promoRank?`<span class="rk${f.champion?' c':''}" title="${f.champion?'Champion':'Ranked #'+f.promoRank+' in your promotion'}">${f.champion?'C':'#'+f.promoRank}</span> `:'';
 const rkTag=f=>f.champion||f.worldRank?`<span class="rk${f.champion?' c':''}">${f.champion?'C':'#'+f.worldRank}</span> `:'';
 const promoTag=f=>f.promotionShort?`<span class="pill">${esc(f.promotionShort)}</span>`:'<span class="pill hid">FA</span>';
@@ -1852,9 +1854,9 @@ function boutBuilder(){
   return `<div class="builder"><div class="between"><h3>New bout</h3><button id="bbx" aria-label="Close the bout builder">Close</button></div>
     ${r.length<2?'<p class="muted small" style="margin:0">You need two fighters cleared to fight in the same class.</p>':''}
     <div class="corners">
-      <div class="corner red"><span class="k">Red corner</span><select id="ba" aria-label="Red corner">${WC.filter(w=>r.some(f=>f.weightClass===w)).map(w=>r.filter(f=>f.weightClass===w).map(f=>`<option value="${esc(f.id)}" ${f.id===bb.a?'selected':''}>${esc(rkTxt(f)+f.name)} · ${esc(wcShort(w))}</option>`).join('')).join('')}</select>${cornerCard(A0)}</div>
+      <div class="corner red"><span class="k">Red corner</span><select id="ba" aria-label="Red corner">${WC.filter(w=>r.some(f=>f.weightClass===w)).map(w=>r.filter(f=>f.weightClass===w).map(f=>`<option value="${esc(f.id)}" ${f.id===bb.a?'selected':''}>${esc(f.name)} · ${esc(f.record)}${esc(pkTxt(f))} · ${esc(wcShort(w))}</option>`).join('')).join('')}</select>${cornerCard(A0)}</div>
       <div class="corner-vs">VS</div>
-      <div class="corner blue"><span class="k">Blue corner</span><select id="bo" aria-label="Blue corner">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(rkTxt(f)+f.name)} · ${esc(f.record)}</option>`).join('')||'<option value="">Nobody else in this class</option>'}</select>${cornerCard(B0)}</div>
+      <div class="corner blue"><span class="k">Blue corner</span><select id="bo" aria-label="Blue corner">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(f.name)} · ${esc(f.record)}${esc(pkTxt(f))}</option>`).join('')||'<option value="">Nobody else in this class</option>'}</select>${cornerCard(B0)}</div>
     </div>
     ${A0&&B0?meetLine(call('History',A0.id,B0.id),true):''}
     <div class="row">${dd('bbSeg','Slot',SEGS,'MainCard')}<label class="toggle" for="bt2" style="color:var(--ink)"><input type="checkbox" id="bt2" ${bb.title&&canTitle?'checked':''} ${canTitle?'':'disabled'}> Title fight${A0&&!canTitle?` <button class="link" data-go="belts">(buy the ${esc(wcName(A0.weightClass))} belt first)</button>`:''}</label></div>
