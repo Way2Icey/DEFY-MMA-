@@ -751,7 +751,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='sim-11';
+const ENGINE='sim-12';
 // Saves carry forward across updates: an older save's actions are replayed on the new engine.
 // Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
 const MIGRATIONS={
@@ -1218,7 +1218,7 @@ function vFA(){
   const all=call('FreeAgents','');
   const wc=pref('faWc','');
   const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&ageOk(f.age,pref('faAge',''))&&(pref('faMkt','')!=='market'||f.onMarket)&&has(f.name,'')),PRO_SORT,pref('faSort','ovr'));
-  app.innerHTML=head('Free agents','Unsigned pros. Agents price their fighter from ability, hype and record. Ones marked On market have rival bids already.')+wcTabs('faWc',{rows:all})+
+  app.innerHTML=head('Free agents','Unsigned pros. Agents price their fighter from ability, hype and record. Ones marked On market have rival bids already.'+(S.payScale>0?` Your cards are making money, so agents ask about ${S.payScale}% more.`:''))+wcTabs('faWc',{rows:all})+
     bar(dd('faSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','asking','name']),'ovr'),dd('faAge','Age',AGES,''),dd('faMkt','Show',[['','Everyone'],['market','Being bid on']],''))+
     `<div class="between"><p class="muted small" style="margin:0">${l.length} of ${all.length} free agents${l.length>60?', best 60 shown':''}</p>${viewSeg('faView')}</div>`+
     (!l.length?empty('Nobody matches these filters.'):true?`<div class="fcards">${l.slice(0,60).map(fighterCard).join('')}</div>`:`<section class="card">${proTable(l,{wc:!wc,asking:true})}</section>`);
