@@ -53,11 +53,11 @@ namespace DefyMma.Web
         // ------------------------------------------------------------------ game
 
         [JSExport]
-        public static string NewGame(int seed, string name, string region) => Guard(() =>
+        public static string NewGame(int seed, string name, string region, bool yearZero) => Guard(() =>
         {
             var regions = Regions();
             if (!regions.Any(r => r.Id == region)) region = regions[0].Id;
-            _w = GameWorld.Create(regions, (ulong)seed, string.IsNullOrWhiteSpace(name) ? "DEFY" : name.Trim(), region);
+            _w = GameWorld.Create(regions, (ulong)seed, string.IsNullOrWhiteSpace(name) ? "DEFY" : name.Trim(), region, yearZero: yearZero);
             _pending = null;
             _counter = null;
             return State();

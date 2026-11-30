@@ -79,7 +79,7 @@ namespace DefyMma.Core.Game
 
             foreach (var p in Promotions.Where(p => !p.IsPlayer))
             {
-                foreach (WeightClass wc in Enum.GetValues(typeof(WeightClass)))
+                if (!YearZero) foreach (WeightClass wc in Enum.GetValues(typeof(WeightClass)))
                 {
                     var top = Rankings(p, wc).FirstOrDefault();
                     if (top != null) p.Champions[wc] = top.Id;
@@ -167,6 +167,12 @@ namespace DefyMma.Core.Game
         /// <summary>Sets up a fighter's pro rating from their ability and record.</summary>
         private void TurnPro(Fighter f)
         {
+            if (YearZero && Week == 0)
+            {
+                // Nobody has a history yet: a clean record, and only a little local fame.
+                f.Record = new Record();
+                f.Hype = (int)Math.Round(f.Hype * 0.35);
+            }
             f.Elo = 1000 + f.Attributes.Overall * 10 + (f.Record.Wins - f.Record.Losses) * 6;
             if (!Pros.Contains(f)) Pros.Add(f);
             Touch();

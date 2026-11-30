@@ -2187,14 +2187,15 @@ function newGameForm(regions){
     <label><span class="k">Promotion name</span><input type="text" id="ng" value="DEFY" maxlength="24"></label>
     <label><span class="k">Home region</span><select id="nr">${regions.map(r=>`<option value="${esc(r.id)}" ${r.id==='usa'?'selected':''}>${esc(r.country)}</option>`).join('')}</select></label>
     <label><span class="k">World seed</span><input type="number" id="ns" value="${Math.floor(Math.random()*99999)+1}"></label>
+    <label class="toggle" for="nz" style="color:var(--ink);display:flex;gap:10px;align-items:flex-start;text-transform:none;letter-spacing:0;font-weight:400"><input type="checkbox" id="nz" style="flex:none;margin-top:2px"> <span><b>Year Zero</b><br><span class="muted">Every fighter in the world starts 0-0 with no name, and every belt starts vacant.</span></span></label>
     <button class="primary" id="nstart" style="justify-self:start">Start new game</button>
   </section>`;
 }
 function wireNewGame(){
   $('nstart').onclick=()=>{
-    const seed=+$('ns').value||1,name=$('ng').value||'DEFY',region=$('nr').value;
-    const r=call('NewGame',seed,name,region);if(r.error){toast(r.error);return}
-    SAVE={v:2,engine:ENGINE,seed,name,region,log:[]};persist();fresh=[];pending=null;refresh();location.hash='hq';route();
+    const seed=+$('ns').value||1,name=$('ng').value||'DEFY',region=$('nr').value,zero=!!($('nz')&&$('nz').checked);
+    const r=call('NewGame',seed,name,region,zero);if(r.error){toast(r.error);return}
+    SAVE={v:2,engine:ENGINE,seed,name,region,zero,log:[]};persist();fresh=[];pending=null;refresh();location.hash='hq';route();
   };
 }
 
@@ -2255,7 +2256,7 @@ $('nextwk').onclick=()=>advance(1);
     const older=saved.v!==2||saved.engine!==ENGINE;
     $('bootmsg').textContent=older?`Updating your save to the new version (${saved.log.length} actions)...`:`Loading your save (${saved.log.length} actions)...`;
     await new Promise(r=>setTimeout(r,30));
-    const r=call('NewGame',saved.seed,saved.name||'DEFY',saved.region||'usa');
+    const r=call('NewGame',saved.seed,saved.name||'DEFY',saved.region||'usa',!!saved.zero);
     if(!r.error){
       const kept=[];let skipped=0;
       for(let [fn,args] of saved.log){
@@ -2266,7 +2267,7 @@ $('nextwk').onclick=()=>advance(1);
         if(older&&res&&res.error){skipped++;continue}
         kept.push([fn,args]);
       }
-      SAVE={v:2,engine:ENGINE,seed:saved.seed,name:saved.name||'DEFY',region:saved.region||'usa',log:kept};
+      SAVE={v:2,engine:ENGINE,seed:saved.seed,name:saved.name||'DEFY',region:saved.region||'usa',zero:!!saved.zero,log:kept};
       persist();
       if(older){try{localStorage.removeItem(OLD_SAVE_KEY)}catch(e){}}
       if(older)NOTICE=`Your save from an older version was carried over. ${kept.length} of your actions were replayed on the new engine${skipped?` and ${skipped} that can't happen any more ${skipped===1?'was':'were'} skipped`:''}. Fights and money were re-simulated with the new balance, so some results will differ from what you remember.`;
