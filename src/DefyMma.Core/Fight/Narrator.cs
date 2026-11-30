@@ -98,6 +98,24 @@ namespace DefyMma.Core.Fight
                         ? Pick($"{A} somehow survives! Unbelievable heart!", $"{A} fights the hands and escapes! How did they get out of that?")
                         : Pick($"{A} defends and pops free.", $"{A} is too slippery, no danger.", $"{A} pulls out of the {e.Detail}.");
 
+                case EventKind.Wobbled:
+                    return Pick($"{D}'s knees dip for a second after that {Hand(c[e.Actor].Fighter, e.Detail)}!", $"{A} wobbles {D}! {D} shakes it off.", $"That {Hand(c[e.Actor].Fighter, e.Detail)} stiffened {D}'s legs for a moment.");
+                case EventKind.Cut:
+                    return Pick($"{D} is CUT! The {Hand(c[e.Actor].Fighter, e.Detail)} opened something up.", $"Blood! {A}'s {Hand(c[e.Actor].Fighter, e.Detail)} has split {D} open.", $"{D} is bleeding now, a cut over the eye.");
+                case EventKind.DoctorCheck:
+                    return Pick($"The doctor is in {A}'s corner taking a long look at that cut...", $"The cage-side doctor is called in to check {A}'s cut.");
+                case EventKind.Scramble:
+                    return e.Detail == "won"
+                        ? Pick($"Wild scramble on the mat! {A} wins it.", $"They scramble for position and {A} comes out on top!")
+                        : Pick($"{A} explodes into a scramble, but {D} rides it out and stays on top.", $"Frantic scramble! {D} keeps the position.", $"{A} nearly gets out, {D} holds on.");
+                case EventKind.SavedByBell:
+                    return e.Detail == "final"
+                        ? $"{A} hangs on to the final horn! Survived!"
+                        : Pick($"SAVED BY THE BELL! {A} was in deep trouble there.", $"The horn rescues {A}! That round couldn't end soon enough.");
+                case EventKind.Comeback:
+                    return Pick($"What a turnaround! {A} was in trouble and now {D} is the one in danger! The crowd is on its feet!", $"{A} storms back! This place is going crazy!", $"Momentum swing! {A} was hurt earlier and now has {D} rocked!");
+                case EventKind.Gassed:
+                    return Pick($"{A}'s hands are dropping. They're breathing hard.", $"{A} is fading. The pace has caught up with them.", $"{A} looks exhausted, mouth open, feet getting heavy.");
                 case EventKind.Lull:
                     return Pick("Both fighters circling, feinting, looking for an opening.",
                                 $"{A} stalks forward, {D} on the outside.",
@@ -113,7 +131,7 @@ namespace DefyMma.Core.Fight
                     switch (result.Method)
                     {
                         case FinishMethod.KO: return $"IT'S ALL OVER! {W} knocks {L} out cold with {An(result.Detail)}!";
-                        case FinishMethod.TKO: return $"The referee waves it off! {W} wins by TKO, {result.Detail}!";
+                        case FinishMethod.TKO: return result.Detail == "doctor stoppage" ? $"The doctor has seen enough! The cut ends it, {W} wins by TKO!" : $"The referee waves it off! {W} wins by TKO, {result.Detail}!";
                         case FinishMethod.Submission: return $"{L} TAPS! {W} wins by {result.Detail}!";
                         default: return $"After {rounds} rounds, it goes to the judges... {W} wins by {result.MethodText.ToLower()}!";
                     }

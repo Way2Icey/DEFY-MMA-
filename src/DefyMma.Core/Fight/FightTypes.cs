@@ -19,6 +19,7 @@ namespace DefyMma.Core.Fight
         PositionAdvanced, Sweep, StoodUp, RefereeStandUp,
         SubmissionAttempt, SubmissionLocked, SubmissionEscaped,
         Lull, CornerAdvice, Scorecards,
+        Wobbled, Cut, DoctorCheck, Scramble, SavedByBell, Comeback, Gassed,
     }
 
     public enum FinishMethod { KO, TKO, Submission, Decision, Draw }
@@ -227,6 +228,15 @@ namespace DefyMma.Core.Fight
         public double HeadDamage, BodyDamage, LegDamage;
         /// <summary>Ticks left of being hurt. 0 means fine.</summary>
         public int HurtTicks;
+        /// <summary>The current hurt is only a wobble: it clears without a "recovered" call.</summary>
+        public bool Wobble;
+        /// <summary>How bad a cut is, 0 for none. The doctor looks at it between rounds.</summary>
+        public double Cut;
+        /// <summary>Times this fighter was hurt or dropped in this fight.</summary>
+        public int Troubles;
+        public bool GassedCalled, ComebackCalled;
+        /// <summary>Tick of the round when a sub was last locked on this fighter, -99 for none.</summary>
+        public int LockedTick = -99;
         public FightStats Round = new FightStats();
         public FightStats Total = new FightStats();
         public readonly List<FightStats> Rounds = new List<FightStats>();

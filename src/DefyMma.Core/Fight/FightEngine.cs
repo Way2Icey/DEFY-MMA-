@@ -145,7 +145,30 @@ namespace DefyMma.Core.Fight
 
         private void EndRound()
         {
+            for (int k = 0; k < 2; k++)
+            {
+                var c = _c[k];
+                if ((c.IsHurt && !c.Wobble) || c.LockedTick >= TicksPerRound - 3)
+                {
+                    _clock = 0;
+                    Emit(EventKind.SavedByBell, k, 2, Round >= _opt.Rounds ? "final" : "");
+                    break;
+                }
+            }
             Emit(EventKind.RoundEnd, -1, 1);
+            if (Round < _opt.Rounds)
+                for (int k = 0; k < 2; k++)
+                {
+                    var c = _c[k];
+                    if (c.Cut < 45) continue;
+                    Emit(EventKind.DoctorCheck, k, 2);
+                    if (_rng.Chance(Math.Min(0.55, (c.Cut - 45) / 70.0)))
+                    {
+                        _clock = 0;
+                        Stop(1 - k, FinishMethod.TKO, "doctor stoppage");
+                        return;
+                    }
+                }
             foreach (var c in _c)
             {
                 c.Rounds.Add(c.Round);
@@ -175,6 +198,9 @@ namespace DefyMma.Core.Fight
                 c.HeadDamage *= 0.92 - c.A.Recovery / 1000.0;
                 c.LegDamage *= 0.95;
                 c.HurtTicks = 0;
+                c.Wobble = false;
+                c.LockedTick = -99;
+                c.Cut *= 0.8; // the cutman goes to work
             }
             for (int i = 0; i < 2; i++) GiveCornerAdvice(i, scores);
         }
@@ -338,7 +364,13 @@ namespace DefyMma.Core.Fight
                 if (c.HurtTicks > 0)
                 {
                     c.HurtTicks--;
-                    if (c.HurtTicks == 0) Emit(EventKind.Recovered, Array.IndexOf(_c, c), 1);
+                    if (c.HurtTicks == 0 && !c.Wobble) Emit(EventKind.Recovered, Array.IndexOf(_c, c), 1);
+                    if (c.HurtTicks == 0) c.Wobble = false;
+                }
+                if (!c.GassedCalled && c.Stamina < 18)
+                {
+                    c.GassedCalled = true;
+                    Emit(EventKind.Gassed, Array.IndexOf(_c, c), 1);
                 }
             }
             if (Position == Position.Ground && TopIndex >= 0) _c[TopIndex].Round.ControlSeconds += SecondsPerTick;
@@ -433,7 +465,7 @@ namespace DefyMma.Core.Fight
             for (int n = 0; n < max && !IsOver && Position == Position.Distance; n++)
             {
                 ResolveStrike(i, PickDistanceStrike(me), false);
-                if (!_rng.Chance(0.3 + me.A.Boxing / 250.0 + (_c[1 - i].IsHurt ? 0.25 : 0))) break;
+                if (!_rng.Chance((0.3 + me.A.Boxing / 250.0 + (_c[1 - i].IsHurt ? 0.25 : 0)) * (0.4 + 0.6 * me.Gas))) break;
             }
         }
 
@@ -547,19 +579,35 @@ namespace DefyMma.Core.Fight
             }
         }
 
+        /// <summary>How much more (or less) a fighter's shots hurt than an average puncher's. Heavy hands scale fast.</summary>
+        internal static double PunchFactor(int power) => Math.Max(0.3, Math.Min(2.4, Math.Pow(power / 68.0, 2.2)));
+
+        /// <summary>How easily a fighter goes out: chin, damage taken tonight, and how tired they are.</summary>
+        private double Vulnerability(Corner c) =>
+            Math.Max(0.4, 1.55 - c.A.Chin / 90.0) * (1 + c.HeadDamage / 110.0) * (1 + (1 - c.Gas) * 1.1) * (c.IsHurt && !c.Wobble ? 1.8 : c.IsHurt ? 1.3 : 1.0);
+
         private void HeadTrauma(int i, Strike s, double dmg)
         {
             if (IsOver) return;
             var me = _c[i];
             var opp = _c[1 - i];
             var d = opp.A;
-            double vulnerability = (1.5 - d.Chin / 100.0) * (1 + opp.HeadDamage / 110.0) * (opp.IsHurt ? 1.8 : 1.0);
+            double pf = PunchFactor(me.A.Power);
+            double vulnerability = Vulnerability(opp);
             bool onGround = Position == Position.Ground;
 
-            // Already hurt and taking more: the referee may step in.
-            if (opp.IsHurt)
+            // Cuts: elbows and heavy shots open them, more shots make them worse.
+            if (opp.Cut > 0) opp.Cut += dmg * 0.5;
+            else if (dmg >= 5 && _rng.Chance(0.007 * (dmg - 4) * (s.Name.Contains("elbow") ? 4 : 1)))
             {
-                double tko = (0.02 + dmg * 0.007 + opp.HeadDamage / 700.0 - d.Heart / 1500.0) * (onGround ? 1.5 : 1.0);
+                opp.Cut = _rng.Range(12.0, 24.0);
+                Emit(EventKind.Cut, i, 1, s.Name);
+            }
+
+            // Already hurt and taking more: the referee may step in.
+            if (opp.IsHurt && !opp.Wobble)
+            {
+                double tko = (TkoBase + dmg * 0.007 + opp.HeadDamage / 700.0 - d.Heart / 1500.0) * (onGround ? 1.5 : 1.0) * (0.6 + 0.4 * pf);
                 if (_rng.Chance(tko))
                 {
                     Stop(i, FinishMethod.TKO, onGround ? "ground and pound" : "punches");
@@ -567,17 +615,19 @@ namespace DefyMma.Core.Fight
                 }
             }
 
-            if (!onGround && _rng.Chance(Math.Max(0, dmg - 4.5) * 0.012 * vulnerability))
+            if (!onGround && _rng.Chance(Math.Max(0, dmg - 4.5) * KnockdownRate * vulnerability * pf))
             {
                 me.Round.Knockdowns++;
                 Emit(EventKind.Knockdown, i, 2, s.Name, dmg);
-                double ko = 0.22 + (dmg - 6) * 0.04 + opp.HeadDamage / 250.0 - d.Chin / 400.0;
+                Trouble(i);
+                double ko = 0.18 + (dmg - 6) * 0.04 + opp.HeadDamage / 250.0 - d.Chin / 400.0 + (pf - 1) * 0.15;
                 if (_rng.Chance(ko))
                 {
                     Stop(i, FinishMethod.KO, Narrator.Hand(me.Fighter, s.Name));
                     return;
                 }
                 opp.HurtTicks = 3 + _rng.Range(0, 3);
+                opp.Wobble = false;
                 if (_rng.Chance(0.45 + me.Plan.Grappling * 0.3))
                 {
                     Position = Position.Ground;
@@ -589,26 +639,52 @@ namespace DefyMma.Core.Fight
                 return;
             }
 
-            if (!opp.IsHurt && _rng.Chance(Math.Max(0, dmg - 3.5) * 0.016 * vulnerability))
+            if ((!opp.IsHurt || opp.Wobble) && _rng.Chance(Math.Max(0, dmg - 3.5) * HurtRate * vulnerability * pf))
             {
                 opp.HurtTicks = 2 + _rng.Range(0, 3) + (d.Recovery < 40 ? 1 : 0);
+                opp.Wobble = false;
                 Emit(EventKind.Hurt, i, 2, s.Name, dmg);
+                Trouble(i);
             }
-            else if (opp.IsHurt)
+            else if (!opp.IsHurt && dmg >= 5 && _rng.Chance(0.06 * vulnerability * pf))
+            {
+                opp.HurtTicks = 1;
+                opp.Wobble = true;
+                Emit(EventKind.Wobbled, i, 1, s.Name, dmg);
+            }
+            else if (opp.IsHurt && !opp.Wobble)
             {
                 opp.HurtTicks++;
             }
         }
 
+        /// <summary>Corner i just hurt or dropped the other one. A fighter who was in trouble first and turns it around gets the comeback call.</summary>
+        private void Trouble(int i)
+        {
+            var me = _c[i];
+            var opp = _c[1 - i];
+            if (me.Troubles > 0 && opp.Troubles == 0 && !me.ComebackCalled)
+            {
+                me.ComebackCalled = true;
+                Emit(EventKind.Comeback, i, 2);
+            }
+            opp.Troubles++;
+        }
+
+        // Tuned so a 3-round fight between two average pros finishes about half the time, like the UFC.
+        internal const double KnockdownRate = 0.010, HurtRate = 0.013, TkoBase = 0.02;
+
         private void BodyTrauma(int i, Strike s, double dmg)
         {
             var opp = _c[1 - i];
-            if (opp.IsHurt || dmg < 5 || opp.BodyDamage < 25) return;
+            if ((opp.IsHurt && !opp.Wobble) || dmg < 5 || opp.BodyDamage < 25) return;
             if (_rng.Chance((dmg - 4) * 0.02 * (1.4 - opp.A.Heart / 100.0)))
             {
                 opp.HurtTicks = 2 + _rng.Range(0, 2);
+                opp.Wobble = false;
                 Drain(opp, 10);
                 Emit(EventKind.Hurt, i, 2, "body");
+                Trouble(i);
                 if (_rng.Chance(0.12)) Stop(i, FinishMethod.TKO, s.Name);
             }
         }
@@ -692,7 +768,7 @@ namespace DefyMma.Core.Fight
 
             double strike = 0.5 + me.Plan.Striking * 0.3 + me.A.Power / 200.0 + (opp.IsHurt ? 1.2 : 0);
             double advance = gp >= GroundPosition.Mount ? (gp == GroundPosition.Mount ? 0.1 : 0) : me.A.TopControl / 100.0 * 0.55;
-            double sub = SubBonusTop(gp) < -0.5 ? 0 : me.A.Submissions / 100.0 * 0.16 * (gp >= GroundPosition.Mount ? 1.8 : 1.0);
+            double sub = SubBonusTop(gp) < -0.5 ? 0 : SubDrive(me.A.Submissions) * 0.112 * (gp >= GroundPosition.Mount ? 1.8 : 1.0);
             double hold = 0.35;
 
             switch (_rng.Weighted(new[] { strike, advance, sub, hold }))
@@ -741,7 +817,7 @@ namespace DefyMma.Core.Fight
 
             double getUp = 0.6 * (me.Plan.Striking >= me.Plan.Grappling ? 1.3 : 0.7);
             double sweep = me.A.Scrambles / 100.0 * 0.5;
-            double sub = gp == GroundPosition.Guard ? me.A.Submissions / 100.0 * 0.25 : 0;
+            double sub = gp == GroundPosition.Guard ? SubDrive(me.A.Submissions) * 0.175 : 0;
 
             switch (_rng.Weighted(new[] { getUp, sweep, sub }))
             {
@@ -755,6 +831,7 @@ namespace DefyMma.Core.Fight
                         Emit(EventKind.StoodUp, j, 1);
                         if (_rng.Chance(0.3)) { Position = Position.Clinch; TopIndex = -1; } else SetDistance();
                     }
+                    else if (_rng.Chance(0.08)) Emit(EventKind.Scramble, j, 1, "held");
                     break;
                 }
                 case 1:
@@ -767,6 +844,7 @@ namespace DefyMma.Core.Fight
                         TopIndex = j;
                         GroundPosition = _rng.Chance(0.4) ? GroundPosition.HalfGuard : GroundPosition.Guard;
                         _groundStall = 0;
+                        if (_rng.Chance(0.35)) Emit(EventKind.Scramble, j, 1, "won");
                         Emit(EventKind.Sweep, j, 1);
                     }
                     break;
@@ -776,6 +854,10 @@ namespace DefyMma.Core.Fight
                     break;
             }
         }
+
+        /// <summary>How often a fighter hunts subs: specialists chain them, everyone else mostly holds position.</summary>
+        internal static double SubDrive(int subs) => Math.Max(0.15, Math.Min(2.4, Math.Pow(subs / 70.0, 2.4)));
+        internal const double LockBase = 0.16, SubSpecialist = 150;
 
         private static double SubBonusTop(GroundPosition gp)
         {
@@ -809,7 +891,8 @@ namespace DefyMma.Core.Fight
             Drain(opp, 1.5);
 
             double skillGap = me.A.Submissions - opp.A.SubmissionDefense;
-            double lockP = 0.13 + skillGap / 160.0 + bonus + (me.Gas - opp.Gas) * 0.3 + (opp.IsHurt ? 0.15 : 0);
+            double spec = Math.Max(0, me.A.Submissions - 70) / SubSpecialist;
+            double lockP = LockBase + skillGap / 160.0 + spec + bonus + (me.Gas - opp.Gas) * 0.3 + (opp.IsHurt ? 0.15 : 0);
             lockP = Math.Max(0.03, Math.Min(0.8, lockP));
             Emit(EventKind.SubmissionAttempt, i, 1, name);
 
@@ -820,7 +903,8 @@ namespace DefyMma.Core.Fight
             }
 
             Emit(EventKind.SubmissionLocked, i, 2, name);
-            double tapP = 0.36 + skillGap / 180.0 + (1 - opp.Gas) * 0.5 - opp.A.Heart / 500.0 + bonus;
+            opp.LockedTick = _tick;
+            double tapP = 0.36 + spec + skillGap / 180.0 + (1 - opp.Gas) * 0.5 - opp.A.Heart / 500.0 + bonus;
             if (_rng.Chance(Math.Max(0.1, Math.Min(0.9, tapP))))
             {
                 Stop(i, FinishMethod.Submission, name);

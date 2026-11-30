@@ -65,6 +65,10 @@ namespace DefyMma.Core.Fight
                     case EventKind.SubmissionAttempt: m += sign * 8; break;
                     case EventKind.SubmissionLocked: m += sign * 30; break;
                     case EventKind.SubmissionEscaped: m += sign * (e.Importance >= 2 ? 30 : 10); break;
+                    case EventKind.Wobbled: m += sign * 12; break;
+                    case EventKind.Cut: m += sign * 8; break;
+                    case EventKind.Comeback: m += sign * 15; break;
+                    case EventKind.Scramble: m += e.Detail == "won" ? sign * 6 : 0; break;
                     case EventKind.RoundStart: m *= 0.5; break;
                 }
                 m = Math.Max(-100, Math.Min(100, m));
@@ -86,6 +90,8 @@ namespace DefyMma.Core.Fight
                     EventKind.SubmissionLocked => "submission",
                     EventKind.SubmissionEscaped when e.Importance >= 2 => "submission",
                     EventKind.TakedownLanded when e.Detail == "slam" => "takedown",
+                    EventKind.SavedByBell => "bell",
+                    EventKind.Comeback => "comeback",
                     EventKind.FightEnd => "finish",
                     _ => null,
                 };
