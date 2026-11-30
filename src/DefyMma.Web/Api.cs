@@ -732,10 +732,26 @@ namespace DefyMma.Web
 
         private static object Ev(FightEvent x) => new { r = x.Round, t = x.SecondsLeft, k = x.Kind.ToString(), a = x.Actor, i = x.Importance, d = x.Detail, x = x.Text, s = x.State, p = x.Pos, st = x.Stats };
 
-        private static object Tape(Fighter f) => new
+        /// <summary>A fighter's record as it stood before (or right after) a given fight, so a replay doesn't give the result away.</summary>
+        private static string RecordAt(Fighter f, string eventName, string oppId, bool after)
         {
-            f.Id, first = f.FirstName, last = f.LastName, nick = f.Nickname, rec = f.Record.ToString(), f.Age, h = f.HeightCm, reach = f.ReachCm,
-            stance = f.Stance.ToString(), style = f.Style, home = f.Hometown, f.Hype, rank = W.WorldRank(f), champ = W.IsChampion(f),
+            int i = f.Fights.FindLastIndex(x => x.Event == eventName && x.OpponentId == oppId);
+            if (i < 0) return f.Record.ToString();
+            int w = f.Record.Wins, l = f.Record.Losses, d = f.Record.Draws;
+            for (int k = after ? i + 1 : i; k < f.Fights.Count; k++)
+            {
+                var r = f.Fights[k].Result;
+                if (r == "W") w--; else if (r == "L") l--; else d--;
+            }
+            return d > 0 ? $"{w}-{l}-{d}" : $"{w}-{l}";
+        }
+
+        private static object Tape(Fighter f, FightNight? e = null, Fighter? opp = null, bool title = false) => new
+        {
+            f.Id, first = f.FirstName, last = f.LastName, nick = f.Nickname,
+            rec = e == null ? f.Record.ToString() : RecordAt(f, e.Name, opp!.Id, false),
+            recAfter = e == null ? null : RecordAt(f, e.Name, opp!.Id, true), f.Age, h = f.HeightCm, reach = f.ReachCm,
+            stance = f.Stance.ToString(), style = f.Style, home = f.Hometown, f.Hype, rank = W.WorldRank(f), champ = W.IsChampion(f) && !title,
             ovr = new[] { f.Attributes.StrikingOverall, f.Attributes.GrapplingOverall, f.Attributes.PhysicalOverall, f.Attributes.MentalOverall },
         };
 
@@ -763,7 +779,7 @@ namespace DefyMma.Web
             var rs = Enumerable.Range(0, Math.Min(b.RoundsA.Count, b.RoundsB.Count)).Select(r => new[] { b.RoundsA[r], b.RoundsB[r] }.Select(st => new[] { st.SigLanded, st.SigAttempted, st.Takedowns, st.TakedownAttempts, st.ControlSeconds }).ToList()).ToList();
             return new
             {
-                a = Tape(a), b = Tape(c), rounds = b.Rounds, ev = b.Log.Select(Ev).ToList(), res = ResultOut(b.Result), live = false, rs,
+                a = Tape(a, e, c, b.TitleFight || b.Interim), b = Tape(c, e, a, b.TitleFight || b.Interim), rounds = b.Rounds, ev = b.Log.Select(Ev).ToList(), res = ResultOut(b.Result), live = false, rs,
                 stamped = b.Log.Count > 0 && b.Log[^1].State != null, title = b.TitleFight, interim = b.Interim, index = boutIndex, segment = b.Segment.ToString(), eventName = e.Name,
                 weighIn = b.WeighA == null || b.WeighB == null ? null : new[] { WeighOut(a, b.WeighA), WeighOut(c, b.WeighB) },
                 mo = d.Momentum, crowd = d.Crowd, excitement = d.Excitement, swings = d.Swings,
