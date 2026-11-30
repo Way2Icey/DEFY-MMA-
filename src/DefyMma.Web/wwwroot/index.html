@@ -745,7 +745,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='sim-5';
+const ENGINE='sim-6';
 // Saves carry forward across updates: an older save's actions are replayed on the new engine.
 // Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
 const MIGRATIONS={
@@ -1562,7 +1562,7 @@ function vPro(id){
       </section>`:''}
       ${f.wants.length?`<section class="card"><h2>What they want</h2>${f.wants.map(w=>`<p style="margin:0">${esc(w)}</p>`).join('')}</section>`:''}
       ${f.arcs.length||f.calledOut?`<section class="card"><h2>Storylines</h2>${f.calledOut?`<p style="margin:0">Has called out <b>${esc(f.calledOut)}</b>.</p>`:''}${f.arcs.map(a=>arcCard(a)).join('')}</section>`:''}
-      <section class="card"><h2>Fight history</h2>${f.fights.length?`<div class="tbl"><table><tbody>${f.fights.map(x=>`<tr><td class="l"><span class="pill ${x.result==='W'?'gold':x.result==='L'?'bad':''}">${esc(x.result)}</span></td><td class="l">${x.opponentId?`<button class="link" data-pro="${esc(x.opponentId)}">${esc(x.opponent)}</button>`:esc(x.opponent)}</td><td class="l" style="white-space:normal">${esc(x.method)}, R${x.round}${x.title?' · Title':''}${x.upset?' · Upset':''}</td><td class="l muted small">${esc(x.event)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small" style="margin:0">No fights in this save yet. The record above is from before the game started.</p>'}</section>
+      <section class="card"><h2>Fight history</h2>${f.mismatches>=2?`<p class="small ${f.mismatches>=3?'neg-n':'muted'}" style="margin:0 0 8px">${f.mismatches>=3?`${f.mismatches} mismatches in a row. The press is calling it out, the hype has stalled, and ${esc(f.row.lastName)} wants a real test.`:`Last ${f.mismatches} wins were mismatches. One more and the press will start asking questions. Beat a top-5 fighter for a statement win.`}</p>`:''}${f.fights.length?`<div class="tbl"><table><tbody>${f.fights.map(x=>`<tr><td class="l"><span class="pill ${x.result==='W'?'gold':x.result==='L'?'bad':''}">${esc(x.result)}</span></td><td class="l">${x.opponentId?`<button class="link" data-pro="${esc(x.opponentId)}">${esc(x.opponent)}</button>`:esc(x.opponent)}</td><td class="l" style="white-space:normal">${esc(x.method)}, R${x.round}${x.title?' · Title':''}${x.upset?' · Upset':''}${x.statement?' · Statement win':''}</td><td class="l muted small">${esc(x.event)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="muted small" style="margin:0">No fights in this save yet. The record above is from before the game started.</p>'}</section>
       <section class="card"><h2>Exhibition</h2><p class="muted small" style="margin:0">Run a live fight against anyone on your roster. It doesn't count and changes nothing.</p>
         <div class="row"><select id="exo" aria-label="Opponent">${roster.map(x=>`<option value="${esc(x.id)}" ${x.weightClass===r.weightClass?'':''}>${esc(x.name)} (${esc(wcName(x.weightClass))}, ${x.ovr})</option>`).sort((a,b)=>a.includes(wcName(r.weightClass))?-1:1).join('')}</select><button id="exb">Fight</button></div></section>
     </div>

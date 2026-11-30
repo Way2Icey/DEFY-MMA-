@@ -171,6 +171,8 @@ namespace DefyMma.Core.Fighters
         public bool Finish { get; set; }
         /// <summary>True if this fighter was the big underdog going in.</summary>
         public bool Upset { get; set; }
+        /// <summary>True if they beat a top-5 ranked fighter from below.</summary>
+        public bool Statement { get; set; }
         /// <summary>True if it headlined the card.</summary>
         public bool MainEvent { get; set; }
         /// <summary>The opponent's overall on the night, so a win over somebody counts for more than a win over nobody. 0 if unknown.</summary>
