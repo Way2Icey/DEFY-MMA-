@@ -1799,7 +1799,7 @@ function vEvent(){
   app.querySelectorAll('[data-rd]').forEach(x=>x.onclick=()=>{const [i,v]=x.dataset.rd.split('|');cardEdit('SetBoutRounds',+i,+v)});
   app.querySelectorAll('[data-tt]').forEach(x=>x.onclick=()=>{const [i,v]=x.dataset.tt.split('|');cardEdit('SetBoutTitle',+i,+v)});
   app.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{const i=+x.dataset.rm;if(sureRemove!==i){sureRemove=i;rerender();return}sureRemove=null;cardEdit('RemoveBout',i)});
-  app.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.offer.split('|');fanSkip=0;propose(x,y,false)});
+  app.querySelectorAll('[data-offer]').forEach(b=>b.onclick=()=>{const [x,y]=b.dataset.offer.split('|');fanSkip=0;const R=call('Roster');propose(x,y,champBout(R.find(f=>f.id===x),R.find(f=>f.id===y)))});
   if($('fannext'))$('fannext').onclick=()=>{fanSkip++;rerender()};
   if($('bbopen'))$('bbopen').onclick=()=>{bbOpen=true;rerender();const f=$('pk-ba');if(f)f.focus()};
   wireBuilder();wirePending();
@@ -1812,11 +1812,13 @@ function fanPick(wants){
   return `<section class="card fanwant"><div class="between"><h2>The fight the fans want</h2>${dd('fanWc','Class',[['','Any class'],...WC.map(w=>[w,wcName(w)])],'')}</div>
     <div class="fw"><button class="fw-c ra" data-pro="${esc(x.a.id)}"><b>${esc(x.a.name)}</b><span>${esc(x.a.record)} &middot; OVR ${x.a.ovr}</span></button><span class="fw-vs">VS</span><button class="fw-c ba" data-pro="${esc(x.b.id)}"><b>${esc(x.b.name)}</b><span>${esc(x.b.record)} &middot; OVR ${x.b.ovr}</span></button></div>
     ${fanBar(x.fans)}
-    <div class="row">${x.ready?`<button class="primary" data-offer="${esc(x.a.id)}|${esc(x.b.id)}">Offer this fight</button>`:`<span class="muted small">Both ready ${esc(x.readyLabel)}</span>`}${list.length>1?`<button id="fannext">Show another (${i+1} of ${list.length})</button>`:''}</div>
+    <div class="row">${x.ready?`<button class="primary" data-offer="${esc(x.a.id)}|${esc(x.b.id)}">${champBout(x.a,x.b)?'Offer this title fight':'Offer this fight'}</button>`:`<span class="muted small">Both ready ${esc(x.readyLabel)}</span>`}${list.length>1?`<button id="fannext">Show another (${i+1} of ${list.length})</button>`:''}</div>
   </section>`;
 }
 function fanBar(fi){return `<div class="fanbar"><div class="meter ${fi.score>=80?'gold':fi.score>=60?'red':''}"><i style="width:${fi.score}%"></i></div><b class="money">${fi.score}</b></div><div class="reasons">${esc(fi.label)}${fi.reasons.length?' &middot; '+esc(fi.reasons.join(', ')):''}</div>`}
-let bb={a:'',b:'',title:false},bbOpen=false;
+let bb={a:'',b:'',title:false,pair:''},bbOpen=false;
+// A bout with one of your champions is a title fight unless you say otherwise.
+function champBout(a,b){const own=new Set(S.belts||[]);return [a,b].some(f=>f&&f.champion&&f.mine&&own.has(f.weightClass))}
 function cornerCard(f,side){
   if(!f)return `<div class="cc-empty muted small">Nobody available</div>`;
   return `<div class="cc-info"><div class="cc-top"><span class="cc-rec">${esc(f.record)}</span><span class="cc-ovr">OVR <b>${f.ovr}</b></span></div><div class="small">${esc(f.styleText||f.style)}</div>
@@ -1835,6 +1837,7 @@ function boutBuilder(){
   const B0=opp.find(f=>f.id===bb.b);
   const owned=new Set(S.belts||[]);
   const canTitle=A0&&owned.has(A0.weightClass);
+  const pair=bb.a+'|'+bb.b;if(pair!==bb.pair){bb.pair=pair;bb.title=!!(canTitle&&champBout(A0,B0))}
   return `<div class="builder"><div class="between"><h3>New bout</h3><button id="bbx" aria-label="Close the bout builder">Close</button></div>
     ${r.length<2?'<p class="muted small" style="margin:0">You need two fighters cleared to fight in the same class.</p>':''}
     <div class="corners">
