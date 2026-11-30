@@ -44,7 +44,8 @@ namespace DefyMma.Tests
             var w = NewWorld();
             var r = w.WorldRankings(WeightClass.Lightweight);
             Assert.True(r.Take(15).Select(f => w.EmployerOf(f)?.Id ?? "fa").Distinct().Count() >= 2);
-            Assert.True(r.Zip(r.Skip(1), (a, b) => a.Elo >= b.Elo).All(x => x));
+            var rest = r.Where(f => !w.IsChampion(f)).ToList();
+            Assert.True(rest.Zip(rest.Skip(1), (a, b) => w.RankScore(a) >= w.RankScore(b)).All(x => x));
             Assert.Equal(15, w.PoundForPound(15).Count);
         }
 

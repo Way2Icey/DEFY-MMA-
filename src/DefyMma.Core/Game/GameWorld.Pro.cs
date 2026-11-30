@@ -229,7 +229,7 @@ namespace DefyMma.Core.Game
         public IEnumerable<Fighter> Roster(Promotion p) => p.Contracts.Select(c => FighterById(c.FighterId)!);
 
         public List<Fighter> Rankings(Promotion p, WeightClass wc) =>
-            Roster(p).Where(f => f.WeightClass == wc).OrderByDescending(f => f.Elo).ToList();
+            Roster(p).Where(f => f.WeightClass == wc).OrderByDescending(RankScore).ToList();
 
         public bool IsChampion(Fighter f) => Promotions.Any(p => p.Champions.TryGetValue(f.WeightClass, out var id) && id == f.Id);
 

@@ -49,7 +49,7 @@ namespace DefyMma.Core.Game
             if (_worldRankWeek != Week) { _worldRankCache.Clear(); _worldRankWeek = Week; }
             if (_worldRankCache.TryGetValue(wc, out var hit)) return new List<Fighter>(hit);
             var list = Pros.Where(f => f.WeightClass == wc && f.Record.Wins + f.Record.Losses + f.Record.Draws >= 3
-                             && (ContractOf(f.Id) != null || (f.LastFightWeek >= 0 && Week - f.LastFightWeek < 52)))
+                             && IdleWeeks(f) < 78 && (ContractOf(f.Id) != null || (f.LastFightWeek >= 0 && Week - f.LastFightWeek < 52)))
                 .OrderByDescending(RankScore).ToList();
             // A champion is never ranked below someone from their own promotion: they hold the belt over all of them.
             foreach (var p in Promotions)
@@ -65,16 +65,52 @@ namespace DefyMma.Core.Game
         }
 
         /// <summary>
-        /// World ranking score: Elo, pulled toward the strength of the people they've beaten lately.
-        /// Running up wins against a closed roster of journeymen no longer climbs the world list.
+        /// Ranking score, built the way real rankings are: who you are (Elo, pulled toward the strength of
+        /// recent opponents), what you've done lately (recent wins and losses, newest counting most, extra for
+        /// beating someone better), the run you're on (win streaks climb, losing skids drop), an unbeaten
+        /// record, and whether you're still active. A 6-0 prospect on a tear now passes a 4-4 veteran.
         /// </summary>
         public double RankScore(Fighter f)
         {
-            var recent = f.Fights.Skip(Math.Max(0, f.Fights.Count - 6)).Select(x => FighterById(x.OpponentId)).Where(x => x != null).ToList();
-            if (recent.Count == 0) return f.Elo;
-            double opp = recent.Average(x => x!.Elo);
-            return f.Elo * 0.6 + opp * 0.4;
+            var fights = f.Fights;
+            var recent = fights.Skip(Math.Max(0, fights.Count - 6)).Select(x => FighterById(x.OpponentId)).Where(x => x != null).ToList();
+            double score = recent.Count == 0 ? f.Elo : f.Elo * 0.7 + recent.Average(x => x!.Elo) * 0.3;
+
+            double[] weight = { 1.0, 0.8, 0.6, 0.45, 0.3 };
+            for (int i = 0; i < Math.Min(5, fights.Count); i++)
+            {
+                var pf = fights[fights.Count - 1 - i];
+                if (pf.Result == "W")
+                {
+                    double over = 0;
+                    var opp = FighterById(pf.OpponentId);
+                    if (opp != null) over = Math.Max(0, Math.Min(30, (opp.Elo - f.Elo) * 0.1));
+                    score += weight[i] * (22 + over + (pf.Statement ? 15 : 0));
+                }
+                else if (pf.Result == "L") score -= weight[i] * 26;
+            }
+
+            int streak = 0; char last = ' ';
+            for (int i = fights.Count - 1; i >= 0; i--)
+            {
+                char r = fights[i].Result.Length > 0 ? fights[i].Result[0] : 'D';
+                if (r == 'D') break;
+                if (last == ' ') last = r; else if (r != last) break;
+                streak++;
+            }
+            if (last == 'W') score += Math.Min(streak, 8) * 5;
+            if (last == 'L' && streak >= 2) score -= (streak - 1) * 15;
+
+            if (f.Record.Losses == 0 && f.Record.Wins >= 5) score += 15;
+            if (IsChampion(f)) score += 25;
+
+            int idle = IdleWeeks(f);
+            if (idle > 26) score -= Math.Min(120, (idle - 26) * 2);
+            return score;
         }
+
+        /// <summary>Weeks since their last fight; a fighter who hasn't fought since the world began counts from week 0.</summary>
+        public int IdleWeeks(Fighter f) => f.LastFightWeek < 0 ? Week : Week - f.LastFightWeek;
 
         /// <summary>World rank from 1, or 0 if unranked (outside the top 15).</summary>
         public int WorldRank(Fighter f)

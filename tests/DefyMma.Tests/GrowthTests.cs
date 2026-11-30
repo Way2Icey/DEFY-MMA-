@@ -269,5 +269,20 @@ namespace DefyMma.Tests
                 }
             Assert.True(checkedChamps > 0);
         }
+
+        [Fact]
+        public void AnUnbeatenRunOutranksALosingVeteranAtTheSameElo()
+        {
+            var w = World(7);
+            var pair = w.Pros.Where(f => !w.IsChampion(f)).GroupBy(f => f.WeightClass).First(g => g.Count() >= 2).Take(2).ToList();
+            Fighter kid = pair[0], vet = pair[1];
+            kid.Elo = vet.Elo = 1700;
+            kid.Fights.Clear(); vet.Fights.Clear();
+            kid.Record = new DefyMma.Core.Fighters.Record { Wins = 6 }; vet.Record = new DefyMma.Core.Fighters.Record { Wins = 4, Losses = 4 };
+            for (int i = 0; i < 6; i++) kid.Fights.Add(new ProFight { Week = w.Week, Result = "W" });
+            foreach (var r in "WLWLLWLL") vet.Fights.Add(new ProFight { Week = w.Week, Result = r.ToString() });
+            kid.LastFightWeek = vet.LastFightWeek = w.Week;
+            Assert.True(w.RankScore(kid) > w.RankScore(vet) + 60);
+        }
     }
 }
