@@ -438,11 +438,11 @@ details.more-about[open]>summary h2::after{content:" \25B4"}
 .plan>div:first-child{grid-column:1/-1}
 
 /* ---------- polish pass: one consistent look across every screen ---------- */
-:root{--panel:#181b20;--panel2:#1f232a;--line:#2a2f37;--glow:0 1px 0 rgba(255,255,255,.04) inset,0 10px 30px -18px rgba(0,0,0,.8)}
-body{background:radial-gradient(1200px 500px at 50% -200px,#1b1f26 0%,var(--bg) 60%) fixed,var(--bg)}
+:root{--bg:#15181e;--panel:#1e222a;--panel2:#272c35;--line:#333a46;--ink:#f6f3ec;--mute:#aeb5bf;--red:#f03e4d;--blue:#4a92ff;--gold:#ffc94a;--good:#5fd68a;--warn:#ff9d4d;--track:#2b313b;--side:#101318;--glow:0 1px 0 rgba(255,255,255,.05) inset,0 12px 32px -18px rgba(0,0,0,.7)}
+body{background:radial-gradient(900px 420px at 0% -120px,rgba(240,62,77,.16),transparent 70%) fixed,radial-gradient(900px 420px at 100% -120px,rgba(74,146,255,.13),transparent 70%) fixed,var(--bg)}
 main{gap:18px;max-width:1240px;margin:0 auto;padding-bottom:120px}
 .topbar{max-width:none;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.card{background:linear-gradient(180deg,#1b1f25 0%,var(--panel) 120px);box-shadow:var(--glow);border-radius:14px}
+.card{background:linear-gradient(180deg,#232832 0%,var(--panel) 140px);box-shadow:var(--glow);border-radius:14px}
 .card>h2:first-child,.card>.between:first-child>h2,.card>.feedhead h2{position:relative;padding-left:12px}
 .card>h2:first-child::before,.card>.between:first-child>h2::before,.card>.feedhead h2::before{content:"";position:absolute;left:0;top:.18em;bottom:.22em;width:4px;border-radius:2px;background:var(--red)}
 .head{padding-top:2px}
@@ -709,6 +709,23 @@ details.pbp .feed{min-height:0;max-height:480px;padding:4px 0}
 .cb2-match>span:first-child{font-weight:600;color:var(--ink)}
 .cb2-match .edge{background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:999px;padding:2px 9px}
 .cb2-match .edge b{color:var(--ink);font-weight:600}
+/* ---------- brighter HQ ---------- */
+.grid.g12{display:grid;gap:18px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+@media(max-width:900px){.grid.g12{grid-template-columns:minmax(0,1fr)}}
+.tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+@media(max-width:900px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.tile{display:grid;gap:2px;justify-items:start;text-align:left;min-height:0;padding:12px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--glow);position:relative;overflow:hidden}
+.tile::before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--c,var(--line))}
+.tile b{font:400 28px/1 var(--display);letter-spacing:.02em;color:var(--c,var(--ink))}
+.tile span{font:600 11px var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.tile.t-good{--c:var(--good)}.tile.t-warn{--c:var(--warn)}.tile.t-red{--c:var(--red)}.tile.t-gold{--c:var(--gold)}.tile.t-ink{--c:var(--ink)}
+.tile.t-ink::before{background:var(--line)}
+.card.acc-blue>.between:first-child>h2::before{background:var(--blue)!important}
+.card.acc-gold>.between:first-child>h2::before{background:var(--gold)!important}
+.pminis.compact{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+.pminis.compact .pm-who b{font-size:15px;line-height:1.15;overflow-wrap:normal;word-break:normal}
+.pminis.compact .pmini{padding:10px 12px}
+.status .s:first-child b{color:var(--gold)}
 </style>
 </head>
 <body>
@@ -958,14 +975,10 @@ function vHQ(){
   const card=call('GetCard');
   const res=S.hasResults?call('Results'):null;
   const freshSet=new Set(fresh.map(x=>x.week+'|'+x.text));
-  app.innerHTML=head(S.name+' HQ',`Year ${S.year}, week ${S.weekOfYear}. Advance the calendar with Next week at the bottom. Everything runs on the real engine.`)+(NOTICE?`<section class="card notice"><h2>Save updated</h2><p style="margin:0">${esc(NOTICE)}</p></section>`:'')+inboxPanel(true)+firstSteps()+`
-  <div class="grid g21">
-    <section class="card news">
-      <div class="between"><h2>News</h2><button class="link" data-go="news">All news</button></div>
-      <div>${S.news.slice(0,5).map(n=>`<div class="n ${n.important?'imp':''} ${freshSet.has(n.week+'|'+n.text)?'fresh':''}"><time>${esc(n.label)}</time><p>${esc(n.text)}</p></div>`).join('')}</div>${S.news.length>5?`<button class="link more" data-go="news">See all news</button>`:''}
-    </section>
+  app.innerHTML=head(S.name+' HQ',`Year ${S.year}, week ${S.weekOfYear}.`)+(NOTICE?`<section class="card notice"><h2>Save updated</h2><p style="margin:0">${esc(NOTICE)}</p></section>`:'')+inboxPanel(true)+firstSteps()+glance()+`
+  <div class="grid g12">
     <div class="grid" style="align-content:start">
-      <section class="card">
+      <section class="card acc-red">
         <div class="between"><h2>${card.none?'No event booked':esc(card.name)}</h2><button class="link" data-go="event">${card.none?'Book one':'Open card'}</button></div>
         ${card.none?'<p class="muted" style="margin:0">Book a fight night to make money and build your fighters.</p>':`
         <div class="muted small">${esc(card.venue)} &middot; week ${card.week} &middot; ${card.weeksOut} weeks out &middot; ${card.bouts.length} bouts</div>
@@ -975,22 +988,25 @@ function vHQ(){
       ${res&&!res.none?`<section class="card"><div class="between"><h2>${esc(res.name)} results</h2><button class="link" data-go="results">Details</button></div>
         <div class="list">${res.bouts.slice(0,4).map(b=>`<div class="item"><div class="small">${b.cancelled?esc(b.a.lastName+' vs '+b.b.lastName)+': cancelled':b.winner<0?'Draw':`<b>${esc((b.winner===0?b.a:b.b).lastName)}</b> def. ${esc((b.winner===0?b.b:b.a).lastName)}, ${esc(b.method)}`}</div></div>`).join('')}</div>
         ${res.money?`<div class="between"><span class="k">Profit</span><b class="money ${res.money.profit>=0?'pos-n':'neg-n'}">${money(res.money.profit)}</b></div>`:''}</section>`:''}
-      <section class="card"><div class="between"><h2>The promotions</h2><button class="link" data-go="world">All promotions</button></div>
-        <div class="pminis">${S.promotions.filter(p=>!p.feeder).sort((a,b)=>b.reputation-a.reputation).map(p=>`<div class="pmini${p.isPlayer?' mine':''}"><div class="fc-mono ${p.isPlayer?'y':'k'} wide" aria-hidden="true">${esc((p.short||initials(p.name)).slice(0,4))}</div>
+    </div>
+    <section class="card news acc-blue">
+      <div class="between"><h2>News</h2><button class="link" data-go="news">All news</button></div>
+      <div>${S.news.slice(0,5).map(n=>`<div class="n ${n.important?'imp':''} ${freshSet.has(n.week+'|'+n.text)?'fresh':''}"><time>${esc(n.label)}</time><p>${esc(n.text)}</p></div>`).join('')}</div>${S.news.length>5?`<button class="link more" data-go="news">See all news</button>`:''}
+    </section>
+  </div>
+      <section class="card acc-gold"><div class="between"><h2>The promotions</h2><button class="link" data-go="world">All promotions</button></div>
+        <div class="pminis compact">${S.promotions.filter(p=>!p.feeder).sort((a,b)=>b.reputation-a.reputation).map(p=>`<div class="pmini${p.isPlayer?' mine':''}"><div class="fc-mono ${p.isPlayer?'y':'k'} wide" aria-hidden="true">${esc((p.short||initials(p.name)).slice(0,4))}</div>
           <div class="pm-who"><b>${esc(p.name)}</b><span class="muted small">${p.roster} fighters &middot; ${p.champions} belt${p.champions===1?'':'s'} &middot; ${p.eventsHeld} event${p.eventsHeld===1?'':'s'}</span><div class="meter ${p.isPlayer?'gold':'red'}"><i style="width:${Math.max(4,p.reputation)}%"></i></div></div>
           <div class="fc-ovr" title="Reputation"><b>${p.reputation}</b><span>REP</span></div></div>`).join('')}</div>${(()=>{const f=S.promotions.filter(p=>p.feeder);return f.length?`<p class="muted small" style="margin:0">Plus ${f.length} regional leagues (${f.map(p=>esc(p.short)).join(', ')}) that develop fighters and sell their best to the big shows. <button class="link" data-go="world">See them</button></p>`:''})()}</section>
-    </div>
-  </div>
   ${S.eventsHeld>=3?hqLegacy():''}
-  ${S.eventsHeld>=3?'':`<section class="card"><h2>Where things are</h2>
-    <div class="list">
-      <div class="item"><div>1. Send your two scouts to camps, then advance a few weeks to get reports.</div><button data-go="scouts">Scouts</button></div>
-      <div class="item"><div>2. Offer development deals to the best kids before the rival promotions do.</div><button data-go="prospects">Prospects</button></div>
-      <div class="item"><div>3. Book a fight night, offer bouts the fans want, and pay what fighters demand.</div><button data-go="event">Fight night</button></div>
-      <div class="item"><div>4. Re-sign fighters whose contracts run out, and sign free agents to fill divisions.</div><button data-go="fa">Free agents</button></div>
-      <div class="item"><div>5. Watch rival deals ending, outbid other promotions, or buy out a contender to get the best fights.</div><button data-go="market">Contract watch</button></div>
-    </div></section>`}`;
+`;
   wireBuild();
+}
+function glance(){
+  const r=call('Roster');if(!r.length)return'';
+  const ready=r.filter(f=>f.available).length,hurt=r.filter(f=>f.outWeeks>0&&!f.available).length,ending=r.filter(f=>f.contract&&f.contract.fightsLeft<=1).length,unhappy=r.filter(f=>f.mood&&/Restless|Unhappy|Bitter/.test(f.mood)).length;
+  const t=(v,l,cls,go)=>`<button class="tile ${cls}" data-go="${go}"><b>${v}</b><span>${l}</span></button>`;
+  return `<div class="tiles">${t(r.length,'Fighters','t-ink','roster')}${t(ready,'Ready to fight','t-good','roster')}${t(hurt,'Out recovering',hurt?'t-warn':'t-ink','roster')}${t(ending,'Contracts ending',ending?'t-red':'t-ink','roster')}${t(S.belts.length,'Belts owned','t-gold','belts')}${unhappy?t(unhappy,'Unhappy','t-red','roster'):t(S.champions||0,'Champions','t-gold','legacy')}</div>`;
 }
 function hqLegacy(){
   const L=call('LegacyPage'),G=call('Growth');
@@ -1667,7 +1683,7 @@ function weekOptions(taken,cur){
   const out=[];for(let w=S.week+2;w<=S.week+26;w++){const t=taken.includes(w)&&w!==cur;const early=S.readyWeek>0&&w<S.readyWeek;out.push(`<option value="${w}" ${w===cur?'selected':''} ${t?'disabled':''}>${wkLabel(w)} &middot; ${w-S.week} wk out${t?' (booked)':''}${early?' &middot; roster not ready':''}${rivals[w]?' &middot; '+rivals[w].join(', ')+' also on':''}</option>`)}
   return out.join('');
 }
-function venueCards(v,sel,name){return `<fieldset class="venues"><legend class="k">Venue</legend>${v.filter(x=>!x.ownedLevel||x.unlocked).map(x=>`<label class="venue${x.unlocked?'':' locked'}"><input type="radio" name="${name}" value="${x.index}" ${x.index===sel?'checked':''} ${x.unlocked?'':'disabled'}><span><b>${esc(x.name)}</b><span class="muted small">${x.capacity.toLocaleString()} seats &middot; ${k$(x.rent)} rent &middot; ${k$(x.production)} production${x.ownedLevel?' &middot; yours, no rent':''}${x.unlocked?'':' &middot; needs reputation '+x.minReputation}</span></span></label>`).join('')}</fieldset>`}
+function venueCards(v,sel,name){return `<fieldset class="venues"><legend class="k">Venue</legend>${v.filter(x=>!x.ownedLevel||x.unlocked).filter((x,i,arr)=>x.unlocked||arr.findIndex(y=>!y.unlocked)===i).map(x=>`<label class="venue${x.unlocked?'':' locked'}"><input type="radio" name="${name}" value="${x.index}" ${x.index===sel?'checked':''} ${x.unlocked?'':'disabled'}><span><b>${esc(x.name)}</b><span class="muted small">${x.capacity.toLocaleString()} seats &middot; ${k$(x.rent)} rent &middot; ${k$(x.production)} production${x.ownedLevel?' &middot; yours, no rent':''}${x.unlocked?'':' &middot; needs reputation '+x.minReputation}</span></span></label>`).join('')}</fieldset>`}
 function eventSwitcher(evs,c){
   return `<div class="filters">${evs.length?`<label class="dd"><span class="k">Event</span><select id="evsel">${evs.map(e=>`<option value="${e.id}" ${!evNew&&e.selected?'selected':''}>${esc(e.name)} &middot; ${esc(e.label)} &middot; ${e.bouts} bout${e.bouts===1?'':'s'}</option>`).join('')}${evNew?'<option selected value="">New event</option>':''}</select></label>`:''}
     ${evNew||!evs.length?'':'<button id="evnew">Book another event</button>'}</div>`;
@@ -1677,10 +1693,10 @@ function bookForm(evs){
   return `<section class="card form"><h2>Book a fight night</h2>
     <label><span class="k">Name (optional)</span><input type="text" id="bn" maxlength="60" placeholder="Leave blank for the next numbered event"></label>
     <label><span class="k">Date</span><select id="bw">${weekOptions(taken,BOOK_WEEK!=null&&BOOK_WEEK>=S.week+2&&BOOK_WEEK<=S.week+26&&!taken.includes(BOOK_WEEK)?BOOK_WEEK:S.readyWeek>=S.week+2&&S.readyWeek<=S.week+26?Math.max(S.readyWeek,S.week+3):S.week+4)}</select></label>
-    <p class="small ${S.readyWeek<0?'warnbar':'muted'}" style="margin:0">${S.readyWeek<0?'You don\'t have enough fighters for a 4-fight card yet. Sign a few more first.':S.readyWeek<=S.week+2?'Your roster can fill a 4-fight card on any date.':`Your fighters can fill a 4-fight card from ${esc(wkLabel(S.readyWeek))}. Earlier and some of them are still recovering.`}</p>
+    <p class="small ${S.readyWeek<0?'warnbar':'muted'}" style="margin:0">${S.readyWeek<0?'You don\'t have enough fighters for a 4-fight card yet. You can still book the date and sign them before fight night.':S.readyWeek<=S.week+2?'Your roster can fill a 4-fight card on any date.':`Your fighters can fill a 4-fight card from ${esc(wkLabel(S.readyWeek))}. Earlier and some of them are still recovering.`}</p>
     ${venueCards(v,0,'bv')}
-    <div class="steppers">${numStep('bt','Ticket price',40,5,250,5)}${numStep('bpp','PPV price',50,10,150,5,{disabled:!S.ppvUnlocked,hint:S.ppvUnlocked?'':'Needs reputation 45'})}</div>
-    <label class="toggle" for="bp" style="color:var(--ink)"><input type="checkbox" id="bp" ${S.ppvUnlocked?'':'disabled'}> Sell on pay-per-view${S.ppvUnlocked?'':' (needs reputation 45)'}</label>
+    <div class="steppers">${numStep('bt','Ticket price',40,5,250,5)}${S.ppvUnlocked?numStep('bpp','PPV price',50,10,150,5):''}</div>
+    ${S.ppvUnlocked?`<label class="toggle" for="bp" style="color:var(--ink)"><input type="checkbox" id="bp"> Sell on pay-per-view</label>`:`<p class="muted small" style="margin:0">Pay-per-view unlocks at reputation ${S.ppvAt||45}.</p><input type="hidden" id="bpp" value="50"><input type="checkbox" id="bp" hidden>`}
     <div class="row"><button class="primary" id="book">Book it</button>${evs.length?'<button id="bookx">Back to my events</button>':''}</div>
   </section>`;
 }
