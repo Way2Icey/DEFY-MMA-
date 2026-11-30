@@ -228,5 +228,27 @@ namespace DefyMma.Tests
             Assert.Contains(w.SponsorDeals, d => d.Condition == SponsorCondition.None);
             Assert.DoesNotContain(w.Inbox, d => d.Kind == "Sponsor" && d.Text.Contains("No strings"));
         }
+    
+
+        [Fact]
+        public void MismatchStreakCountsOnlyRecentLopsidedWins()
+        {
+            var f = new Fighter { Id = "kid", FirstName = "Wonder", LastName = "Kid", Attributes = new Attributes().Shifted(30) }; // 80 overall
+            f.Fights.Add(new ProFight { Result = "W", OppOverall = 78 }); // a real test
+            f.Fights.Add(new ProFight { Result = "W", OppOverall = 62 });
+            f.Fights.Add(new ProFight { Result = "W", OppOverall = 65 });
+            f.Fights.Add(new ProFight { Result = "W", OppOverall = 70 });
+            Assert.Equal(3, GameWorld.MismatchStreak(f));
+            f.Fights.Add(new ProFight { Result = "W", OppOverall = 75 });
+            Assert.Equal(0, GameWorld.MismatchStreak(f));
+        }
+
+        [Fact]
+        public void StatementWinsHappenAcrossTheSport()
+        {
+            var w = World(5);
+            new Autopilot(w).Run(1);
+            Assert.Contains(w.Pros, f => f.Fights.Any(x => x.Statement));
+        }
     }
 }

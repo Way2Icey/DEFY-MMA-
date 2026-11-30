@@ -810,6 +810,7 @@ namespace DefyMma.Core.Game
         private void AfterFight(Promotion p, FightNight e, Bout b, Fighter a, Fighter c, FightEngine engine)
         {
             var r = b.Result!;
+            int rankA = RankNow(a), rankC = RankNow(c);
             bool wasChampA = p.Champions.TryGetValue(b.WeightClass, out var champBefore) && champBefore == a.Id;
             bool wasChampC = champBefore == c.Id;
             Development.RecordFight(a, c, r, 0, engine.HeadDamage(0), _rng);
@@ -867,6 +868,7 @@ namespace DefyMma.Core.Game
             }
 
             TellStories(p, e, b, a, c, expA, wasChampA, wasChampC);
+            ProvingGround(b, a, c, rankA, rankC);
             LegacyAfterFight(p, e, b, a, c, wasChampA, wasChampC);
             PeopleAfterFight(p, e, b, a, c, expA, wasChampA, wasChampC);
             CoachCredit(a, r.Winner == 0, b.TitleFight);
