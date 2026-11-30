@@ -162,7 +162,7 @@ namespace DefyMma.Core.Fighters
         /// Updates a fighter after a bout: record, hype, chin wear from damage taken, and the
         /// lessons of the fight. A hard fight against a better opponent teaches the most.
         /// </summary>
-        public static void RecordFight(Fighter f, Fighter opponent, FightResult result, int corner, double headDamageTaken, Rng rng, bool amateur = false)
+        public static void RecordFight(Fighter f, Fighter opponent, FightResult result, int corner, double headDamageTaken, Rng rng, bool amateur = false, double coach = 0.4)
         {
             bool won = result.Winner == corner;
             bool lost = result.Winner == 1 - corner;
@@ -190,16 +190,34 @@ namespace DefyMma.Core.Fighters
                 f.Ceiling[AttrId.Chin] = Math.Max(MinChin, f.Ceiling.Chin - lostChin);
             }
 
-            // Lessons: a few chances to improve, more against tougher opposition.
+            // Lessons. Fights teach more than the gym: more against tougher opposition, more for the young,
+            // and a good coach makes the lessons stick. A real win over someone as good or better can even
+            // raise what a fighter is capable of (their ceiling), which is how prospects outgrow their scouting report.
             double toughness = Math.Max(0.5, Math.Min(2.0, 1 + (opponent.Attributes.Overall - f.Attributes.Overall) / 15.0));
             if (lost) toughness *= 1.2;
+            double youth = f.Age <= 24 ? 1.3 : f.Age <= 28 ? 1.0 : f.Age <= 32 ? 0.7 : 0.4;
+            double sticks = 0.7 + 0.8 * Math.Max(0, Math.Min(1, coach));
+            double learn = toughness * youth * sticks * (amateur ? 0.6 : 1.0);
             foreach (var id in new[] { AttrId.FightIQ, AttrId.Composure })
-                if (f.Attributes[id] < f.Ceiling[id] && rng.Chance(0.5 * toughness)) f.Attributes[id] += 1;
-            for (int i = 0; i < 3; i++)
+                if (f.Attributes[id] < f.Ceiling[id] && rng.Chance(Math.Min(0.95, 0.5 * learn))) f.Attributes[id] += 1;
+            int rolls = won ? 8 : 4;
+            for (int i = 0; i < rolls; i++)
             {
                 var id = Attributes.All[rng.Range(0, Attributes.All.Length)];
                 if (IsNatural(id) || IsTemperament(id)) continue;
-                if (f.Attributes[id] < f.Ceiling[id] && rng.Chance(0.4 * toughness)) f.Attributes[id] += 1;
+                if (f.Attributes[id] < f.Ceiling[id] && rng.Chance(Math.Min(0.95, 0.6 * learn))) f.Attributes[id] += 1;
+            }
+            if (won && !amateur && opponent.Attributes.Overall >= f.Attributes.Overall - 6)
+            {
+                // Beating real opposition is how a fighter finds another level: a handful of skills each
+                // climb a point past where they were capped. Young fighters with good coaches grow the most.
+                double raise = Math.Min(0.9, 0.5 * youth * sticks * Math.Min(1.4, toughness) * (result.IsFinish ? 1.2 : 1.0));
+                for (int i = 0; i < 10; i++)
+                {
+                    var id = Attributes.All[rng.Range(0, Attributes.All.Length)];
+                    if (IsNatural(id) || IsTemperament(id)) continue;
+                    if (f.Ceiling[id] < 99 && rng.Chance(raise)) { f.Ceiling[id] += 1; if (f.Attributes[id] < f.Ceiling[id]) f.Attributes[id] += 1; }
+                }
             }
         }
     }
