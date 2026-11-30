@@ -2092,8 +2092,9 @@ function fresult(){
 }
 // Paced so each moment can be read in the bar under the octagon. Fast is four times quicker.
 // Big moments hold the screen longer, and the few events after one play out slower so it can land.
+// Routine exchanges move quickly (misses fastest): a 3-round decision takes about 7 minutes at Live speed.
 let fslow=0;
-const fdelay=e=>{const base=e.k==='RoundStart'||e.k==='RoundEnd'?2800:e.k==='CornerAdvice'?3000:e.i>=2?4200:e.i===1?2300:e.k==='Lull'?600:1600;if(e.i>=2&&e.k!=='FightStart'){fslow=3;return base}if(fslow>0){fslow--;return base*1.5}return base};
+const fdelay=e=>{const base=e.k==='RoundStart'||e.k==='RoundEnd'?2800:e.k==='CornerAdvice'?3000:e.i>=2?4200:e.i===1?2300:e.k==='Lull'?600:e.k==='StrikeMissed'?1100:1400;if(e.i>=2&&e.k!=='FightStart'){fslow=3;return base}if(fslow>0){fslow--;return base*1.5}return base};
 function ftick(){clearTimeout(ftimer);if(fpaused||!$('feed'))return;if(fidx>=FIGHT.ev.length){if(!fdone){fdone=true;fresult()}return}const e=FIGHT.ev[fidx++];fline(e);ftimer=setTimeout(ftick,fdelay(e)/fspeed)}
 function fskip(){while(fidx<FIGHT.ev.length)fline(FIGHT.ev[fidx++]);if(!fdone){fdone=true;fresult()}}
 
