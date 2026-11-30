@@ -1686,7 +1686,7 @@ function weekOptions(taken,cur){
   const out=[];for(let w=S.week+2;w<=S.week+26;w++){const t=taken.includes(w)&&w!==cur;const early=S.readyWeek>0&&w<S.readyWeek;out.push(`<option value="${w}" ${w===cur?'selected':''} ${t?'disabled':''}>${wkLabel(w)} &middot; ${w-S.week} wk out${t?' (booked)':''}${early?' &middot; roster not ready':''}${rivals[w]?' &middot; '+rivals[w].join(', ')+' also on':''}</option>`)}
   return out.join('');
 }
-function venueCards(v,sel,name){return `<fieldset class="venues"><legend class="k">Venue</legend>${v.filter(x=>!x.ownedLevel||x.unlocked).filter((x,i,arr)=>x.unlocked||arr.findIndex(y=>!y.unlocked)===i).map(x=>`<label class="venue${x.unlocked?'':' locked'}"><input type="radio" name="${name}" value="${x.index}" ${x.index===sel?'checked':''} ${x.unlocked?'':'disabled'}><span><b>${esc(x.name)}</b><span class="muted small">${x.capacity.toLocaleString()} seats &middot; ${k$(x.rent)} rent &middot; ${k$(x.production)} production${x.ownedLevel?' &middot; yours, no rent':''}${x.unlocked?'':' &middot; needs reputation '+x.minReputation}</span></span></label>`).join('')}</fieldset>`}
+function venueCards(v,sel,name){return `<fieldset class="venues"><legend class="k">Venue</legend>${v.filter(x=>!x.ownedLevel||x.unlocked).map(x=>`<label class="venue${x.unlocked?'':' locked'}"><input type="radio" name="${name}" value="${x.index}" ${x.index===sel?'checked':''} ${x.unlocked?'':'disabled'}><span><b>${esc(x.name)}</b><span class="muted small">${x.capacity.toLocaleString()} seats &middot; ${k$(x.rent)} rent &middot; ${k$(x.production)} production${x.ownedLevel?' &middot; yours, no rent':''}${x.unlocked?'':' &middot; needs reputation '+x.minReputation}</span></span></label>`).join('')}</fieldset>`}
 function eventSwitcher(evs,c){
   return `<div class="filters">${evs.length?`<label class="dd"><span class="k">Event</span><select id="evsel">${evs.map(e=>`<option value="${e.id}" ${!evNew&&e.selected?'selected':''}>${esc(e.name)} &middot; ${esc(e.label)} &middot; ${e.bouts} bout${e.bouts===1?'':'s'}</option>`).join('')}${evNew?'<option selected value="">New event</option>':''}</select></label>`:''}
     ${evNew||!evs.length?'':'<button id="evnew">Book another event</button>'}</div>`;
@@ -1966,7 +1966,7 @@ function vCalendar(){
 }
 
 /* ---------- fight viewer ---------- */
-let FIGHT=null,fidx=0,ftimer=null,fpaused=false,fspeed=1,fpos='D',fdone=false;
+let FIGHT=null,fidx=0,ftimer=null,fpaused=false,fspeed=1,flastSpeed=1,fpos='D',fdone=false;
 /* ---------- fight night: the card plays out live, first prelim to main event ---------- */
 let NIGHT=null;
 function nightFrom(r){return {id:r.id,order:r.bouts.filter(b=>!b.cancelled).map(b=>b.index).reverse(),i:-1,potnCount:r.potnCount,fotnBonus:r.fotnBonus,potnBonus:r.potnBonus,aw:r.chosen?{fotn:r.fotnIndex,potn:r.potnIndexes.slice()}:{fotn:-1,potn:[]}}}
@@ -2017,6 +2017,8 @@ function vNight(){
 const gp={Guard:'guard',HalfGuard:'half guard',SideControl:'side control',Mount:'mount',BackControl:'back control'};
 function vFight(){
   clearTimeout(ftimer);
+  // "Result" only skips the fight you pressed it on: every new fight opens at your last watching speed.
+  if(fspeed===0)fspeed=flastSpeed||1;
   if(!FIGHT){app.innerHTML=head('Fight','Pick a bout to watch from the results, or run an exhibition from a fighter profile.');return}
   const F=FIGHT;const inNight=NIGHT&&NIGHT.i>=0&&!F.live;
   const last=inNight&&NIGHT.i===NIGHT.order.length-1;
@@ -2040,7 +2042,7 @@ function vFight(){
       <details class="pbp" id="pbp"><summary>Full play-by-play</summary><div class="feed" id="feed"></div></details>
     </section>
   </div>`;
-  const setSpeed=(v,id)=>{fspeed=v;['sp1','sp4','spx'].forEach(x=>$(x).classList.toggle('on',x===id));if(v===0)fskip();else if(!fpaused&&!fdone)ftick()};
+  const setSpeed=(v,id)=>{fspeed=v;if(v)flastSpeed=v;['sp1','sp4','spx'].forEach(x=>$(x).classList.toggle('on',x===id));if(v===0)fskip();else if(!fpaused&&!fdone)ftick()};
   $('sp1').onclick=()=>setSpeed(1,'sp1');$('sp4').onclick=()=>setSpeed(4,'sp4');$('spx').onclick=()=>setSpeed(0,'spx');
   $(fspeed===1?'sp1':fspeed===4?'sp4':'spx').classList.add('on');
   if(inNight){$('fnext').textContent=last?'See results':'Next fight';$('fnext').onclick=()=>nightBout(NIGHT.i+1);$('fout').onclick=()=>{NIGHT=null;location.hash='results'}}
