@@ -726,6 +726,7 @@ details.pbp .feed{min-height:0;max-height:480px;padding:4px 0}
 .pminis.compact .pm-who b{font-size:15px;line-height:1.15;overflow-wrap:normal;word-break:normal}
 .pminis.compact .pmini{padding:10px 12px}
 .status .s:first-child b{color:var(--gold)}
+.meet{line-height:1.45}.meet .pill{margin-right:4px}
 </style>
 </head>
 <body>
@@ -1705,6 +1706,14 @@ function wireBook(){
     if(r.error){toast(r.error);return}evNew=false;BOOK_WEEK=null;toast(`${r.name} booked for ${r.label}.`);refresh();vEvent()};
   if($('bookx'))$('bookx').onclick=()=>{evNew=false;BOOK_WEEK=null;vEvent()};
 }
+// "They've met twice: Ruiz won the last one by KO in round 2, 14 weeks ago (DEFY 3)." or nothing for a first meeting.
+function meetLine(m,first){
+  if(!m||!m.length)return first?`<div class="small muted meet">First time these two meet.</div>`:'';
+  const x=m[0],ago=x.weeksAgo<52?`${x.weeksAgo} week${x.weeksAgo===1?'':'s'} ago`:`${Math.floor(x.weeksAgo/52)} year${x.weeksAgo>=104?'s':''} ago`;
+  const how=x.winner?`${esc(x.winner)} won${m.length>1?' the last one':''} by ${esc((t=>/^T?KO/.test(t)?t:t.charAt(0).toLowerCase()+t.slice(1))(String(x.method||'')))}${x.round&&!/ecision/.test(x.method)?' in round '+x.round:''}`:'it was a draw';
+  const tally=m.length>1?(()=>{const c={};m.forEach(y=>{if(y.winner)c[y.winner]=(c[y.winner]||0)+1});return ' Series: '+Object.entries(c).map(([k,v])=>esc(k)+' '+v).join(', ')+'.'})():'';
+  return `<div class="small meet"><span class="pill">${m.length>1?'Rematch #'+m.length:'Rematch'}</span> ${m.length>1?'They\'ve met '+m.length+' times. ':'They\'ve met before: '}${how}, ${ago}${x.event?' ('+esc(x.event)+')':''}${x.title?', a title fight':''}.${tally}</div>`;
+}
 function matchLine(b){
   if(b.chanceA==null)return'';
   const fav=b.chanceA>=50?b.a:b.b,pct=b.chanceA>=50?b.chanceA:100-b.chanceA;
@@ -1721,6 +1730,7 @@ function boutRow(b,c){
       <span class="cb2-act"><button class="icon" data-mv="${b.index}|-1" ${b.index===0?'disabled':''} aria-label="Move up">&#9650;</button><button class="icon" data-mv="${b.index}|1" ${b.index===c.bouts.length-1?'disabled':''} aria-label="Move down">&#9660;</button><button class="icon ${sureRemove===b.index?'danger':''}" data-rm="${b.index}" aria-label="${sureRemove===b.index?'Click again to remove':'Remove bout'}" title="${sureRemove===b.index?'Click again to remove':'Remove'}">${sureRemove===b.index?'Sure?':'&#10005;'}</button></span></div>
     <div class="cb2-fight">${side(b.a,'ra',b.coachA,b.oddsA)}<span class="cb2-vs">VS</span>${side(b.b,'ba',b.coachB,b.oddsB)}</div>
     ${matchLine(b)}
+    ${meetLine(b.meetings,false)}
     ${[b.a,b.b].filter(x=>/Risky|Unreliable/.test(x.cut)).map(x=>`<div class="small"><span class="pill ${/Unreliable/.test(x.cut)?'bad':'warn'}">Weight</span> ${esc(x.lastName)}: ${esc(x.cut.toLowerCase())}.</div>`).join('')}
     <div class="cb2-opts">
       ${seg('Title',[[0,'No belt'],[1,'Title',!own],[2,'Interim',!own]],kind,'data-tt')}
@@ -1812,6 +1822,7 @@ function fanPick(wants){
   return `<section class="card fanwant"><div class="between"><h2>The fight the fans want</h2>${dd('fanWc','Class',[['','Any class'],...WC.map(w=>[w,wcName(w)])],'')}</div>
     <div class="fw"><button class="fw-c ra" data-pro="${esc(x.a.id)}"><b>${esc(x.a.name)}</b><span>${esc(x.a.record)} &middot; OVR ${x.a.ovr}</span></button><span class="fw-vs">VS</span><button class="fw-c ba" data-pro="${esc(x.b.id)}"><b>${esc(x.b.name)}</b><span>${esc(x.b.record)} &middot; OVR ${x.b.ovr}</span></button></div>
     ${fanBar(x.fans)}
+    ${meetLine(call('History',x.a.id,x.b.id),false)}
     <div class="row">${x.ready?`<button class="primary" data-offer="${esc(x.a.id)}|${esc(x.b.id)}">${champBout(x.a,x.b)?'Offer this title fight':'Offer this fight'}</button>`:`<span class="muted small">Both ready ${esc(x.readyLabel)}</span>`}${list.length>1?`<button id="fannext">Show another (${i+1} of ${list.length})</button>`:''}</div>
   </section>`;
 }
@@ -1845,6 +1856,7 @@ function boutBuilder(){
       <div class="corner-vs">VS</div>
       <div class="corner blue"><span class="k">Blue corner</span><select id="bo" aria-label="Blue corner">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(rkTxt(f)+f.name)} · ${esc(f.record)}</option>`).join('')||'<option value="">Nobody else in this class</option>'}</select>${cornerCard(B0)}</div>
     </div>
+    ${A0&&B0?meetLine(call('History',A0.id,B0.id),true):''}
     <div class="row">${dd('bbSeg','Slot',SEGS,'MainCard')}<label class="toggle" for="bt2" style="color:var(--ink)"><input type="checkbox" id="bt2" ${bb.title&&canTitle?'checked':''} ${canTitle?'':'disabled'}> Title fight${A0&&!canTitle?` <button class="link" data-go="belts">(buy the ${esc(wcName(A0.weightClass))} belt first)</button>`:''}</label></div>
     <div class="row"><button class="primary" id="bgo" ${bb.b?'':'disabled'}>Offer the fight</button><span class="muted small">Only fighters who are fit and not already booked are listed. Both camps answer right away.</span></div>
   </div>`;
