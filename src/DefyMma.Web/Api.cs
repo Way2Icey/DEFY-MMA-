@@ -327,7 +327,8 @@ namespace DefyMma.Web
             {
                 p.Id, p.Name, p.IsPlayer,
                 champion = p.Champions.TryGetValue(wc, out var cid) ? cid : null,
-                fighters = W.Rankings(p, wc).Select(ProRow).ToList(),
+                // The champion heads the list; everyone else is ranked below them.
+                fighters = W.Rankings(p, wc).OrderByDescending(f => p.Champions.TryGetValue(wc, out var c) && c == f.Id).Select(ProRow).ToList(),
             }).ToList();
         });
 
@@ -718,7 +719,7 @@ namespace DefyMma.Web
         private static object Tape(Fighter f) => new
         {
             f.Id, first = f.FirstName, last = f.LastName, nick = f.Nickname, rec = f.Record.ToString(), f.Age, h = f.HeightCm, reach = f.ReachCm,
-            stance = f.Stance.ToString(), style = f.Style, home = f.Hometown, f.Hype,
+            stance = f.Stance.ToString(), style = f.Style, home = f.Hometown, f.Hype, rank = W.WorldRank(f), champ = W.IsChampion(f),
             ovr = new[] { f.Attributes.StrikingOverall, f.Attributes.GrapplingOverall, f.Attributes.PhysicalOverall, f.Attributes.MentalOverall },
         };
 

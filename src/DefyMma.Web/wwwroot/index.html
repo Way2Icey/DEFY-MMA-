@@ -703,6 +703,8 @@ details.pbp .feed{min-height:0;max-height:480px;padding:4px 0}
 .now.shk{animation:shk .35s ease-in-out}.now.shk2{animation:shk2 .55s ease-in-out,flash .8s ease-out}
 .oct.shk{animation:shk .35s ease-in-out}.oct.shk2{animation:shk2 .55s ease-in-out}
 @media(prefers-reduced-motion:reduce){.now.shk,.now.shk2,.oct.shk,.oct.shk2{animation:none}}
+.rk{display:inline-block;font:700 .72em var(--body);letter-spacing:.02em;color:var(--mute);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:1px 5px;margin-right:2px;vertical-align:.12em}
+.rk.c{color:#1a1405;background:var(--gold);border-color:var(--gold)}
 </style>
 </head>
 <body>
@@ -745,7 +747,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='sim-7';
+const ENGINE='sim-8';
 // Saves carry forward across updates: an older save's actions are replayed on the new engine.
 // Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
 const MIGRATIONS={
@@ -1180,6 +1182,9 @@ function vKid(id){
 
 /* ---------- pros ---------- */
 const wr=f=>f.worldRank?`<span class="pill wr">#${f.worldRank}</span>`:'';
+// Rank shown before a name: C for a champion, #n for the world top 15.
+const rkTxt=f=>f.champion?'(C) ':f.worldRank?'#'+f.worldRank+' ':'';
+const rkTag=f=>f.champion||f.worldRank?`<span class="rk${f.champion?' c':''}">${f.champion?'C':'#'+f.worldRank}</span> `:'';
 const promoTag=f=>f.promotionShort?`<span class="pill">${esc(f.promotionShort)}</span>`:'<span class="pill hid">FA</span>';
 // Lists are cards everywhere: no table switch.
 const viewSeg=()=>'';
@@ -1231,7 +1236,7 @@ function fighterCard(f){
     :`<span class="small">Asks <b class="money">${money(f.asking)}</b> to show</span><span class="link small">View and sign</span>`;
   return `<article class="fcard ${kind}" data-pro="${esc(f.id)}" tabindex="0" aria-label="${esc(f.name)}">
     <div class="fc-band"><div class="fc-top"><div class="fc-mono ${kind}" aria-hidden="true">${esc(ini)}</div>
-      <div class="fc-who"><div class="fc-name">${esc(f.name)}</div><div class="muted small fc-meta">${esc(f.record)} &middot; ${esc(wcName(f.weightClass))} &middot; ${f.age}${f.nickname?` &middot; &ldquo;${esc(f.nickname)}&rdquo;`:''}</div></div>
+      <div class="fc-who"><div class="fc-name">${rkTag(f)}${esc(f.name)}</div><div class="muted small fc-meta">${esc(f.record)} &middot; ${esc(wcName(f.weightClass))} &middot; ${f.age}${f.nickname?` &middot; &ldquo;${esc(f.nickname)}&rdquo;`:''}</div></div>
       <div class="fc-ovr" title="Overall rating"><b>${f.ovr}</b><span>OVR</span></div></div></div>
     <div class="fc-tags">${f.champion?'<span class="pill gold">Champion</span>':''}${f.worldRank?`<span class="pill wr">World #${f.worldRank}</span>`:''}${f.legacy&&f.legacy.tierIndex>=2?`<span class="pill lg t${f.legacy.tierIndex}" title="Legacy ${f.legacy.score}">${esc(f.legacy.tier)}</span>`:''}${f.builtHere&&f.champion?'<span class="pill lg t5" title="Signed as a nobody, made champion by you">Built here</span>':''}<span class="pill">Hype ${f.hype}</span>${f.onMarket?'<span class="pill warn">Being bid on</span>':''}${/Risky|Unreliable/.test(f.cut)?`<span class="pill ${/Unreliable/.test(f.cut)?'bad':'warn'}">${esc(f.cut)}</span>`:''}${form?`<span class="fmini" aria-label="Last fights, oldest to newest">${form}</span>`:''}</div>
     <div class="fc-foot">${foot}</div>
@@ -1246,7 +1251,7 @@ function vRankings(){
   if(mode==='promo'){
     const l=call('Rankings',wc);
     body=`<div class="grid g2">${l.map(p=>`<section class="card"><div class="between"><h2 ${p.isPlayer?'style="color:var(--gold)"':''}>${esc(p.name)}</h2><span class="muted small">${p.champion?'':'Title vacant'}</span></div>
-    <div class="list">${p.fighters.map((f,i)=>`<div class="item"><div><button class="link" data-pro="${esc(f.id)}">${f.id===p.champion?'C':(i+1)+'.'} ${esc(f.name)}</button> <span class="muted small">${esc(f.record)}</span></div><span class="muted small">OVR ${f.ovr} &middot; Elo ${f.elo}</span></div>`).join('')||'<p class="muted">Nobody in this class.</p>'}</div></section>`).join('')}</div>`;
+    <div class="list">${p.fighters.map((f,i)=>`<div class="item"><div><button class="link" data-pro="${esc(f.id)}">${f.id===p.champion?'C':(p.fighters[0]&&p.fighters[0].id===p.champion?i:i+1)+'.'} ${esc(f.name)}</button> <span class="muted small">${esc(f.record)}</span></div><span class="muted small">OVR ${f.ovr} &middot; Elo ${f.elo}</span></div>`).join('')||'<p class="muted">Nobody in this class.</p>'}</div></section>`).join('')}</div>`;
   }else{
     const l=call(mode==='p4p'?'PoundForPound':'WorldRankings',wc).map((f,i)=>({...f,pos:i+1})).filter(f=>!pr||f.promotionShort===pr||(!f.promotionShort&&pr==='FA'));
     body=l.length?`<section class="card"><div class="tbl"><table><thead><tr><th class="l">Fighter</th>${mode==='p4p'?'<th class="l">Class</th>':''}<th class="l">Promotion</th><th>Record</th><th>OVR</th><th>Hype</th><th class="l">Status</th></tr></thead><tbody>
@@ -1493,7 +1498,7 @@ function vPro(id){
   const P=f.person||{},showStats=pref('proStats',false);
   const moodCls=m=>m==='Happy'?'good':m==='Content'?'':m==='Restless'?'warn':'bad';
   const tags=(P.traits||[]).map(t=>`<span class="pill trait" title="${esc(t.effect)}">${esc(t.name)}</span>`).join('');
-  app.innerHTML=`<button class="link" id="back" style="justify-self:start">Back</button>`+head(f.display,`${esc(P.style||r.style)}. ${r.age}, ${esc(f.hometown)}${P.homeGym?`. Came up at ${esc(P.homeGym)}`:''}. ${r.worldRank?`World #${r.worldRank} ${esc(wcName(r.weightClass))}. `:esc(wcName(r.weightClass))+'. '}${r.promotion?esc(r.promotion):'Free agent'}.`)+`
+  app.innerHTML=`<button class="link" id="back" style="justify-self:start">Back</button>`+head(rkTxt(r)+f.display,`${esc(P.style||r.style)}. ${r.age}, ${esc(f.hometown)}${P.homeGym?`. Came up at ${esc(P.homeGym)}`:''}. ${r.worldRank?`World #${r.worldRank} ${esc(wcName(r.weightClass))}. `:esc(wcName(r.weightClass))+'. '}${r.promotion?esc(r.promotion):'Free agent'}.`)+`
   <div class="stats card" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
     <div class="stat"><span class="k">Record</span><span class="big">${esc(r.record)}</span></div>
     <div class="stat"><span class="k">Hype</span><span class="big">${r.hype}</span></div>
@@ -1805,9 +1810,9 @@ function boutBuilder(){
   return `<div class="builder"><div class="between"><h3>New bout</h3><button id="bbx" aria-label="Close the bout builder">Close</button></div>
     ${r.length<2?'<p class="muted small" style="margin:0">You need two fighters cleared to fight in the same class.</p>':''}
     <div class="corners">
-      <div class="corner red"><span class="k">Red corner</span><select id="ba" aria-label="Red corner">${WC.filter(w=>r.some(f=>f.weightClass===w)).map(w=>r.filter(f=>f.weightClass===w).map(f=>`<option value="${esc(f.id)}" ${f.id===bb.a?'selected':''}>${esc(f.name)} · ${esc(wcShort(w))}</option>`).join('')).join('')}</select>${cornerCard(A0)}</div>
+      <div class="corner red"><span class="k">Red corner</span><select id="ba" aria-label="Red corner">${WC.filter(w=>r.some(f=>f.weightClass===w)).map(w=>r.filter(f=>f.weightClass===w).map(f=>`<option value="${esc(f.id)}" ${f.id===bb.a?'selected':''}>${esc(rkTxt(f)+f.name)} · ${esc(wcShort(w))}</option>`).join('')).join('')}</select>${cornerCard(A0)}</div>
       <div class="corner-vs">VS</div>
-      <div class="corner blue"><span class="k">Blue corner</span><select id="bo" aria-label="Blue corner">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(f.name)} · ${esc(f.record)}</option>`).join('')||'<option value="">Nobody else in this class</option>'}</select>${cornerCard(B0)}</div>
+      <div class="corner blue"><span class="k">Blue corner</span><select id="bo" aria-label="Blue corner">${opp.map(f=>`<option value="${esc(f.id)}" ${f.id===bb.b?'selected':''}>${esc(rkTxt(f)+f.name)} · ${esc(f.record)}</option>`).join('')||'<option value="">Nobody else in this class</option>'}</select>${cornerCard(B0)}</div>
     </div>
     <div class="row">${dd('bbSeg','Slot',SEGS,'MainCard')}<label class="toggle" for="bt2" style="color:var(--ink)"><input type="checkbox" id="bt2" ${bb.title&&canTitle?'checked':''} ${canTitle?'':'disabled'}> Title fight${A0&&!canTitle?` <button class="link" data-go="belts">(buy the ${esc(wcName(A0.weightClass))} belt first)</button>`:''}</label></div>
     <div class="row"><button class="primary" id="bgo" ${bb.b?'':'disabled'}>Offer the fight</button><span class="muted small">Only fighters who are fit and not already booked are listed. Both camps answer right away.</span></div>
@@ -1974,7 +1979,7 @@ function vFight(){
   app.innerHTML=head(inNight?F.eventName:F.live?'Exhibition':'Replay',sub,`<div class="row"><div class="seg" role="group" aria-label="Speed"><button id="sp1">Live</button><button id="sp4">Fast</button><button id="spx">Result</button></div><button id="play">Pause</button>${inNight?'<button id="fnext">Next fight</button><button id="fout">Skip to results</button>':''}</div>`)+`
   <div class="fv">
     <section class="card">
-      <div class="names"><div class="cr" id="nA"><div class="nm">${esc(F.a.first)}<br>${esc(F.a.last)}</div><small>${F.a.nick?'"'+esc(F.a.nick)+'" &middot; ':''}${esc(F.a.rec)}</small>${weighOne(F,0)}</div><div class="vs">VS</div><div class="cb" id="nB"><div class="nm">${esc(F.b.first)}<br>${esc(F.b.last)}</div><small>${F.b.nick?'"'+esc(F.b.nick)+'" &middot; ':''}${esc(F.b.rec)}</small>${weighOne(F,1)}</div></div>
+      <div class="names"><div class="cr" id="nA"><div class="nm">${esc(F.a.first)}<br>${esc(F.a.last)}</div><small>${F.a.champ?'Champion &middot; ':F.a.rank?'#'+F.a.rank+' &middot; ':''}${F.a.nick?'"'+esc(F.a.nick)+'" &middot; ':''}${esc(F.a.rec)}</small>${weighOne(F,0)}</div><div class="vs">VS</div><div class="cb" id="nB"><div class="nm">${esc(F.b.first)}<br>${esc(F.b.last)}</div><small>${F.b.champ?'Champion &middot; ':F.b.rank?'#'+F.b.rank+' &middot; ':''}${F.b.nick?'"'+esc(F.b.nick)+'" &middot; ':''}${esc(F.b.rec)}</small>${weighOne(F,1)}</div></div>
       <div class="hud">
         <div class="hm" id="mA"></div>
         <div><svg class="oct" id="octsvg" viewBox="0 0 150 150" aria-label="Octagon view"><polygon points="44,6 106,6 144,44 144,106 106,144 44,144 6,106 6,44" fill="var(--panel2)" stroke="#3a404a" stroke-width="3"/><circle cx="75" cy="75" r="22" fill="none" stroke="var(--line)" stroke-width="2"/><g id="dots"><circle id="dA" r="11" fill="var(--red)" stroke="var(--bg)" stroke-width="3" style="transition:cx .5s,cy .5s" cx="50" cy="75"/><circle id="dB" r="11" fill="var(--blue)" stroke="var(--bg)" stroke-width="3" style="transition:cx .5s,cy .5s" cx="100" cy="75"/></g></svg><div class="octpos" id="pos">Standing</div></div>
