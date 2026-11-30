@@ -273,7 +273,7 @@ namespace DefyMma.Web
                 styleText = Personas.PlainStyle(f), mood = emp == W.Player ? f.Persona.MoodLabel : null,
                 traits = Personas.Personality.Where(f.Has).Select(ReportWriter.TraitName).ToList(),
                 promotion = emp?.Name, promotionShort = emp?.Short, mine = emp == W.Player,
-                worldRank = W.WorldRank(f), onMarket = W.MarketFor(f) != null,
+                worldRank = W.WorldRank(f), promoRank = PromoRank(f, emp), onMarket = W.MarketFor(f) != null,
                 contract = c == null ? null : new { show = c.ShowPurse, win = c.WinBonus, c.FightsLeft },
                 available = W.Available(f, W.Week),
                 coachId = f.CoachId, bookedOn = Booked(f) ? W.Events.First(e => !e.Done && e.Bouts.Any(b => !b.Cancelled && (b.AId == f.Id || b.BId == f.Id))).Name : null,
@@ -318,6 +318,14 @@ namespace DefyMma.Web
 
         [JSExport]
         public static string Roster() => Guard(() => W.Roster(W.Player).OrderBy(f => f.WeightClass).ThenByDescending(f => f.Elo).Select(ProRow).ToList());
+
+        static int? PromoRank(Fighter f, Promotion? emp)
+        {
+            if (emp == null || W.IsChampion(f)) return null;
+            emp.Champions.TryGetValue(f.WeightClass, out var champ);
+            int i = W.Rankings(emp, f.WeightClass).Where(x => x.Id != champ).ToList().IndexOf(f);
+            return i < 0 ? null : i + 1;
+        }
 
         [JSExport]
         public static string Rankings(string weightClass) => Guard(() =>

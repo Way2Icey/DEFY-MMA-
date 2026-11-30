@@ -1184,6 +1184,7 @@ function vKid(id){
 const wr=f=>f.worldRank?`<span class="pill wr">#${f.worldRank}</span>`:'';
 // Rank shown before a name: C for a champion, #n for the world top 15.
 const rkTxt=f=>f.champion?'(C) ':f.worldRank?'#'+f.worldRank+' ':'';
+const pkTag=f=>f.champion||f.promoRank?`<span class="rk${f.champion?' c':''}" title="${f.champion?'Champion':'Ranked #'+f.promoRank+' in your promotion'}">${f.champion?'C':'#'+f.promoRank}</span> `:'';
 const rkTag=f=>f.champion||f.worldRank?`<span class="rk${f.champion?' c':''}">${f.champion?'C':'#'+f.worldRank}</span> `:'';
 const promoTag=f=>f.promotionShort?`<span class="pill">${esc(f.promotionShort)}</span>`:'<span class="pill hid">FA</span>';
 // Lists are cards everywhere: no table switch.
@@ -1236,7 +1237,7 @@ function fighterCard(f){
     :`<span class="small">Asks <b class="money">${money(f.asking)}</b> to show</span><span class="link small">View and sign</span>`;
   return `<article class="fcard ${kind}" data-pro="${esc(f.id)}" tabindex="0" aria-label="${esc(f.name)}">
     <div class="fc-band"><div class="fc-top"><div class="fc-mono ${kind}" aria-hidden="true">${esc(ini)}</div>
-      <div class="fc-who"><div class="fc-name">${rkTag(f)}${esc(f.name)}</div><div class="muted small fc-meta">${esc(f.record)} &middot; ${esc(wcName(f.weightClass))} &middot; ${f.age}${f.nickname?` &middot; &ldquo;${esc(f.nickname)}&rdquo;`:''}</div></div>
+      <div class="fc-who"><div class="fc-name">${f.mine?pkTag(f):rkTag(f)}${esc(f.name)}</div><div class="muted small fc-meta">${esc(f.record)} &middot; ${esc(wcName(f.weightClass))} &middot; ${f.age}${f.nickname?` &middot; &ldquo;${esc(f.nickname)}&rdquo;`:''}</div></div>
       <div class="fc-ovr" title="Overall rating"><b>${f.ovr}</b><span>OVR</span></div></div></div>
     <div class="fc-tags">${f.champion?'<span class="pill gold">Champion</span>':''}${f.worldRank?`<span class="pill wr">World #${f.worldRank}</span>`:''}${f.legacy&&f.legacy.tierIndex>=2?`<span class="pill lg t${f.legacy.tierIndex}" title="Legacy ${f.legacy.score}">${esc(f.legacy.tier)}</span>`:''}${f.builtHere&&f.champion?'<span class="pill lg t5" title="Signed as a nobody, made champion by you">Built here</span>':''}<span class="pill">Hype ${f.hype}</span>${f.onMarket?'<span class="pill warn">Being bid on</span>':''}${/Risky|Unreliable/.test(f.cut)?`<span class="pill ${/Unreliable/.test(f.cut)?'bad':'warn'}">${esc(f.cut)}</span>`:''}${form?`<span class="fmini" aria-label="Last fights, oldest to newest">${form}</span>`:''}</div>
     <div class="fc-foot">${foot}</div>
