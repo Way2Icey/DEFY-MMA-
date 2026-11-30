@@ -13,7 +13,7 @@ namespace DefyMma.Tests
         public void ASensibleOwnerSurvivesTwoSeasons()
         {
             var years1 = new System.Collections.Generic.List<long>();
-            foreach (ulong seed in new[] { 1UL, 2UL, 3UL })
+            foreach (ulong seed in new[] { 1UL, 2UL, 3UL, 4UL, 5UL })
             {
                 var run = Autopilot.Play(RecruitingTests.Regions(), seed, 2, careful: false);
                 Assert.False(run.Bankrupt, $"seed {seed} went bankrupt");
@@ -23,7 +23,7 @@ namespace DefyMma.Tests
             }
             // Tight, not free money: the typical first year shouldn't double the investment, and no
             // single world should run away with it. The median, because one lucky star can carry a single
-            // seed and three seeds make a jumpy average (over 16 seeds the lean first year ends near $580K).
+            // seed and a few seeds make a jumpy average (over 16 seeds the lean first year ends near $580K).
             var sorted = years1.OrderBy(x => x).ToList();
             Assert.True(sorted[sorted.Count / 2] < GameWorld.StartingInvestment * 2, $"year 1 ended at {string.Join(", ", years1.Select(x => x.ToString("N0")))}");
             // A hot rivalry in a lucky world can carry one seed a long way (seed 2 runs a grudge main event most

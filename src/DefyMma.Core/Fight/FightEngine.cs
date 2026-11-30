@@ -41,7 +41,16 @@ namespace DefyMma.Core.Fight
             _narrator = new Narrator(new Rng(_opt.Seed ^ 0x5EED_CAFEUL));
             // Nobody fights exactly to their ratings. Some nights everything lands, some nights nothing
             // does, and that's where upsets come from. Composed fighters swing less.
-            int Form(Fighter f) => (int)Math.Round(Math.Max(-FormCap, Math.Min(FormCap, _rng.Gaussian() * FormSpread * (1.2 - f.Attributes.Composure / 250.0))));
+            // A clear mismatch swings less than a coin-flip fight, and a real elite fighter's bad nights are milder:
+            // a phenom fed the right opponents can stay unbeaten for a long time.
+            int gap = Math.Abs(a.Attributes.Overall - b.Attributes.Overall);
+            double mismatch = Math.Max(0.55, 1 - Math.Max(0, gap - 6) / 22.0);
+            int Form(Fighter f)
+            {
+                double x = _rng.Gaussian() * FormSpread * (1.2 - f.Attributes.Composure / 250.0) * mismatch;
+                if (x < 0) x *= 1 - Math.Max(0, Math.Min(0.5, (f.Attributes.Overall - 78) / 20.0));
+                return (int)Math.Round(Math.Max(-FormCap, Math.Min(FormCap, x)));
+            }
             _c = new[]
             {
                 new Corner(a, (_opt.PlanA ?? GamePlan.For(a)).Clone(), _opt.MindA, Form(a)),
