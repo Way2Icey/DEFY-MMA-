@@ -323,10 +323,10 @@ namespace DefyMma.Core.Game
             }
         }
 
-        /// <summary>Betting odds from ratings, as American moneylines.</summary>
+        /// <summary>Betting odds from the matchup, as American moneylines.</summary>
         public (string a, string b) Odds(Fighter a, Fighter b)
         {
-            double pa = 1 / (1 + Math.Pow(10, (b.Elo - a.Elo) / 400));
+            double pa = WinChance(a, b);
             pa = Math.Max(0.05, Math.Min(0.95, pa));
             string Line(double q) => q >= 0.5 ? $"-{Round5(q / (1 - q) * 100)}" : $"+{Round5((1 - q) / q * 100)}";
             return (Line(pa), Line(1 - pa));

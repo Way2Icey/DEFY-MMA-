@@ -97,7 +97,8 @@ namespace DefyMma.Tests
         public void FightNightRunsAndPaysOut()
         {
             var w = NewWorld(4);
-            var e = w.NewEvent(3, Venue.All[0], 40, false);
+            // Priced high enough not to sell out: the sell-out goal pays a bonus outside the event's books.
+            var e = w.NewEvent(3, Venue.All[0], 150, false);
             var (a, b) = Pair(w, w.Player);
             int recordBefore = a.Record.Wins + a.Record.Losses + a.Record.Draws;
             int fightsLeft = w.ContractOf(a.Id)!.FightsLeft;

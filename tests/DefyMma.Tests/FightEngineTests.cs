@@ -215,5 +215,22 @@ namespace DefyMma.Tests
             // About 19 in 20: a careful build has a real shot at 10-0, but it isn't guaranteed.
             Assert.InRange(wins / (double)n, 0.9, 0.99);
         }
+
+        [Fact]
+        public void StylesMatterBeyondOverall()
+        {
+            Fighter Mk(string n, System.Action<Attributes> set) { var a = new Attributes().Shifted(15); set(a); return new Fighter { Id = n, FirstName = "T", LastName = n, Attributes = a, WeightClass = WeightClass.Lightweight }; }
+            var wrestler = Mk("Wr", a => { a.Takedowns = 88; a.TopControl = 82; a.Scrambles = 75; a.TakedownDefense = 80; a.Boxing = 52; a.Kicks = 45; a.Accuracy = 55; a.Power = 58; });
+            double Rate(int tdd)
+            {
+                var striker = Mk("St", a => { a.Boxing = 85; a.Kicks = 80; a.Accuracy = 80; a.Power = 78; a.StrikeDefense = 75; a.TakedownDefense = tdd; a.Takedowns = 40; a.TopControl = 45; });
+                int w = 0; for (ulong s = 1; s <= 600; s++) if (new FightEngine(wrestler, striker, new FightOptions { Seed = s }).RunToEnd().Winner == 0) w++;
+                return w / 600.0;
+            }
+            double vsLeaky = Rate(35), vsWall = Rate(90);
+            Assert.True(vsLeaky > 0.62, $"wrestler vs bad takedown defense won {vsLeaky:P0}");
+            Assert.True(vsWall < 0.48, $"wrestler vs great takedown defense won {vsWall:P0}");
+            Assert.True(Matchup.Chance(wrestler, Mk("St2", a => { a.Boxing = 85; a.Kicks = 80; a.Accuracy = 80; a.Power = 78; a.TakedownDefense = 35; a.Takedowns = 40; })) > 0.55);
+        }
     }
 }

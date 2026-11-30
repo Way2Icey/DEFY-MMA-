@@ -81,7 +81,7 @@ namespace DefyMma.Tests
         {
             var w = GameWorld.Create(RecruitingTests.Regions(), 3, starterRoster: true);
             var a = w.Pros[0]; var b = w.Pros[1];
-            a.Elo = 1600; b.Elo = 1400;
+            a.Attributes = b.Attributes.Shifted(10); a.Elo = 1600; b.Elo = 1400;
             var (oa, ob) = w.Odds(a, b);
             Assert.StartsWith("-", oa);
             Assert.StartsWith("+", ob);
