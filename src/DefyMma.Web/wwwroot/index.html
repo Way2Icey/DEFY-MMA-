@@ -769,7 +769,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='sim-13';
+const ENGINE='sim-14';
 // Saves carry forward across updates: an older save's actions are replayed on the new engine.
 // Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
 const MIGRATIONS={
@@ -1771,7 +1771,7 @@ function vEvent(){
     <div class="grid" style="align-content:start">
       <section class="card"><h2>Projected money</h2>
         <div class="big money ${m.profit>=0?'pos-n':'neg-n'}">${money(m.profit)}</div>
-        <div><div class="between small"><span class="k">Seats sold</span><b>${m.attendance.toLocaleString()} of ${c.capacity.toLocaleString()}</b></div><div class="meter ${m.attendance/c.capacity>.85?'good':'gold'}"><i style="width:${Math.min(100,m.attendance/c.capacity*100)}%"></i></div></div>
+        <div><div class="between small"><span class="k">Sold so far</span><b>${(c.ticketsSold||0).toLocaleString()} tickets${c.ticketsSold?' &middot; '+money(c.presaleGate):''}</b></div><p class="muted small" style="margin:0 0 6px">${c.ticketsSold?'Sold tickets keep the price fans paid. A new price only applies to the rest.':'Tickets go on sale once the card has fights on it, a little more each week.'}</p><div class="between small"><span class="k">Expected by fight night</span><b>${m.attendance.toLocaleString()} of ${c.capacity.toLocaleString()}</b></div><div class="meter ${m.attendance/c.capacity>.85?'good':'gold'}"><i style="width:${Math.min(100,m.attendance/c.capacity*100)}%"></i></div></div>
         <table class="pl"><tbody>
           ${[['Gate',m.gate],['PPV ('+m.ppvBuys.toLocaleString()+' buys)',m.ppvRevenue],['TV rights',m.tvRights],['Sponsors',m.sponsors],['Merch',m.merch]].filter(x=>x[1]||x[0]==='Gate').map(x=>`<tr><td>${x[0]}</td><td class="money pos-n">${money(x[1])}</td></tr>`).join('')}
           ${[['Purses',m.purses],['Win bonuses',m.winBonuses],['Night bonuses',m.performanceBonuses],['Venue rent',m.venueRent],['Production',m.production],['Travel',m.travel],['Medicals',m.medicals],['Sanctioning fees',m.sanctioning],['Stars\' PPV share',m.ppvPoints],['Marketing',m.marketing],['Refunds',m.refunds]].filter(x=>x[1]).map(x=>`<tr><td>${x[0]}</td><td class="money neg-n">${money(-x[1])}</td></tr>`).join('')}

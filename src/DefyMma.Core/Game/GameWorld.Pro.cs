@@ -280,6 +280,7 @@ namespace DefyMma.Core.Game
                 Id = ++_eventIds,
                 FotnBonus = PerformanceBonus(Player),
                 PotnBonus = PerformanceBonus(Player),
+                BookedWeek = Week,
             };
             Events.Add(e);
             return e;
@@ -384,10 +385,29 @@ namespace DefyMma.Core.Game
 
         public long TvRightsPerEvent(Promotion p) => 20_000 + (long)p.Reputation * p.Reputation * 25;
 
+        /// <summary>
+        /// The box office for your upcoming cards: each week, sales catch up toward about 75% of the crowd the
+        /// card would draw by fight night, at whatever the price is that week. Raising the price later doesn't
+        /// re-charge fans who already bought, and cutting it doesn't refund them.
+        /// </summary>
+        private void SellTickets()
+        {
+            foreach (var e in Events.Where(x => !x.Done && x.PromotionId == Player.Id && x.Week > Week && x.Bouts.Count > 0).ToList())
+            {
+                int window = Math.Max(1, e.Week - (e.BookedWeek >= 0 ? e.BookedWeek : e.Week - 8));
+                double elapsed = Math.Max(0, Math.Min(1, 1 - (e.Week - Week) / (double)window));
+                var now = Money(e, 1.0, null, presaleOnly: true);
+                int target = (int)(Math.Min(e.Venue.Capacity, now.Attendance) * 0.75 * elapsed);
+                int sell = Math.Max(0, Math.Min(e.Venue.Capacity - e.TicketsSold, target - e.TicketsSold));
+                e.TicketsSold += sell;
+                e.PresaleGate += (long)sell * e.TicketPrice;
+            }
+        }
+
         /// <summary>Expected money for a card as booked: no injuries, average luck.</summary>
         public Finances Project(FightNight e) => Money(e, 1.0, null);
 
-        private Finances Money(FightNight e, double luck, Func<Bout, int>? winnerOf)
+        private Finances Money(FightNight e, double luck, Func<Bout, int>? winnerOf, bool presaleOnly = false)
         {
             var p = PromotionById(e.PromotionId);
             var f = new Finances();
@@ -403,8 +423,21 @@ namespace DefyMma.Core.Game
             // An unknown promotion can't charge big-show prices, however good the card: fans pay for the name too.
             double priceTolerance = Math.Min(1.0, 0.55 + p.Reputation / 100.0);
             double demand = (baseCrowd + sold * 80) * RepFactor(p) * market * Math.Exp(-e.TicketPrice / (TicketSensitivity(sold) * priceTolerance));
-            f.Attendance = (int)Math.Min(e.Venue.Capacity, demand);
-            f.Gate = (long)f.Attendance * e.TicketPrice;
+            if (p.IsPlayer && e.TicketsSold > 0 && !presaleOnly)
+            {
+                // Tickets already sold stay sold at what fans paid; only the rest go at tonight's price.
+                int cap = e.Venue.Capacity;
+                int presold = Math.Min(e.TicketsSold, cap);
+                long presaleGate = e.TicketsSold > cap ? e.PresaleGate * cap / e.TicketsSold : e.PresaleGate;
+                int walkUp = (int)Math.Max(0, Math.Min(cap - presold, demand - presold));
+                f.Attendance = presold + walkUp;
+                f.Gate = presaleGate + (long)walkUp * e.TicketPrice;
+            }
+            else
+            {
+                f.Attendance = (int)Math.Min(e.Venue.Capacity, demand);
+                f.Gate = (long)f.Attendance * e.TicketPrice;
+            }
             if (live.Count == 0) f.Refunds = f.Gate;
             else if (sold > 0 && draw < sold)
             {
@@ -493,6 +526,7 @@ namespace DefyMma.Core.Game
 
         private void ProWeek()
         {
+            SellTickets();
             foreach (var f in Pros)
             {
                 var emp = EmployerOf(f);
@@ -674,7 +708,7 @@ namespace DefyMma.Core.Game
                 {
                     if (b.Cancelled || _hurtFighters.Contains(id)) continue;
                     var f = FighterById(id)!;
-                    double risk = f.Has(Trait.InjuryProne) ? 0.1 : f.Has(Trait.Durable) ? 0.02 : 0.04;
+                    double risk = f.Has(Trait.InjuryProne) ? 0.08 : f.Has(Trait.Durable) ? 0.016 : 0.032;
                     if (!_rng.Chance(risk)) continue;
                     b.Cancelled = true;
                     b.CancelReason = $"{f.FullName} pulled out injured";
