@@ -705,6 +705,10 @@ details.pbp .feed{min-height:0;max-height:480px;padding:4px 0}
 @media(prefers-reduced-motion:reduce){.now.shk,.now.shk2,.oct.shk,.oct.shk2{animation:none}}
 .rk{display:inline-block;font:700 .72em var(--body);letter-spacing:.02em;color:var(--mute);background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:1px 5px;margin-right:2px;vertical-align:.12em}
 .rk.c{color:#1a1405;background:var(--gold);border-color:var(--gold)}
+.cb2-match{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:6px 0 2px;color:var(--ink-2,var(--muted))}
+.cb2-match>span:first-child{font-weight:600;color:var(--ink)}
+.cb2-match .edge{background:color-mix(in srgb,var(--ink) 7%,transparent);border-radius:999px;padding:2px 9px}
+.cb2-match .edge b{color:var(--ink);font-weight:600}
 </style>
 </head>
 <body>
@@ -747,7 +751,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='sim-10';
+const ENGINE='sim-11';
 // Saves carry forward across updates: an older save's actions are replayed on the new engine.
 // Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
 const MIGRATIONS={
@@ -1685,6 +1689,12 @@ function wireBook(){
     if(r.error){toast(r.error);return}evNew=false;BOOK_WEEK=null;toast(`${r.name} booked for ${r.label}.`);refresh();vEvent()};
   if($('bookx'))$('bookx').onclick=()=>{evNew=false;BOOK_WEEK=null;vEvent()};
 }
+function matchLine(b){
+  if(b.chanceA==null)return'';
+  const fav=b.chanceA>=50?b.a:b.b,pct=b.chanceA>=50?b.chanceA:100-b.chanceA;
+  const ed=(b.edges||[]).map(x=>`<span class="edge" title="${esc((x.points>0?b.a:b.b).lastName+' '+x.note)}">${esc(x.area)} <b>${esc((x.points>0?b.a:b.b).lastName)}</b></span>`).join('');
+  return `<div class="cb2-match small"><span>${pct<=55?'Pick\'em':`<b>${esc(fav.lastName)}</b> ${pct}%`}</span>${ed||'<span class="muted">No clear edges anywhere</span>'}</div>`;
+}
 function boutRow(b,c){
   const own=(S.belts||[]).includes(b.weightClass);
   const kind=b.title?1:b.interim?2:0;
@@ -1694,6 +1704,7 @@ function boutRow(b,c){
     <div class="cb2-head"><span class="k">${b.mainEvent?'Main event':b.index===1&&b.segment==='MainCard'?'Co-main':segName(b.segment)} &middot; ${esc(wcName(b.weightClass))}</span>${kind===1?'<span class="pill gold">Title fight</span>':kind===2?'<span class="pill gold">Interim title</span>':''}
       <span class="cb2-act"><button class="icon" data-mv="${b.index}|-1" ${b.index===0?'disabled':''} aria-label="Move up">&#9650;</button><button class="icon" data-mv="${b.index}|1" ${b.index===c.bouts.length-1?'disabled':''} aria-label="Move down">&#9660;</button><button class="icon ${sureRemove===b.index?'danger':''}" data-rm="${b.index}" aria-label="${sureRemove===b.index?'Click again to remove':'Remove bout'}" title="${sureRemove===b.index?'Click again to remove':'Remove'}">${sureRemove===b.index?'Sure?':'&#10005;'}</button></span></div>
     <div class="cb2-fight">${side(b.a,'ra',b.coachA,b.oddsA)}<span class="cb2-vs">VS</span>${side(b.b,'ba',b.coachB,b.oddsB)}</div>
+    ${matchLine(b)}
     ${[b.a,b.b].filter(x=>/Risky|Unreliable/.test(x.cut)).map(x=>`<div class="small"><span class="pill ${/Unreliable/.test(x.cut)?'bad':'warn'}">Weight</span> ${esc(x.lastName)}: ${esc(x.cut.toLowerCase())}.</div>`).join('')}
     <div class="cb2-opts">
       ${seg('Title',[[0,'No belt'],[1,'Title',!own],[2,'Interim',!own]],kind,'data-tt')}

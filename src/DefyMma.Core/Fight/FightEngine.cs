@@ -53,8 +53,8 @@ namespace DefyMma.Core.Fight
             }
             _c = new[]
             {
-                new Corner(a, (_opt.PlanA ?? GamePlan.For(a)).Clone(), _opt.MindA, Form(a)),
-                new Corner(b, (_opt.PlanB ?? GamePlan.For(b)).Clone(), _opt.MindB, Form(b)),
+                new Corner(a, (_opt.PlanA ?? GamePlan.For(a)).Clone().Read(a, b), _opt.MindA, Form(a)),
+                new Corner(b, (_opt.PlanB ?? GamePlan.For(b)).Clone().Read(b, a), _opt.MindB, Form(b)),
             };
             _judges = Judge.Panel(_rng);
             _wcPower = WeightPower(a.WeightClass);
@@ -781,7 +781,7 @@ namespace DefyMma.Core.Fight
 
             double off = a.Takedowns * 0.65 + a.Strength * 0.2 + a.Speed * 0.15;
             double def = d.TakedownDefense * 0.7 + d.Strength * 0.15 + d.Scrambles * 0.15 - opp.LegDamage * 0.2;
-            double p = 0.32 + (off - def) / 130.0 + (fromClinch ? 0.08 : 0) + (me.Gas - opp.Gas) * 0.3 + (opp.IsHurt ? 0.2 : 0);
+            double p = 0.32 + (off - def) / 100.0 + (fromClinch ? 0.08 : 0) + (me.Gas - opp.Gas) * 0.3 + (opp.IsHurt ? 0.2 : 0);
             p = Math.Max(0.05, Math.Min(0.85, p));
 
             if (_rng.Chance(p))

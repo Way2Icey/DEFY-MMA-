@@ -652,7 +652,7 @@ namespace DefyMma.Web
                     var ca = W.ContractOf(a.Id); var cc = W.ContractOf(c.Id);
                     return new
                     {
-                        index = i, a = ProRow(a), b = ProRow(c), oddsA = odds.a, oddsB = odds.b, weightClass = b.WeightClass.ToString(), title = b.TitleFight, interim = b.Interim,
+                        index = i, a = ProRow(a), b = ProRow(c), oddsA = odds.a, oddsB = odds.b, chanceA = Math.Round(W.WinChance(a, c) * 100), edges = DefyMma.Core.Fight.Matchup.Edges(a, c).Take(3).Select(x => new { area = x.Area, points = x.Points, note = x.Note }).ToList(), weightClass = b.WeightClass.ToString(), title = b.TitleFight, interim = b.Interim,
                         rounds = b.Rounds, roundsLocked = b.TitleFight || b.Interim, segment = b.Segment.ToString(), mainEvent = b.IsMainEvent,
                         extra = b.ExtraA + b.ExtraB,
                         purseA = new { show = sa, win = wa, minShow = ca?.ShowPurse ?? 0, minWin = ca?.WinBonus ?? 0 },

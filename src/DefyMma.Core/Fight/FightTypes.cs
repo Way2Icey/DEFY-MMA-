@@ -102,6 +102,23 @@ namespace DefyMma.Core.Fight
 
         public GamePlan Clone() => (GamePlan)MemberwiseClone();
 
+        /// <summary>
+        /// Bend the plan toward the matchup: shoot more on someone who can't stop takedowns, keep it standing
+        /// against a better wrestler, strike more when the hands are better. Smart fighters (Fight IQ) read it
+        /// harder; a dull one mostly fights their own fight whoever is across the cage.
+        /// </summary>
+        public GamePlan Read(Fighter me, Fighter opp)
+        {
+            var a = me.Attributes; var o = opp.Attributes;
+            double wrestle = a.Takedowns - o.TakedownDefense;
+            double ground = (a.TopControl + a.Submissions - o.Scrambles - o.SubmissionDefense) / 2.0;
+            double strike = a.StrikingOverall - o.StrikingOverall;
+            double iq = 0.5 + a.FightIQ / 100.0;
+            Grappling *= System.Math.Max(0.35, System.Math.Min(2.8, System.Math.Exp(iq * (0.018 * wrestle + 0.008 * ground - 0.012 * strike))));
+            Striking *= System.Math.Max(0.6, System.Math.Min(1.6, System.Math.Exp(iq * 0.01 * strike)));
+            return this;
+        }
+
         /// <summary>The natural plan, bent toward a camp game plan.</summary>
         public static GamePlan ForStyle(Fighter f, PlanStyle style)
         {

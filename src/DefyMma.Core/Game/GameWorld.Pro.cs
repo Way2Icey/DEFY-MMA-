@@ -379,8 +379,8 @@ namespace DefyMma.Core.Game
         /// <summary>How fast ticket demand falls with price. A hot card holds its price better, but only so far.</summary>
         private static double TicketSensitivity(double draw) => 21 + Math.Min(draw, 140) * 0.3;
 
-        /// <summary>Chance that a beats c, from Elo.</summary>
-        public double WinChance(Fighter a, Fighter c) => 1 / (1 + Math.Pow(10, (c.Elo - a.Elo) / 400));
+        /// <summary>Chance that a beats c, from the matchup: ability, styles, power, cardio and record.</summary>
+        public double WinChance(Fighter a, Fighter c) => DefyMma.Core.Fight.Matchup.Chance(a, c);
 
         public long TvRightsPerEvent(Promotion p) => 20_000 + (long)p.Reputation * p.Reputation * 25;
 
