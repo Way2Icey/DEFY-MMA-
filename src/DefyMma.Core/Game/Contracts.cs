@@ -50,6 +50,11 @@ namespace DefyMma.Core.Game
             double backsItUp = Math.Max(0.25, Math.Min(1.0, (ovr - 40) / 35.0));
             // Ability climbs about 9% a point, so there is no cliff between a journeyman and a contender.
             double ask = 950 * Math.Exp((ovr - 45) * 0.1) + Math.Pow(f.Hype, 2) * 5.5 * backsItUp + f.Record.Wins * 60;
+            // Journeymen come cheap: below about 63 overall the price falls away (15% off at 50), and a
+            // record full of losses talks it down further. Contenders and stars cost what they always did.
+            ask *= Math.Max(0.85, Math.Min(1.0, 0.85 + (ovr - 50) * 0.0125));
+            int bouts = f.Record.Wins + f.Record.Losses + f.Record.Draws;
+            if (bouts >= 4) ask *= 0.9 + 0.1 * f.Record.Wins / (double)bouts;
             if (champion) ask *= 1.5;
             ask *= StageFactor(f, stage);
             return RoundMoney(ask);
