@@ -1841,8 +1841,9 @@ function cornerCard(f,side){
 function boutBuilder(){
   const all=call('Roster');
   if(!all.length)return `<div class="builder"><p style="margin:0">You have no fighters to match yet.</p><div class="row"><button class="primary" data-go="fa">Sign free agents</button><button data-go="camps">Find gyms</button><button id="bbx">Close</button></div></div>`;
-  // Only fighters who are fit, under contract and not already in a bout on any of your cards.
-  const r=all.filter(f=>f.available&&!f.bookedOn&&(!f.contract||f.contract.fightsLeft>0));
+    // Cleared by fight night, not necessarily today: a fighter 2 weeks from ready can go on a card 4 weeks out.
+  const cw=(()=>{try{const c=call('GetCard');return c.none?0:c.weeksOut}catch(e){return 0}})();
+  const r=all.filter(f=>(f.available||f.outWeeks<=cw)&&!f.bookedOn&&(!f.contract||f.contract.fightsLeft>0));
   if(!r.find(f=>f.id===bb.a))bb.a=r[0]?r[0].id:'';
   const A0=r.find(f=>f.id===bb.a);
   const opp=r.filter(f=>A0&&f.weightClass===A0.weightClass&&f.id!==bb.a);
@@ -1860,7 +1861,7 @@ function boutBuilder(){
     </div>
     ${A0&&B0?meetLine(call('History',A0.id,B0.id),true):''}
     <div class="row">${dd('bbSeg','Slot',SEGS,'MainCard')}<label class="toggle" for="bt2" style="color:var(--ink)"><input type="checkbox" id="bt2" ${bb.title&&canTitle?'checked':''} ${canTitle?'':'disabled'}> Title fight${A0&&!canTitle?` <button class="link" data-go="belts">(buy the ${esc(wcName(A0.weightClass))} belt first)</button>`:''}</label></div>
-    <div class="row"><button class="primary" id="bgo" ${bb.b?'':'disabled'}>Offer the fight</button><span class="muted small">Only fighters who are fit and not already booked are listed. Both camps answer right away.</span></div>
+    <div class="row"><button class="primary" id="bgo" ${bb.b?'':'disabled'}>Offer the fight</button><span class="muted small">Only fighters cleared by fight night and not already booked are listed. Both camps answer right away.</span></div>
   </div>`;
 }
 function wireBuilder(){
