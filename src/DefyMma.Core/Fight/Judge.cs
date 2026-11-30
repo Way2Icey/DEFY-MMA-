@@ -27,9 +27,11 @@ namespace DefyMma.Core.Fight
             var start = rng.Range(0, Names.Length);
             var panel = new Judge[3];
             for (int i = 0; i < 3; i++)
-                panel[i] = new Judge(Names[(start + i * 2) % Names.Length], rng.Range(0.8, 1.2), rng.Range(0.75, 1.25), rng.Range(1.5, 3.5));
+                panel[i] = new Judge(Names[(start + i * 2) % Names.Length], rng.Range(0.75, 1.25), rng.Range(0.65, 1.35), rng.Range(0.7, 1.3));
             return panel;
         }
+
+        internal const double Spread = 2.0, RelNoise = 0.3;
 
         public double Points(FightStats s) =>
             StrikingWeight * (s.DamageDealt + s.SigLanded * 0.35)
@@ -39,7 +41,10 @@ namespace DefyMma.Core.Fight
         /// <summary>Returns {scoreA, scoreB} for one round.</summary>
         public int[] ScoreRound(FightStats a, FightStats b, Rng rng)
         {
-            double diff = Points(a) - Points(b) + rng.Gaussian() * Noise;
+            // Judges see the round, not the stat sheet: a close round is a coin flip between them,
+            // a one-sided round isn't. Their noise grows with how much happened.
+            double pa = Points(a), pb = Points(b);
+            double diff = pa - pb + rng.Gaussian() * Noise * (Spread + RelNoise * (pa + pb));
             if (Math.Abs(diff) < 0.4) return new[] { 10, 10 };
             var winner = diff > 0 ? a : b;
             var loser = diff > 0 ? b : a;

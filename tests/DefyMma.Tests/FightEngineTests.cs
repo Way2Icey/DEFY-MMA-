@@ -186,5 +186,22 @@ namespace DefyMma.Tests
             Assert.True(techDec >= 60, $"technician won only {techDec}% on the cards");
             Assert.True(grapSub >= 30, $"sub specialist won only {grapSub}% by submission");
         }
+    
+
+        [Fact]
+        public void UpsetsAndSplitDecisionsHappen()
+        {
+            var fav = Make("Fav", 19); var dog = Make("Dog", 15);
+            int favWins = 0, decisions = 0, splits = 0, n = 800;
+            for (ulong s = 1; s <= (ulong)n; s++)
+            {
+                var r = new FightEngine(fav, dog, new FightOptions { Seed = s }).RunToEnd();
+                if (r.Winner == 0) favWins++;
+                if (r.Method == FinishMethod.Decision) { decisions++; if (r.Decision != DecisionType.Unanimous) splits++; }
+            }
+            // A small edge wins more often than not, but nowhere near every time.
+            Assert.InRange(favWins / (double)n, 0.55, 0.85);
+            Assert.True(splits * 100 / decisions >= 12, $"only {splits} of {decisions} decisions were split or majority");
+        }
     }
 }

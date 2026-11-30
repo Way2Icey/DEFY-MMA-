@@ -32,18 +32,24 @@ namespace DefyMma.Core.Fight
         private int _idleTicks;
         private int _groundStall;
         private int _clock; // seconds left shown on the next event this tick
+        private readonly double _wcPower, _wcPace;
 
         public FightEngine(Fighter a, Fighter b, FightOptions? options = null)
         {
             _opt = options ?? new FightOptions();
             _rng = new Rng(_opt.Seed);
             _narrator = new Narrator(new Rng(_opt.Seed ^ 0x5EED_CAFEUL));
+            // Nobody fights exactly to their ratings. Some nights everything lands, some nights nothing
+            // does, and that's where upsets come from. Composed fighters swing less.
+            int Form(Fighter f) => (int)Math.Round(Math.Max(-FormCap, Math.Min(FormCap, _rng.Gaussian() * FormSpread * (1.2 - f.Attributes.Composure / 250.0))));
             _c = new[]
             {
-                new Corner(a, (_opt.PlanA ?? GamePlan.For(a)).Clone(), _opt.MindA),
-                new Corner(b, (_opt.PlanB ?? GamePlan.For(b)).Clone(), _opt.MindB),
+                new Corner(a, (_opt.PlanA ?? GamePlan.For(a)).Clone(), _opt.MindA, Form(a)),
+                new Corner(b, (_opt.PlanB ?? GamePlan.For(b)).Clone(), _opt.MindB, Form(b)),
             };
             _judges = Judge.Panel(_rng);
+            _wcPower = WeightPower(a.WeightClass);
+            _wcPace = WeightPace(a.WeightClass);
         }
 
         public Fighter FighterA => _c[0].Fighter;
@@ -60,6 +66,9 @@ namespace DefyMma.Core.Fight
         public IReadOnlyList<FightEvent> Log => _log;
         public IReadOnlyList<Judge> Judges => _judges;
 
+        internal const double FormSpread = 9, FormCap = 20;
+        /// <summary>Fight-night form in rating points: + sharp, - flat.</summary>
+        public int Form(int corner) => _c[corner].Form;
         public double Stamina(int corner) => _c[corner].Stamina;
         public double HeadDamage(int corner) => _c[corner].HeadDamage;
         public double BodyDamage(int corner) => _c[corner].BodyDamage;
@@ -195,7 +204,7 @@ namespace DefyMma.Core.Fight
             {
                 c.MaxStamina = Math.Max(40, 100 - c.BodyDamage * 0.25);
                 c.Stamina = Math.Min(c.MaxStamina, c.Stamina + 12 + c.A.Recovery * 0.18);
-                c.HeadDamage *= 0.92 - c.A.Recovery / 1000.0;
+                c.HeadDamage *= 0.85 - c.A.Recovery / 800.0;
                 c.LegDamage *= 0.95;
                 c.HurtTicks = 0;
                 c.Wobble = false;
@@ -322,6 +331,7 @@ namespace DefyMma.Core.Fight
         {
             var r = new FightResult();
             r.Totals = new[] { _c[0].Total, _c[1].Total };
+            r.Form = new[] { _c[0].Form, _c[1].Form };
             return r;
         }
 
@@ -364,7 +374,12 @@ namespace DefyMma.Core.Fight
                 if (c.HurtTicks > 0)
                 {
                     c.HurtTicks--;
-                    if (c.HurtTicks == 0 && !c.Wobble) Emit(EventKind.Recovered, Array.IndexOf(_c, c), 1);
+                    if (c.HurtTicks == 0 && !c.Wobble)
+                    {
+                        Emit(EventKind.Recovered, Array.IndexOf(_c, c), 1);
+                        // Surviving the storm: a fighter with heart gets a second wind and clears some of the fog.
+                        if (_rng.Chance(c.A.Heart / 130.0)) { c.Stamina = Math.Min(c.MaxStamina, c.Stamina + 12); c.HeadDamage *= SecondWind; }
+                    }
                     if (c.HurtTicks == 0) c.Wobble = false;
                 }
                 if (!c.GassedCalled && c.Stamina < 18)
@@ -375,8 +390,9 @@ namespace DefyMma.Core.Fight
             }
             if (Position == Position.Ground && TopIndex >= 0) _c[TopIndex].Round.ControlSeconds += SecondsPerTick;
 
-            double pace = (_c[0].Plan.Pace * _c[0].Gas + _c[1].Plan.Pace * _c[1].Gas) / 2.0;
-            double pActive = Position == Position.Ground ? 0.75 : 0.68 * pace;
+            double pace = (_c[0].Plan.Pace * _c[0].Gas + _c[1].Plan.Pace * _c[1].Gas) / 2.0 * _wcPace;
+            double pActive = Position == Position.Ground ? 0.75 : Math.Min(0.95, DistanceActivity * pace);
+            if (Round == 1 && _tick < 8) pActive *= 0.7; // the feeling-out minute
             if (_c[0].IsHurt || _c[1].IsHurt) pActive = 0.9;
 
             if (!_rng.Chance(pActive))
@@ -435,15 +451,18 @@ namespace DefyMma.Core.Fight
             var opp = _c[1 - i];
             double strike = me.Plan.Striking * (opp.IsHurt ? 1.6 : 1.0);
             double takedown = me.Plan.Grappling * (0.3 + me.A.Takedowns / 100.0) * 0.55;
-            double clinch = me.Plan.Grappling * 0.2 + me.A.ClinchStriking / 500.0;
+            double clinch = me.Plan.Grappling * 0.2 + me.A.ClinchStriking / 500.0 + Math.Max(0, me.A.ClinchStriking - 60) / 120.0;
 
             switch (_rng.Weighted(new[] { strike, takedown, clinch }))
             {
                 case 0:
                     ThrowCombination(i);
-                    // The other fighter often fires back in the same exchange.
-                    if (!IsOver && Position == Position.Distance && _rng.Chance(0.2 + opp.A.Aggression / 250.0 - (opp.IsHurt ? 0.2 : 0)))
+                    // The other fighter often fires back in the same exchange, and a hurt fighter swings back in desperation.
+                    if (!IsOver && Position == Position.Distance && _rng.Chance(ReturnFire + opp.A.Aggression / 250.0 + (opp.IsHurt ? opp.A.Heart / 250.0 - 0.1 : 0)))
                         ThrowCombination(1 - i);
+                    // Busy exchanges: a second burst in the same five seconds.
+                    if (!IsOver && Position == Position.Distance && _rng.Chance(SecondBurst * _wcPace * me.Gas))
+                        ThrowCombination(_rng.Chance(0.6) ? i : 1 - i);
                     break;
                 case 1: ResolveTakedown(i, false); break;
                 default:
@@ -461,11 +480,11 @@ namespace DefyMma.Core.Fight
         private void ThrowCombination(int i)
         {
             var me = _c[i];
-            int max = 1 + (int)(me.A.Boxing / 30.0);
+            int max = 2 + (int)(me.A.Boxing / 30.0);
             for (int n = 0; n < max && !IsOver && Position == Position.Distance; n++)
             {
                 ResolveStrike(i, PickDistanceStrike(me), false);
-                if (!_rng.Chance((0.3 + me.A.Boxing / 250.0 + (_c[1 - i].IsHurt ? 0.25 : 0)) * (0.4 + 0.6 * me.Gas))) break;
+                if (!_rng.Chance((ComboChain + me.A.Boxing / 250.0 + (_c[1 - i].IsHurt ? 0.25 : 0)) * (0.4 + 0.6 * me.Gas))) break;
             }
         }
 
@@ -492,14 +511,15 @@ namespace DefyMma.Core.Fight
             var me = _c[i];
             double strikes = 0.2 + me.A.ClinchStriking / 100.0 * me.Plan.Striking;
             double takedown = me.Plan.Grappling * me.A.Takedowns / 100.0 * 0.9;
-            double separate = 0.3 * (me.Plan.Striking > me.Plan.Grappling ? 1.3 : 0.5);
+            double separate = 0.3 * (me.Plan.Striking > me.Plan.Grappling ? 1.3 : 0.5) * (me.A.ClinchStriking >= 70 ? 0.5 : 1.0);
 
             switch (_rng.Weighted(new[] { strikes, takedown, separate }))
             {
                 case 0:
-                    var w = new[] { 1.0, 0.5, 0.6 * me.A.ClinchStriking / 60.0, 1.0 };
+                    double cs = me.A.ClinchStriking / 60.0;
+                    var w = new[] { 1.0, 0.5 * cs, 0.6 * cs, 1.0 / cs };
                     ResolveStrike(i, Strike.InClinch[_rng.Weighted(w)], false);
-                    if (!IsOver && Position == Position.Clinch && _rng.Chance(0.45))
+                    if (!IsOver && Position == Position.Clinch && _rng.Chance(0.3 + me.A.ClinchStriking / 300.0))
                         ResolveStrike(i, Strike.InClinch[_rng.Weighted(w)], false);
                     break;
                 case 1: ResolveTakedown(i, true); break;
@@ -532,7 +552,7 @@ namespace DefyMma.Core.Fight
                 ? d.StrikeDefense * 0.4 + d.Scrambles * 0.3 + d.FightIQ * 0.3
                 : d.StrikeDefense * 0.7 + d.Speed * 0.3 - opp.LegDamage * 0.15;
 
-            double p = 0.36 + (offense - defense) / 160.0 + s.AccuracyMod + (me.Gas - opp.Gas) * 0.15;
+            double p = StrikeAccuracy + (offense - defense) / 160.0 + s.AccuracyMod + (me.Gas - opp.Gas) * 0.15;
             if (Position == Position.Distance) p += (me.Fighter.ReachCm - opp.Fighter.ReachCm) / 200.0;
             if (s.Skill == StrikeSkill.Ground) p += GroundStrikeBonus();
             if (opp.IsHurt) p += 0.18;
@@ -547,7 +567,7 @@ namespace DefyMma.Core.Fight
             {
                 Emit(counter ? EventKind.Counter : EventKind.StrikeMissed, i, 0, s.Name, 0, landed: false);
                 if (!counter && Position == Position.Distance &&
-                    _rng.Chance(0.1 + (d.FightIQ + d.Boxing - 100) / 400.0))
+                    _rng.Chance(0.1 + (d.FightIQ + d.Boxing - 100) / 400.0 + (opp.IsHurt && !opp.Wobble ? HunterCaught * d.Heart / 100.0 : 0)))
                 {
                     var c = _rng.Chance(0.5) ? Strike.Cross : Strike.Hook;
                     ResolveStrike(1 - i, c, true);
@@ -555,18 +575,21 @@ namespace DefyMma.Core.Fight
                 return;
             }
 
+            // The shot itself decides knockdowns and hurts; only part of it piles up as damage, because
+            // real fights carry many more strikes than the old engine threw.
             double dmg = s.BaseDamage * (0.55 + a.Power / 100.0 * 0.9) * _rng.Range(0.6, 1.45) * me.Gas;
             if (s.Skill == StrikeSkill.Ground) dmg *= GroundDamageMultiplier();
             if (counter) dmg *= 1.25;
+            double wear = dmg * DamageScale;
 
             me.Round.TotalLanded++;
             me.Round.SigLanded++;
-            me.Round.DamageDealt += dmg;
+            me.Round.DamageDealt += wear;
             switch (s.Target)
             {
-                case Target.Head: opp.HeadDamage += dmg; me.Round.HeadLanded++; break;
-                case Target.Body: opp.BodyDamage += dmg; Drain(opp, dmg * 0.6); me.Round.BodyLanded++; break;
-                case Target.Legs: opp.LegDamage += dmg; Drain(opp, dmg * 0.2); me.Round.LegsLanded++; break;
+                case Target.Head: opp.HeadDamage += wear; me.Round.HeadLanded++; break;
+                case Target.Body: opp.BodyDamage += wear; Drain(opp, wear * 0.6); me.Round.BodyLanded++; break;
+                case Target.Legs: opp.LegDamage += wear; Drain(opp, wear * 0.2); me.Round.LegsLanded++; break;
             }
 
             Emit(counter ? EventKind.Counter : EventKind.StrikeLanded, i, dmg >= 7 || counter ? 1 : 0, s.Name, dmg);
@@ -575,7 +598,7 @@ namespace DefyMma.Core.Fight
             {
                 case Target.Head: HeadTrauma(i, s, dmg); break;
                 case Target.Body: BodyTrauma(i, s, dmg); break;
-                case Target.Legs: LegTrauma(i, dmg); break;
+                case Target.Legs: LegTrauma(i, wear); break;
             }
         }
 
@@ -584,7 +607,7 @@ namespace DefyMma.Core.Fight
 
         /// <summary>How easily a fighter goes out: chin, damage taken tonight, and how tired they are.</summary>
         private double Vulnerability(Corner c) =>
-            Math.Max(0.4, 1.55 - c.A.Chin / 90.0) * (1 + c.HeadDamage / 110.0) * (1 + (1 - c.Gas) * 1.1) * (c.IsHurt && !c.Wobble ? 1.8 : c.IsHurt ? 1.3 : 1.0);
+            Math.Max(0.4, 1.55 - c.A.Chin / 90.0) * (1 + c.HeadDamage / CarryOver) * (1 + (1 - c.Gas) * 1.1) * (c.IsHurt && !c.Wobble ? 1.8 : c.IsHurt ? 1.3 : 1.0);
 
         private void HeadTrauma(int i, Strike s, double dmg)
         {
@@ -592,12 +615,12 @@ namespace DefyMma.Core.Fight
             var me = _c[i];
             var opp = _c[1 - i];
             var d = opp.A;
-            double pf = PunchFactor(me.A.Power);
+            double pf = PunchFactor(me.A.Power) * _wcPower;
             double vulnerability = Vulnerability(opp);
             bool onGround = Position == Position.Ground;
 
             // Cuts: elbows and heavy shots open them, more shots make them worse.
-            if (opp.Cut > 0) opp.Cut += dmg * 0.5;
+            if (opp.Cut > 0) opp.Cut += dmg * DamageScale * 0.5;
             else if (dmg >= 5 && _rng.Chance(0.007 * (dmg - 4) * (s.Name.Contains("elbow") ? 4 : 1)))
             {
                 opp.Cut = _rng.Range(12.0, 24.0);
@@ -607,7 +630,7 @@ namespace DefyMma.Core.Fight
             // Already hurt and taking more: the referee may step in.
             if (opp.IsHurt && !opp.Wobble)
             {
-                double tko = (TkoBase + dmg * 0.007 + opp.HeadDamage / 700.0 - d.Heart / 1500.0) * (onGround ? 1.5 : 1.0) * (0.6 + 0.4 * pf);
+                double tko = (TkoBase + dmg * TkoPerDamage + opp.HeadDamage / 700.0 - d.Heart / 1500.0) * (onGround ? 1.5 : 1.0) * (0.6 + 0.4 * pf);
                 if (_rng.Chance(tko))
                 {
                     Stop(i, FinishMethod.TKO, onGround ? "ground and pound" : "punches");
@@ -641,7 +664,7 @@ namespace DefyMma.Core.Fight
 
             if ((!opp.IsHurt || opp.Wobble) && _rng.Chance(Math.Max(0, dmg - 3.5) * HurtRate * vulnerability * pf))
             {
-                opp.HurtTicks = 2 + _rng.Range(0, 3) + (d.Recovery < 40 ? 1 : 0);
+                opp.HurtTicks = 2 + _rng.Range(0, 3) + (d.Recovery < 40 ? 1 : 0) - (d.Recovery >= 75 && _rng.Chance(0.5) ? 1 : 0);
                 opp.Wobble = false;
                 Emit(EventKind.Hurt, i, 2, s.Name, dmg);
                 Trouble(i);
@@ -652,9 +675,9 @@ namespace DefyMma.Core.Fight
                 opp.Wobble = true;
                 Emit(EventKind.Wobbled, i, 1, s.Name, dmg);
             }
-            else if (opp.IsHurt && !opp.Wobble)
+            else if (opp.IsHurt && !opp.Wobble && dmg >= 5 && opp.HurtTicks < 6)
             {
-                opp.HurtTicks++;
+                opp.HurtTicks++; // only a real shot keeps them in trouble
             }
         }
 
@@ -672,7 +695,23 @@ namespace DefyMma.Core.Fight
         }
 
         // Tuned so a 3-round fight between two average pros finishes about half the time, like the UFC.
-        internal const double KnockdownRate = 0.010, HurtRate = 0.013, TkoBase = 0.02;
+        internal const double KnockdownRate = 0.006, HurtRate = 0.0085, TkoBase = 0.005, TkoPerDamage = 0.004;
+        internal const double DamageScale = 0.62, ReturnFire = 0.3, SecondBurst = 0.6, StrikeAccuracy = 0.42, DistanceActivity = 0.85, ComboChain = 0.5, HunterCaught = 0.45, CarryOver = 110, SecondWind = 0.8;
+
+        /// <summary>Heavier classes hit harder and slower; lighter ones throw more and go the distance more.</summary>
+        internal static double WeightPower(WeightClass w) => w switch
+        {
+            WeightClass.Flyweight => 0.7, WeightClass.Bantamweight => 0.8, WeightClass.Featherweight => 0.9,
+            WeightClass.Lightweight => 1.0, WeightClass.Welterweight => 1.08, WeightClass.Middleweight => 1.18,
+            WeightClass.LightHeavyweight => 1.35, _ => 1.6,
+        };
+        internal static double WeightPace(WeightClass w) => w switch
+        {
+            WeightClass.Flyweight => 1.12, WeightClass.Bantamweight => 1.08, WeightClass.Featherweight => 1.05,
+            WeightClass.Lightweight => 1.0, WeightClass.Welterweight => 0.98, WeightClass.Middleweight => 0.95,
+            WeightClass.LightHeavyweight => 0.92, _ => 0.86,
+        };
+
 
         private void BodyTrauma(int i, Strike s, double dmg)
         {

@@ -44,6 +44,9 @@ namespace DefyMma.Core.Game
                 if (corner != null) list.Add(corner);
                 var coach = CoachInsight(i, me);
                 if (coach != null) list.Add(coach);
+                int form = r.Form != null && r.Form.Length == 2 ? r.Form[i] : 0;
+                if (form >= 8) list.Add(new Insight { Kind = "Mind", Side = i, Text = $"{me.LastName} was razor sharp tonight, fighting well above their ratings", Verdict = 1 });
+                else if (form <= -8) list.Add(new Insight { Kind = "Mind", Side = i, Text = $"{me.LastName} looked flat tonight, a step behind their usual level", Verdict = -1 });
                 var mind = i == 0 ? b.MindA : b.MindB;
                 if (mind != null && mind.Notes.Count > 0)
                 {

@@ -223,7 +223,8 @@ namespace DefyMma.Tests
             w.Player.Reputation = 40;
             w.Player.EventsHeld = 5;
             ProveBusiness(w, cards: 5, gatePerCard: 60_000, crowd: 1_500);
-            for (int i = 0; i < 60 && w.SponsorDeals.All(d => d.Condition != SponsorCondition.None); i++) w.AdvanceWeek();
+            // Hold reputation where it was: above 45 the PPV-only offers take its place, which isn't what this checks.
+            for (int i = 0; i < 60 && w.SponsorDeals.All(d => d.Condition != SponsorCondition.None); i++) { w.Player.Reputation = 40; w.AdvanceWeek(); }
             Assert.Contains(w.SponsorDeals, d => d.Condition == SponsorCondition.None);
             Assert.DoesNotContain(w.Inbox, d => d.Kind == "Sponsor" && d.Text.Contains("No strings"));
         }

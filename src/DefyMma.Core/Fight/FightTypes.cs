@@ -196,6 +196,8 @@ namespace DefyMma.Core.Fight
         public int Round { get; set; }
         /// <summary>Seconds elapsed in the final round.</summary>
         public int TimeInRound { get; set; }
+        /// <summary>How each corner showed up on the night, in rating points: + sharp, - flat.</summary>
+        public int[] Form { get; set; } = new int[2];
         /// <summary>[judge][corner] totals. Empty if the fight was finished.</summary>
         public int[][] Scorecards { get; set; } = new int[0][];
         /// <summary>Each round as the judges scored it: judge 1 red, blue, judge 2 red, blue, judge 3 red, blue.</summary>
@@ -241,15 +243,18 @@ namespace DefyMma.Core.Fight
         public FightStats Total = new FightStats();
         public readonly List<FightStats> Rounds = new List<FightStats>();
 
-        public Corner(Fighter f, GamePlan plan, FightMind? mind = null)
+        public Corner(Fighter f, GamePlan plan, FightMind? mind = null, int form = 0)
         {
-            Fighter = f; Plan = plan;
-            A = mind == null ? f.Attributes : mind.Apply(f.Attributes);
+            Fighter = f; Plan = plan; Form = form;
+            var a = mind == null ? f.Attributes : mind.Apply(f.Attributes);
+            A = form == 0 ? a : a.Shifted(form);
             if (mind != null && mind.Pace != 0) Plan.Pace = System.Math.Max(0.6, System.Math.Min(1.45, Plan.Pace + mind.Pace));
         }
 
         /// <summary>The ratings they fight with tonight.</summary>
         public readonly Attributes A;
+        /// <summary>Fight-night form: every rating moves this much tonight.</summary>
+        public readonly int Form;
         public bool IsHurt => HurtTicks > 0;
         /// <summary>0.55 when exhausted up to 1.0 when fresh.</summary>
         public double Gas => 0.55 + 0.45 * Stamina / 100.0;

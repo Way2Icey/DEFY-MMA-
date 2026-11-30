@@ -23,9 +23,9 @@ namespace DefyMma.Core.Fight
         public static readonly Strike LegKick = new Strike("leg kick", Target.Legs, 4.0, 0.06, 0.9, StrikeSkill.Kicks);
         public static readonly Strike BodyKick = new Strike("body kick", Target.Body, 5.5, -0.02, 1.1, StrikeSkill.Kicks);
         public static readonly Strike HeadKick = new Strike("head kick", Target.Head, 8.5, -0.15, 1.4, StrikeSkill.Kicks);
-        public static readonly Strike KneeBody = new Strike("knee to the body", Target.Body, 5.0, 0.02, 0.9, StrikeSkill.Clinch);
-        public static readonly Strike KneeHead = new Strike("knee", Target.Head, 6.5, -0.08, 1.0, StrikeSkill.Clinch);
-        public static readonly Strike Elbow = new Strike("elbow", Target.Head, 5.0, -0.02, 0.7, StrikeSkill.Clinch);
+        public static readonly Strike KneeBody = new Strike("knee to the body", Target.Body, 5.6, 0.02, 0.9, StrikeSkill.Clinch);
+        public static readonly Strike KneeHead = new Strike("knee", Target.Head, 7.2, -0.08, 1.0, StrikeSkill.Clinch);
+        public static readonly Strike Elbow = new Strike("elbow", Target.Head, 5.6, -0.02, 0.7, StrikeSkill.Clinch);
         public static readonly Strike DirtyBoxing = new Strike("short punch", Target.Head, 3.0, 0.06, 0.5, StrikeSkill.Clinch);
         public static readonly Strike GroundPunch = new Strike("ground punch", Target.Head, 3.4, 0.06, 0.55, StrikeSkill.Ground);
         public static readonly Strike GroundElbow = new Strike("ground elbow", Target.Head, 4.6, 0.0, 0.65, StrikeSkill.Ground);
