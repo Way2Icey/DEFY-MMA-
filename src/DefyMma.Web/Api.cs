@@ -316,6 +316,14 @@ namespace DefyMma.Web
 
         private static WeightClass? Wc(string s) => Enum.TryParse<WeightClass>(s, true, out var wc) ? wc : (WeightClass?)null;
 
+        /// <summary>Every time two fighters have met, newest first, told from the first fighter's side.</summary>
+        private static List<object> Meetings(Fighter a, Fighter c) =>
+            a.Fights.Where(x => x.OpponentId == c.Id).OrderByDescending(x => x.Week)
+                .Select(x => (object)new { label = WeekLabel(x.Week), weeksAgo = W.Week - x.Week, winner = x.Result == "W" ? a.LastName : x.Result == "L" ? c.LastName : null, x.Method, x.Round, x.Event, x.Title }).ToList();
+
+        [JSExport]
+        public static string History(string aId, string bId) => Guard(() => Meetings(W.FighterById(aId)!, W.FighterById(bId)!));
+
         [JSExport]
         public static string Roster() => Guard(() => W.Roster(W.Player).OrderBy(f => f.WeightClass).ThenByDescending(f => f.Elo).Select(ProRow).ToList());
 
@@ -652,7 +660,7 @@ namespace DefyMma.Web
                     var ca = W.ContractOf(a.Id); var cc = W.ContractOf(c.Id);
                     return new
                     {
-                        index = i, a = ProRow(a), b = ProRow(c), oddsA = odds.a, oddsB = odds.b, chanceA = Math.Round(W.WinChance(a, c) * 100), edges = DefyMma.Core.Fight.Matchup.Edges(a, c).Take(3).Select(x => new { area = x.Area, points = x.Points, note = x.Note }).ToList(), weightClass = b.WeightClass.ToString(), title = b.TitleFight, interim = b.Interim,
+                        index = i, a = ProRow(a), b = ProRow(c), meetings = Meetings(a, c), oddsA = odds.a, oddsB = odds.b, chanceA = Math.Round(W.WinChance(a, c) * 100), edges = DefyMma.Core.Fight.Matchup.Edges(a, c).Take(3).Select(x => new { area = x.Area, points = x.Points, note = x.Note }).ToList(), weightClass = b.WeightClass.ToString(), title = b.TitleFight, interim = b.Interim,
                         rounds = b.Rounds, roundsLocked = b.TitleFight || b.Interim, segment = b.Segment.ToString(), mainEvent = b.IsMainEvent,
                         extra = b.ExtraA + b.ExtraB,
                         purseA = new { show = sa, win = wa, minShow = ca?.ShowPurse ?? 0, minWin = ca?.WinBonus ?? 0 },
