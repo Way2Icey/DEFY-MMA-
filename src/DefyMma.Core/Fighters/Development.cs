@@ -178,12 +178,12 @@ namespace DefyMma.Core.Fighters
             }
 
             // Chin wear: every 150 points of career head damage costs a point of chin, and being
-            // knocked out costs one more. Amateur headgear and shorter bouts halve the wear.
+            // knocked out costs two more (stopped by strikes, one). Amateur headgear and shorter bouts halve the wear.
             double before = f.CareerDamage;
             double wearRate = (f.Has(Trait.IronChin) ? 0.6 : f.Has(Trait.GlassChin) ? 1.5 : 1.0) * (amateur ? 0.5 : 1.0);
             f.CareerDamage += headDamageTaken * wearRate;
             int lostChin = (int)(f.CareerDamage / ChinWearThreshold) - (int)(before / ChinWearThreshold)
-                           + (lost && result.Method == FinishMethod.KO ? 1 : 0);
+                           + (lost && result.Method == FinishMethod.KO ? 2 : lost && result.Method == FinishMethod.TKO && result.Detail != "doctor stoppage" ? 1 : 0);
             if (lostChin > 0)
             {
                 f.Attributes[AttrId.Chin] = Math.Max(MinChin, f.Attributes.Chin - lostChin);

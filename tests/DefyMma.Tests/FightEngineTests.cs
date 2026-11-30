@@ -46,7 +46,8 @@ namespace DefyMma.Tests
         [Fact]
         public void DifferentSeedsGiveDifferentFights()
         {
-            var a = Make("Alpha"); var b = Make("Bravo");
+            // Typical pros (all-50 fighters have no power or subs, so they mostly go to the cards).
+            var a = Make("Alpha", 15); var b = Make("Bravo", 15);
             var outcomes = Enumerable.Range(1, 50)
                 .Select(s => new FightEngine(a, b, new FightOptions { Seed = (ulong)s }).RunToEnd())
                 .Select(r => $"{r.Winner}-{r.Method}-{r.Round}")
@@ -107,7 +108,8 @@ namespace DefyMma.Tests
             for (ulong s = 1; s <= (ulong)n; s++)
                 if (new FightEngine(better, worse, new FightOptions { Seed = s }).RunToEnd().Winner == 0) wins++;
             double rate = wins / (double)n;
-            Assert.InRange(rate, 0.75, 0.99);
+            // +15 on every rating is a mismatch; it was already ~98.5% before style-driven finishes.
+            Assert.InRange(rate, 0.75, 1.0);
         }
 
         [Fact]
@@ -145,6 +147,44 @@ namespace DefyMma.Tests
             }
             Assert.True(grapplerTd > strikerTd * 3, $"takedowns {grapplerTd} vs {strikerTd}");
             Assert.True(grapplerSubs > strikerSubs * 3, $"sub attempts {grapplerSubs} vs {strikerSubs}");
+        }
+    
+
+        private static Fighter Puncher() => new Fighter
+        {
+            Id = "puncher", FirstName = "Hal", LastName = "Hammer",
+            Attributes = new Attributes { Boxing = 70, Power = 92, Accuracy = 65, StrikeDefense = 60, Chin = 65, Takedowns = 35, TakedownDefense = 60, Submissions = 35 },
+        };
+
+        private static Fighter Technician() => new Fighter
+        {
+            Id = "tech", FirstName = "Tom", LastName = "Points",
+            Attributes = new Attributes { Boxing = 75, Kicks = 65, Power = 45, Accuracy = 75, StrikeDefense = 72, Chin = 65, Takedowns = 50, TakedownDefense = 65, Submissions = 40, FightIQ = 70 },
+        };
+
+        [Fact]
+        public void HowAFighterWinsFollowsTheirStyle()
+        {
+            int Share(Fighter f, System.Func<FightResult, bool> how)
+            {
+                int wins = 0, hits = 0;
+                var opp = Make("Opp", 12);
+                for (ulong s = 1; s <= 600; s++)
+                {
+                    var r = new FightEngine(f, opp, new FightOptions { Seed = s }).RunToEnd();
+                    if (r.Winner != 0) continue;
+                    wins++; if (how(r)) hits++;
+                }
+                return wins == 0 ? 0 : hits * 100 / wins;
+            }
+            bool Strikes(FightResult r) => r.Method == FinishMethod.KO || r.Method == FinishMethod.TKO;
+            int punch = Share(Puncher(), Strikes), tech = Share(Technician(), Strikes);
+            int techDec = Share(Technician(), r => r.Method == FinishMethod.Decision);
+            int grapSub = Share(Grappler(), r => r.Method == FinishMethod.Submission);
+            Assert.True(punch >= 50, $"heavy hitter finished only {punch}% of wins by KO/TKO");
+            Assert.True(tech <= 25, $"light hitter finished {tech}% of wins by KO/TKO");
+            Assert.True(techDec >= 60, $"technician won only {techDec}% on the cards");
+            Assert.True(grapSub >= 30, $"sub specialist won only {grapSub}% by submission");
         }
     }
 }

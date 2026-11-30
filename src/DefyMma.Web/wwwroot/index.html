@@ -745,7 +745,7 @@ const WC=['Flyweight','Bantamweight','Featherweight','Lightweight','Welterweight
 const wcName=w=>String(w).replace('LightHeavyweight','Light heavyweight');
 const SAVE_KEY='defy-mma-save-v2', OLD_SAVE_KEY='defy-mma-save-v1';
 // Bump ENGINE when the engine changes how a seed plays out, so older saves are not replayed into a different world.
-const ENGINE='growth-2';
+const ENGINE='sim-3';
 // Saves carry forward across updates: an older save's actions are replayed on the new engine.
 // Add an entry here when an API call is renamed or its arguments change, keyed by the engine it came from.
 const MIGRATIONS={
@@ -2039,7 +2039,7 @@ function oct(p){
   else if(p&&p[0]==='G'){const top=p[1]==='0'?0:1,g=p.slice(2);const t=[78,72],u=[82,84];if(top===0){a=t;b=u}else{b=t;a=u}label=(top===0?FIGHT.a:FIGHT.b).last+' on top, '+(gp[g]||g)}
   $('dA').setAttribute('cx',a[0]);$('dA').setAttribute('cy',a[1]);$('dB').setAttribute('cx',b[0]);$('dB').setAttribute('cy',b[1]);$('pos').textContent=label;
 }
-const TAGS={Knockdown:'Knockdown',Counter:'Counter',TakedownLanded:'Takedown',TakedownStuffed:'Stuffed',ClinchEntered:'Clinch',ClinchBroken:'Break',PositionAdvanced:'Advances',Sweep:'Sweep',StoodUp:'Back up',RefereeStandUp:'Ref reset',SubmissionAttempt:'Sub attempt',SubmissionLocked:'Locked in',SubmissionEscaped:'Escapes',Recovered:'Recovers',FightEnd:'Finish'};
+const TAGS={Knockdown:'Knockdown',Counter:'Counter',TakedownLanded:'Takedown',TakedownStuffed:'Stuffed',ClinchEntered:'Clinch',ClinchBroken:'Break',PositionAdvanced:'Advances',Sweep:'Sweep',StoodUp:'Back up',RefereeStandUp:'Ref reset',SubmissionAttempt:'Sub attempt',SubmissionLocked:'Locked in',SubmissionEscaped:'Escapes',Recovered:'Recovers',FightEnd:'Finish',Wobbled:'Wobbled',Cut:'Cut',DoctorCheck:'Doctor',Scramble:'Scramble',SavedByBell:'Saved by the bell',Comeback:'Comeback',Gassed:'Gassed'};
 function evTag(e){
   if(e.k==='Hurt')return e.d==='body'?'Body shot':e.d==='leg'?'Leg damage':'Hurt';
   if(e.k==='StrikeLanded')return e.i>=1?'Big shot':'';
@@ -2091,7 +2091,9 @@ function fresult(){
   const nw=$('now');if(nw){nw.className='now final';nw.innerHTML=`<time>Final</time><p>${W?esc(W.first+' '+W.last)+' wins by '+esc(r.m)+', round '+r.rd+', '+esc(r.tm):'It\'s a draw: '+esc(r.m)}</p>`}
 }
 // Paced so each moment can be read in the bar under the octagon. Fast is four times quicker.
-const fdelay=e=>e.k==='RoundStart'||e.k==='RoundEnd'?2800:e.k==='CornerAdvice'?3000:e.i>=2?3400:e.i===1?2300:e.k==='Lull'?600:1600;
+// Big moments hold the screen longer, and the few events after one play out slower so it can land.
+let fslow=0;
+const fdelay=e=>{const base=e.k==='RoundStart'||e.k==='RoundEnd'?2800:e.k==='CornerAdvice'?3000:e.i>=2?4200:e.i===1?2300:e.k==='Lull'?600:1600;if(e.i>=2&&e.k!=='FightStart'){fslow=3;return base}if(fslow>0){fslow--;return base*1.5}return base};
 function ftick(){clearTimeout(ftimer);if(fpaused||!$('feed'))return;if(fidx>=FIGHT.ev.length){if(!fdone){fdone=true;fresult()}return}const e=FIGHT.ev[fidx++];fline(e);ftimer=setTimeout(ftick,fdelay(e)/fspeed)}
 function fskip(){while(fidx<FIGHT.ev.length)fline(FIGHT.ev[fidx++]);if(!fdone){fdone=true;fresult()}}
 
