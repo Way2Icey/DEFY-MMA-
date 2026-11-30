@@ -72,10 +72,14 @@ namespace DefyMma.Core.Game
         /// A new game. You start with nothing but the money your investor puts in; pass
         /// starterRoster to begin with two signed fighters per division and every belt (handy for tests).
         /// </summary>
-        public static GameWorld Create(IEnumerable<Region> regions, ulong seed, string playerName = "DEFY", string playerRegion = "usa", bool starterRoster = false)
+        /// <summary>A fresh world: every pro starts 0-0 with little fame, and every belt starts vacant.</summary>
+        public bool YearZero { get; private set; }
+
+        public static GameWorld Create(IEnumerable<Region> regions, ulong seed, string playerName = "DEFY", string playerRegion = "usa", bool starterRoster = false, bool yearZero = false)
         {
             var rng = new Rng(seed);
             var w = new GameWorld(new FighterGenerator(regions, rng), rng);
+            w.YearZero = yearZero;
             w.BuildCamps();
             w.Promotions.Add(new Promotion { Id = "defy", Name = playerName, Short = "YOU", HomeRegionId = playerRegion, Reputation = starterRoster ? 30 : 20, Money = StartingInvestment, IsPlayer = true });
             // The rivals. Original names; each plays a familiar role in the sport.
@@ -127,6 +131,7 @@ namespace DefyMma.Core.Game
             w.BuildCoaches();
             w.SeedPrestige();
             w.BuildGoals();
+            if (yearZero) w.Say($"Year Zero: the sport starts today. Every pro is 0-0, nobody has a name yet, and every belt in the world is vacant. The first champions get crowned in the coming months.", true);
             w.Say($"Welcome to {playerName}. {InvestorName}, your investor, has put in ${StartingInvestment:N0}. You have two scouts, no fighters and no belts. Sign some free agents, buy a belt from the {SanctioningShort}, and find the next champion.", true);
             return w;
         }
