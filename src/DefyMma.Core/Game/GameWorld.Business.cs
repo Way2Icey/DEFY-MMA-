@@ -286,7 +286,7 @@ namespace DefyMma.Core.Game
             if (Player.EventsHeld == 0 || Week < _nextSponsorOffer || OpenDecisions.Any(d => d.Kind == "Sponsor")) return;
             int reached = TierReached(SponsorTiers, Proven());
             if (reached == 0) return;
-            _nextSponsorOffer = Week + _rng.Range(6, 12);
+            _nextSponsorOffer = Week + _rng.Range(14, 22);
             var open = SponsorBrands.Where(x => SponsorTierOf(x.category) < reached && SponsorDeals.All(d => d.Category != x.category)).ToList();
             if (open.Count == 0) return;
             var (category, brands) = open[_rng.Range(0, open.Count)];
@@ -437,14 +437,14 @@ namespace DefyMma.Core.Game
             LeakTalks();
 
             // (a) Rivals circle your rising stars late in their deals.
-            if (Week % 4 == 0)
+            if (Week % 8 == 0)
                 foreach (var f in Roster(Player).ToList())
                 {
                     var c = ContractOf(f.Id)!;
                     int wr = WorldRank(f);
                     bool star = f.Hype >= 45 || (wr > 0 && wr <= 15);
                     if (!star || c.FightsLeft > 2 || c.FightsLeft <= 0) continue;
-                    if (_tamperAsked.TryGetValue(f.Id, out int asked) && Week - asked < 20) continue;
+                    if (_tamperAsked.TryGetValue(f.Id, out int asked) && Week - asked < 30) continue;
                     // One of these at a time is plenty.
                     if (OpenDecisions.Any(d => d.Kind == "Tampering" || d.Kind == "Raid")) break;
                     var rival = Promotions.Where(p => !p.IsPlayer && Wants(p, f)).OrderByDescending(p => p.Spend).FirstOrDefault();

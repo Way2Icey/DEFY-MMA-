@@ -28,28 +28,28 @@ namespace DefyMma.Core.Game
                 Id = "media", Name = "Media house",
                 Description = "Your own content team: fight-week shows, highlight reels and countdowns.",
                 Levels = new[] { "Every card sells 8% more, and your winners gain a point of hype.", "Cards sell 16% more.", "Cards sell 24% more, and winners gain two points of hype." },
-                Cost = new[] { 300_000, 800_000, 2_000_000 }, Weekly = new[] { 3_000, 6_000, 12_000 }, MinReputation = new[] { 35, 50, 65 },
+                Cost = new[] { 300_000, 800_000, 2_000_000 }, Weekly = new[] { 1_500, 3_000, 6_000 }, MinReputation = new[] { 35, 50, 65 },
             },
             new Facility
             {
                 Id = "institute", Name = "Performance institute",
                 Description = "Strength coaches, physios and sports science for the whole roster.",
                 Levels = new[] { "Everyone trains better, and 15% fewer camp injuries.", "Training gets better again, 30% fewer injuries.", "Elite: the best training in the sport, 45% fewer injuries." },
-                Cost = new[] { 650_000, 1_600_000, 4_000_000 }, Weekly = new[] { 6_000, 12_000, 24_000 }, MinReputation = new[] { 42, 55, 70 },
+                Cost = new[] { 650_000, 1_600_000, 4_000_000 }, Weekly = new[] { 3_000, 6_000, 12_000 }, MinReputation = new[] { 42, 55, 70 },
             },
             new Facility
             {
                 Id = "global", Name = "International offices",
                 Description = "Offices abroad, so you can take shows on the road.",
                 Levels = new[] { "Away shows cost a third less to stage and draw 10% better. Rival cards on your night bite a quarter less.", "Away shows cost two thirds less and draw 20% better. Rival cards bite half as much." },
-                Cost = new[] { 1_200_000, 3_000_000 }, Weekly = new[] { 9_000, 18_000 }, MinReputation = new[] { 50, 65 },
+                Cost = new[] { 1_200_000, 3_000_000 }, Weekly = new[] { 4_500, 9_000 }, MinReputation = new[] { 50, 65 },
             },
             new Facility
             {
                 Id = "arena", Name = "Your own arena",
                 Description = "A home arena: no rent, cheap production, and home crowds that turn out for you.",
                 Levels = new[] { "A 10,000-seat arena in your home city.", "Expanded to 20,000 seats." },
-                Cost = new[] { 5_000_000, 12_000_000 }, Weekly = new[] { 20_000, 40_000 }, MinReputation = new[] { 62, 75 },
+                Cost = new[] { 5_000_000, 12_000_000 }, Weekly = new[] { 10_000, 20_000 }, MinReputation = new[] { 62, 75 },
             },
         };
     }
@@ -75,7 +75,7 @@ namespace DefyMma.Core.Game
         public int FacilityUpkeep => Facility.All.Sum(x => Level(x.Id) > 0 ? x.Weekly[Level(x.Id) - 1] : 0);
 
         /// <summary>Staff a bigger promotion has to carry: matchmakers, lawyers, marketing, a production crew. Grows with reputation.</summary>
-        public int FrontOffice => Player.Reputation <= 35 ? 0 : (int)Math.Round((Player.Reputation - 35) * (Player.Reputation - 35) * 12 / 50.0) * 50;
+        public int FrontOffice => Player.Reputation <= 35 ? 0 : (int)Math.Round((Player.Reputation - 35) * (Player.Reputation - 35) * 7 / 50.0) * 50;
 
         /// <summary>Builds a facility, or takes it up a level.</summary>
         public string? BuildFacility(string id)
@@ -169,7 +169,7 @@ namespace DefyMma.Core.Game
         {
             var n = Nemesis;
             if (n == null || Week < _nextRaid || OpenDecisions.Any(d => d.Kind == "Raid")) return;
-            _nextRaid = Week + _rng.Range(14, 21);
+            _nextRaid = Week + _rng.Range(24, 34);
             var target = Roster(Player)
                 .Where(f => ContractOf(f.Id)!.FightsLeft >= 1 && f.Hype >= 30 && !f.Retired && (!_raided.TryGetValue(f.Id, out var w) || Week - w >= 30))
                 .OrderByDescending(f => f.Hype + (IsChampion(f) ? 15 : 0) + Legacy(f).Score / 5.0).FirstOrDefault();

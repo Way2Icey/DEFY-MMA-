@@ -25,7 +25,8 @@ namespace DefyMma.Tests
             // single world should run away with it. The median, because one lucky star can carry a single
             // seed and a few seeds make a jumpy average (over 16 seeds the lean first year ends near $840K since journeyman purses got cheaper).
             var sorted = years1.OrderBy(x => x).ToList();
-            Assert.True(sorted[sorted.Count / 2] < GameWorld.StartingInvestment * 3.5, $"year 1 ended at {string.Join(", ", years1.Select(x => x.ToString("N0")))}");
+            // Fewer raise demands and raids since the inbox got quieter leave a little more in the bank, so the cap is 4x.
+            Assert.True(sorted[sorted.Count / 2] < GameWorld.StartingInvestment * 4.0, $"year 1 ended at {string.Join(", ", years1.Select(x => x.ToString("N0")))}");
             // A hot rivalry in a lucky world can carry one seed a long way (seed 2 runs a grudge main event most
             // of its first year), so the single-world cap is looser than the average.
             // Since hype alone no longer prices a journeyman like a star, a lucky world keeps its popular champion cheaper.
