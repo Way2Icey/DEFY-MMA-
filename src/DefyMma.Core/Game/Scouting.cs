@@ -20,7 +20,8 @@ namespace DefyMma.Core.Game
         public string? CampId { get; set; }
         public int WeeksAtCamp { get; set; }
 
-        public int KidsPerWeek => 3 + (int)Math.Round(Skill * 5);
+        // A few kids a week: building a full picture of a camp takes a season, not a month.
+        public int KidsPerWeek => 1 + (int)Math.Round(Skill * 2.5);
 
         public string SkillLabel =>
             Skill >= 0.8 ? "Elite" : Skill >= 0.65 ? "Sharp" : Skill >= 0.5 ? "Solid" : Skill >= 0.4 ? "Raw" : "Green";
