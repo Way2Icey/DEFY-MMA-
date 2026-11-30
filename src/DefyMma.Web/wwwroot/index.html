@@ -1218,7 +1218,7 @@ function vFA(){
   const all=call('FreeAgents','');
   const wc=pref('faWc','');
   const l=sortBy(all.filter(f=>(!wc||f.weightClass===wc)&&ageOk(f.age,pref('faAge',''))&&(pref('faMkt','')!=='market'||f.onMarket)&&has(f.name,'')),PRO_SORT,pref('faSort','ovr'));
-  app.innerHTML=head('Free agents','Unsigned pros. Agents price their fighter from ability, hype and record. Ones marked On market have rival bids already.')+wcTabs('faWc',{rows:all})+
+  app.innerHTML=head('Free agents','Unsigned pros. Agents price their fighter from ability, hype and record. Ones marked On market have rival bids already.'+(S.payScale>0?` Your cards are making money, so agents ask about ${S.payScale}% more.`:''))+wcTabs('faWc',{rows:all})+
     bar(dd('faSort','Sort by',sortOpts(PRO_SORT,['ovr','rank','hype','elo','age','asking','name']),'ovr'),dd('faAge','Age',AGES,''),dd('faMkt','Show',[['','Everyone'],['market','Being bid on']],''))+
     `<div class="between"><p class="muted small" style="margin:0">${l.length} of ${all.length} free agents${l.length>60?', best 60 shown':''}</p>${viewSeg('faView')}</div>`+
     (!l.length?empty('Nobody matches these filters.'):true?`<div class="fcards">${l.slice(0,60).map(fighterCard).join('')}</div>`:`<section class="card">${proTable(l,{wc:!wc,asking:true})}</section>`);

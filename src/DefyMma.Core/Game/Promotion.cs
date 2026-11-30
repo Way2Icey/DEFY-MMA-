@@ -38,6 +38,11 @@ namespace DefyMma.Core.Game
         public Dictionary<WeightClass, string> Champions { get; set; } = new Dictionary<WeightClass, string>();
         /// <summary>Interim champions, crowned while the real champion is busy or out.</summary>
         public Dictionary<WeightClass, string> InterimChampions { get; set; } = new Dictionary<WeightClass, string>();
+        /// <summary>
+        /// How much more agents ask because they know this promotion is making money: 1.0 for a small show,
+        /// up to 1.8 for one whose recent cards each bring in $4.75M or more. Fighters want a cut of the boom.
+        /// </summary>
+        public double PayScale { get; set; } = 1.0;
         public int EventsHeld { get; set; }
         /// <summary>Divisions whose title belt this promotion owns. Bought once from the sanctioning body.</summary>
         public HashSet<WeightClass> Belts { get; set; } = new HashSet<WeightClass>();

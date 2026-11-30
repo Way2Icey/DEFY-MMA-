@@ -421,7 +421,10 @@ namespace DefyMma.Core.Game
                 // PPV is a star's game: buys follow the main event's draw squared, and a big name promotion sells far more.
                 // Reach grows with reputation, slowly in the middle and fast at the top: a mid-size promotion shouldn't print money, a giant should.
                 double repK = 0.0625 * Math.Pow(p.Reputation / 50.0, 3.5);
-                f.PpvBuys = (long)((Math.Pow(mainDraw, 1.7) + draw * 5) * repK * 35 * (market < 1 ? 0.8 : 1) * Math.Exp(-(e.PpvPrice - 50) / 40.0));
+                // Fans only buy so many: each extra pay-per-view this promotion ran in the last 16 weeks wears the next one down.
+                int recentPpv = Events.Count(x => x != e && x.Done && x.Ppv && x.PromotionId == p.Id && e.Week - x.Week < 16);
+                double fatigue = Math.Pow(0.75, Math.Max(0, recentPpv - 1));
+                f.PpvBuys = (long)((Math.Pow(mainDraw, 1.7) + draw * 5) * repK * 35 * (market < 1 ? 0.8 : 1) * Math.Exp(-(e.PpvPrice - 50) / 40.0) * fatigue);
                 f.PpvRevenue = (long)(f.PpvBuys * e.PpvPrice * 0.5);
                 // Stars in the main event take PPV points: up to 15% of the PPV money each, by how famous they are.
                 foreach (var id in new[] { main.AId, main.BId })
@@ -779,6 +782,14 @@ namespace DefyMma.Core.Game
 
             Recap(p, e);
             e.Finances = Money(e, _rng.Range(0.9, 1.1), b => b.Result?.Winner ?? -1);
+            if (p.IsPlayer)
+            {
+                // Agents read the books: the more each card brings in, the bigger the cut fighters want.
+                var last = Events.Where(x => x != e && x.Done && x.PromotionId == p.Id && x.Finances != null).OrderBy(x => x.Week).ToList();
+                last.Add(e);
+                double avg = last.Skip(Math.Max(0, last.Count - 4)).Average(x => (double)x.Finances!.Income);
+                p.PayScale = 1 + Math.Max(0, Math.Min(0.8, (avg - 750_000) / 5_000_000.0));
+            }
             if (p.IsPlayer)
             {
                 long projected = SponsorMoney(e, e.Finances, false);

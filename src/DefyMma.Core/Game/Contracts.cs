@@ -72,6 +72,7 @@ namespace DefyMma.Core.Game
             double k = 1 + Math.Max(0, fights - 3) * 0.04;
             // A big name promotion is worth a discount; an unknown one costs extra.
             k *= 1.15 - p.Reputation / 300.0;
+            k *= p.PayScale;
             if (f.Has(Trait.Mercenary)) k *= 1.15;
             if (f.Has(Trait.Loyal) && p.IsPlayer) k *= 0.95;
             // Agents meet you partway the longer talks go (give > 0); a bad deal length costs (give < 0).

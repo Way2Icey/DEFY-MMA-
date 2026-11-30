@@ -79,7 +79,7 @@ namespace DefyMma.Web
                 week = w.Week,
                 year = w.Year,
                 weekOfYear = w.WeekOfYear,
-                money = p.Money,
+                money = p.Money, payScale = Math.Round((p.PayScale - 1) * 100),
                 weeklyCosts = w.WeeklyCosts,
                 reputation = p.Reputation,
                 eventsHeld = p.EventsHeld, realCards = W.Proven().RealCards, fullCard = GameWorld.FullCardBouts,
