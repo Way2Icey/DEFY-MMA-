@@ -290,5 +290,30 @@ namespace DefyMma.Tests
             kid.LastFightWeek = vet.LastFightWeek = w.Week;
             Assert.True(w.RankScore(kid) > w.RankScore(vet) + 60);
         }
+
+        [Fact]
+        public void WinsOverRealOppositionGrowAFighterAndCoachesMakeItStick()
+        {
+            double Gain(bool win, double coach)
+            {
+                double total = 0;
+                for (ulong seed = 1; seed <= 40; seed++)
+                {
+                    Fighter Mk(string n) => new Fighter { Id = n, FirstName = "T", LastName = n, Attributes = new Attributes().Shifted(10), Ceiling = new Attributes().Shifted(12) };
+                    var f = Mk("f"); var opp = Mk("o");
+                    f.Age = 22;
+                    int before = f.Attributes.Overall;
+                    var rng = new DefyMma.Core.Util.Rng(seed);
+                    for (int k = 0; k < 5; k++)
+                        Development.RecordFight(f, opp, new DefyMma.Core.Fight.FightResult { Winner = win ? 0 : 1, Method = DefyMma.Core.Fight.FinishMethod.Decision, Decision = DefyMma.Core.Fight.DecisionType.Unanimous }, 0, 0, rng, coach: coach);
+                    total += f.Attributes.Overall - before;
+                }
+                return total / 40;
+            }
+            double winner = Gain(true, 0.5), loser = Gain(false, 0.5), coached = Gain(true, 1.0), alone = Gain(true, 0.0);
+            Assert.True(winner >= 1, $"five good wins added {winner:F1} overall");
+            Assert.True(winner > loser + 1, $"winner {winner:F1} vs loser {loser:F1}");
+            Assert.True(coached > alone + 0.5, $"coached {coached:F1} vs alone {alone:F1}");
+        }
     }
 }

@@ -824,8 +824,8 @@ namespace DefyMma.Core.Game
             int rankA = RankNow(a), rankC = RankNow(c);
             bool wasChampA = p.Champions.TryGetValue(b.WeightClass, out var champBefore) && champBefore == a.Id;
             bool wasChampC = champBefore == c.Id;
-            Development.RecordFight(a, c, r, 0, engine.HeadDamage(0), _rng);
-            Development.RecordFight(c, a, r, 1, engine.HeadDamage(1), _rng);
+            Development.RecordFight(a, c, r, 0, engine.HeadDamage(0), _rng, coach: TrainingQuality(a));
+            Development.RecordFight(c, a, r, 1, engine.HeadDamage(1), _rng, coach: TrainingQuality(c));
 
             // Ratings.
             double expA = 1 / (1 + Math.Pow(10, (c.Elo - a.Elo) / 400));
